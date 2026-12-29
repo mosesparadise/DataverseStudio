@@ -28,6 +28,10 @@ Follow one execution through the waterfall, operation tree and sortable list. Ca
 
 The [Phase 4 review](specs/001-trace-explorer/phase-4/README.md) includes synthetic response times, the accessible keyboard walkthrough, an isolated [emergency stop and rollback drill](specs/001-trace-explorer/phase-4/t19.md) and a fictional [pilot scorecard](specs/001-trace-explorer/phase-4/t20.md). G1, G2 and G3 are open. G4 has no live pilot or sign-off. Keep hosted trace reads disabled.
 
+## Phase 5 · Authorized workspace and analytics
+
+The [Phase 5 review](specs/001-trace-explorer/phase-5/README.md) covers private search templates, exact recipient-authorized links, tab-only bookmarks and notes, group comparison and report drill-down. The synthetic catalog check keeps 24 original matches and the 82 ms P95 while showing 25 related executions. All optional features default off. G1–G4 remain open and G5 awaits review.
+
 ## Current documents and implementation plan
 
 | File | Purpose |

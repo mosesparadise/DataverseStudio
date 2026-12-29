@@ -92,3 +92,14 @@ The same-origin worker consumes only the current investigation's summary rows. H
 Use **Waterfall**, **Operation tree** and **Executions** to inspect the same selection. Filtering is local and preserves the evidence. **Next match** returns to a search hit. **Next exception** starts with the deepest available exception from an unselected position and cycles through the recorded rows. **Focus** keeps the connected account in view. Press Escape within the investigation to exit focus.
 
 For **Trace messages** or **Exception**, POST to `/api/v1/details` with the current generation, request revision and anti-forgery headers. The body identifies one `investigationRef`, `traceLogId` and `field`. See [T15](../specs/001-trace-explorer/phase-3/t15.md) for the field policy and [G3 review](../specs/001-trace-explorer/phase-3/README.md) for reproduction commands. G1 and G2 remain open. Do not enable trace reads for live users.
+
+## Phase 5 · Optional investigation features
+
+Use the [synthetic review packet](../specs/001-trace-explorer/phase-5/README.md) for test commands, switches, expected totals, rollback and outstanding gate decisions. All four switches default off and require trace reads. Only an active verified session can advertise them through `X-Studio-Features`.
+
+- **Saved views** stores private criteria in protected server memory. Relative windows recalculate when opened. Names and criteria expire within 24 hours or on restart.
+- **Copy link** identifies a retrieved execution. **Open link** checks the recipient’s environment and current permissions. Treat IDs as sensitive.
+- **Bookmarks** keeps private notes in tab memory. Select two distinct groups to compare fresh reads under one verified connection.
+- **Analytics** uses the submitted search. Choose **Open matches** to inspect related executions, then **Back to Analytics** to return to the same report.
+
+Use only synthetic data until the [open gates](../specs/001-trace-explorer/phase-5/README.md#open-decisions) are resolved.

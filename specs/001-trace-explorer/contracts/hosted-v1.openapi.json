@@ -63,7 +63,7 @@
                 "description": "Comma-separated optional features available in this active scope. Missing disables all optional features.",
                 "schema": {
                   "type": "string",
-                  "example": "views,links,bookmarks"
+                  "example": "views,links,bookmarks,analytics"
                 }
               }
             },

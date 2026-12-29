@@ -18,7 +18,7 @@
 .iv-actions .fui-Button, .tr-invest-head .fui-Button { min-height: 30px; font-size: 12px; }
 .iv-timing {
   background: #f6f9fb; border: 1px solid #e4ebf0; padding: 10px 0; border-radius: 7px;
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); font-variant-numeric: tabular-nums;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); font-variant-numeric: tabular-nums;
   color: var(--muted); font-size: 11px; margin-top: 8px;
 }
 .iv-timing span { padding: 0 10px; }
@@ -62,7 +62,7 @@
 }
 @container (max-width: 730px) {
   .iv-timing { grid-template-columns: repeat(3, minmax(0,1fr)); row-gap: 10px; }
-  .iv-timing span:nth-child(4) { border-left: none; }
+  .iv-timing span:nth-child(3n + 1) { border-left: none; }
   .tr-inspector dl { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @container (max-width: 510px) {

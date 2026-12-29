@@ -33,6 +33,7 @@ function Timing({ graph }: { graph: Graph }) {
     <span>Observed span <b>{duration(metrics.spanMs)}</b></span>
     <span>Covered <b>{duration(graph.coveredMs)}</b></span>
     <span>Uncovered <b>{duration(graph.gapMs)}</b></span>
+    <span>Longest execution <b>{duration(metrics.longestMs)}</b></span>
     <span>Summed durations <b>{duration(graph.sumMs)}</b></span>
     <span>Timed rows <b>{metrics.timed} of {metrics.count}</b></span>
     <span>Exceptions <b>{metrics.exceptions ?? (metrics.knownExceptions + ' known · total unknown')}</b></span>

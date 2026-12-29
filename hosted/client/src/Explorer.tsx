@@ -10,6 +10,7 @@ import { ArrowLeft20Regular, CheckmarkCircle20Regular, Pulse20Regular, Warning20
 import type { StudioController } from './controller.ts'
 import type { ActiveScope } from './types.ts'
 import { SearchForm, scopeLabel } from './SearchForm.tsx'
+import { SearchReport } from './SearchReport.tsx'
 import { TraceResults } from './TraceResults.tsx'
 import { useRead } from './useRead.ts'
 import { useAnalysis } from './useAnalysis.ts'
@@ -85,8 +86,9 @@ function Progress({ title, read, search, wait }: { title: string, read: Read, se
   </section>
 }
 
-export function Explorer({ controller, active, canInspect, environments, initialLink, entries, update }: {
+export function Explorer({ environment, controller, active, canInspect, environments, initialLink, entries, update }: {
   entries: Bookmark[], update: (next: Bookmark[]) => void
+  environment: string
   initialLink?: TraceTarget | null
   controller: StudioController, active: ActiveScope, canInspect: boolean, environments: () => void
 }) {
@@ -202,10 +204,16 @@ export function Explorer({ controller, active, canInspect, environments, initial
     {comparison ? <Comparison left={comparison[0]} right={comparison[1]} close={() => {
       setComparison(null)
       document.querySelector<HTMLElement>('.bm-trigger')?.focus()
-    }} /> : results ? <TraceResults entries={entries} update={update} active={active}
-        controller={controller} canInspect={canInspect} graph={graph} key={results.readRef}
-        search={results} investigation={investigation.job?.evidence ?? null}
-        selected={investigation.job?.hit?.traceLogId ?? null} open={open} close={resetInvestigation} /> :
+    }} /> : results && query?.operation === 'searches' ?
+      <SearchReport active={active} environment={environment} snapshot={results} query={query.body}
+        key={results.readRef} reset={resetInvestigation} open={open}
+        enabled={controller.hasFeature('analytics') && !search.job?.running}
+        partial={!!search.job?.cancelled || search.job?.status !== undefined}>
+        {matches => <TraceResults entries={entries} update={update} active={active}
+          controller={controller} canInspect={canInspect} graph={graph} matches={matches}
+          search={results} investigation={investigation.job?.evidence ?? null}
+          selected={investigation.job?.hit?.traceLogId ?? null} open={open} close={resetInvestigation} />}
+      </SearchReport> :
       !lookup && !search.job && !controller.readsDisabled && <div className="ds-empty te-start">
         <span className="ds-glyph"><Pulse20Regular /></span>
         <h2>Find a plug-in execution</h2>

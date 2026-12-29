@@ -26,6 +26,7 @@ services:
       Studio__EnableSavedViews: ${STUDIO_ENABLE_SAVED_VIEWS:-false}
       Studio__EnableTraceLinks: ${STUDIO_ENABLE_TRACE_LINKS:-false}
       Studio__EnableBookmarks: ${STUDIO_ENABLE_BOOKMARKS:-false}
+      Studio__EnableAnalytics: ${STUDIO_ENABLE_ANALYTICS:-false}
       Studio__TenantId: ${STUDIO_TENANT:?Set the Entra tenant}
       Studio__ClientId: ${STUDIO_CLIENT:?Set the Entra application}
       Studio__CredentialRef: ${STUDIO_CREDENTIAL_REF:?Set the certificate alias}
