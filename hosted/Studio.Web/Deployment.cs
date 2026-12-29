@@ -19,9 +19,11 @@ internal sealed partial class Deployment : IDisposable
     public X509Certificate2 LoginCertificate => certificates[loginCertificate];
     public bool EnableTraceReads { get; }
     public bool EnableSavedViews { get; }
+    public bool EnableTraceLinks { get; }
     public IEnumerable<string> Features()
     {
         if (EnableSavedViews) yield return "views";
+        if (EnableTraceLinks) yield return "links";
     }
     public bool Ready => ValidNow(LoginCertificate);
     public X509Certificate2 CertificateFor(ConnectionTarget target) =>
@@ -34,6 +36,7 @@ internal sealed partial class Deployment : IDisposable
         var config = configuration.GetSection("Studio");
         EnableTraceReads = config.GetValue<bool>("EnableTraceReads");
         EnableSavedViews = EnableTraceReads && config.GetValue<bool>("EnableSavedViews");
+        EnableTraceLinks = EnableTraceReads && config.GetValue<bool>("EnableTraceLinks");
         string Require(string key) => config[key] is { Length: > 0 } value
             ? value : throw new CatalogConfigurationException($"Studio configuration requires {key}.");
 

@@ -87,7 +87,7 @@ def document_checks():
         Draft202012Validator.check_schema(schema)
     paths = api["paths"]
     check(set(paths) == {"/session", "/connections", "/disconnect", "/searches",
-                         "/investigations", "/pages", "/details", "/views"}, "Endpoint set changed")
+                         "/investigations", "/pages", "/details", "/views", "/resolve"}, "Endpoint set changed")
     operations = {}
     for path, methods in paths.items():
         method = "get" if path == "/session" else "post"
@@ -141,6 +141,8 @@ def fixtures(operations, cases, success):
         if success and case["operation"] == "readDetail":
             result = case["response"]
             check(all(result[key] == request[key] for key in request), case["name"])
+        if case["operation"] == "resolveTrace" and case["status"] == 404:
+            check(case["response"]["code"] == "selection_unavailable", case["name"])
         seen.add(case["operation"])
     if success:
         check(seen == set(operations), "Missing success example for an operation")
@@ -149,9 +151,24 @@ def fixtures(operations, cases, success):
 def invariants(cases):
     # Track read identity across the example. The server must enforce real scope independently.
     reads, cursors = {}, {}
+    scopes = {}
+    linked = set()
     for case in cases:
         request = case.get("request", {})
         result = case.get("response", {})
+        if case["operation"] == "getSession" and result["activeScope"]:
+            scopes[result["generation"]] = result["activeScope"]
+        if case["operation"] == "resolveTrace":
+            scope = scopes.get(result["generation"])
+            check(scope and scope["profileKey"] == request["profileKey"]
+                  and scope["organizationId"].lower() == request["organizationId"].lower(),
+                  "Link resolved outside the verified destination")
+            row, = result["rows"]
+            check(row["traceLogId"].lower() == request["traceLogId"].lower()
+                  and (row["correlationId"] or "").lower() == (request["correlationId"] or "").lower(),
+                  "Linked row or correlation changed")
+            check(result["readRef"] not in reads, "Link reused a prior search")
+            linked.add(request["correlationId"] is None)
         if case["operation"] == "expandInvestigation":
             check(request["hitId"] in reads[request["searchRef"]], "Expansion lacked a hit")
         if case["operation"] == "readDetail":
@@ -172,6 +189,10 @@ def invariants(cases):
         for update in result["exceptionUpdates"]:
             check(update["traceLogId"] in rows, "Unknown classification row")
     check(not cursors, "Unfinished synthetic walkthrough")
+    check(linked == {True, False}, "Exercise both isolated and grouped links")
+    link = next(x["response"] for x in cases if x["operation"] == "resolveTrace")
+    for rows in ([], link["rows"] * 2):
+        check(not accepts("ResolvedSearchPage", {**link, "rows": rows}), "Link did not resolve a single hit")
 
     page = next(x["response"] for x in cases if x["operation"] == "searchTraces")
     detail = next(x["response"] for x in cases if x["operation"] == "readDetail")

@@ -26,10 +26,19 @@ Every success and error fixture has a name, operation ID and HTTP status. A requ
 | Switching | POST /connections revokes prior scope before starting a new login. Its 202 response instructs the client to navigate to the fixed same-origin /auth/continue path. Browser redirects and callbacks are outside the JSON contract. Refresh the session after callback. Cancellation leaves the user disconnected. | H02, H11 |
 | Authorization | An investigation permission permits summaries. A separate permission allows only the requested masked text. Recheck current policy, organization and membership at release. A detail-only 403 preserves permitted summaries. A trace revocation clears the session. | H03, H09 |
 | Private views | The views switch enables stepId and maxDepth plus POST /views. Require the same generation, origin, CSRF and active permissions as search. The command has no trace revision. Open returns a template. Other commands return private metadata. | H12 |
+| Authorized links | The links switch enables POST /resolve. Require the recipient's current investigation permission, verified destination and an exact match before issuing a new search reference. A link supplies no grant. | H13, H17 |
 | Search | Combine predicates on a single source row in a positive half-open creation-time interval no longer than 24 hours. An exact ID search bypasses time filters. Return source summaries only. Keep the original hit set immutable during expansion. | H04, H05, H15 |
 | Revision | A tab supplies X-Request-Revision on data POSTs. A replacement query or selection advances the relevant view revision. A page continuation uses its originating read revision. Older responses cannot update a replacement view. | H02, H06, H09 |
 | Evidence | Normalize invalid association IDs to null. Never include caller assignments or configuration in a summary. Retrieve authorized rows across the whole correlation. The separate worker handles H07, including cycles, conflicts and unavailable calibration. | C01–C08, H07 |
 | Details | A masked value can be an empty string. A known missing value is absent. An unread source value is unavailable. In either case text is null. A masking failure returns a safe error without any field data. No raw access, registration, file or export route exists. | H03, H09, H13 |
+
+## Resolving a trace reference
+
+The same-origin root URL carries a fragment of the form `#trace/<profileKey>/<organizationId>/<traceLogId>` with an optional final `/<correlationId>`. Only a catalog alias and normalized nonzero GUIDs belong in this reference. Treat copied references as sensitive. Do not include credentials, account labels, comments or diagnostics. Do not send the fragment or a caller-supplied URL to the API.
+
+Resolve under the recipient's verified connection. POST the four fields to `/api/v1/resolve`, using explicit JSON null for an isolated row. Omitting correlationId is invalid. Compare both the profile and organization with the authenticated scope before any source query. Require one exact row and its requested association. The returned search page starts an independent read. Use its cursor for exception classification and its readRef as searchRef for expansion. Recheck membership when expanding, including for isolated records.
+
+An expired session, lost grant or changed generation invalidates the request. A disabled feature returns 403. A missing row, different profile, organization mismatch or wrong correlation returns 404 with selection_unavailable. Leave the inspector empty and offer a new search. Never substitute another execution. These rules are exercised with [service tests](../../../hosted/Studio.Web.Tests/LinkResolutionTests.cs) and [link parsing tests](../../../hosted/client/tests/links.test.ts).
 
 ## Pagination and cancellation
 

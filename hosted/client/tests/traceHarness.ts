@@ -96,7 +96,7 @@ async function open(page: Page, baseURL: string, ...steps: Step[]) {
       return route.fulfill({ status: 303, headers: { ...headers, location: '/' } })
     }
     if (!url.pathname.startsWith('/api/')) return route.continue()
-    expect(url.pathname).toMatch(/^\/api\/v1\/(searches|pages|investigations|details)$/)
+    expect(url.pathname).toMatch(/^\/api\/v1\/(resolve|searches|pages|investigations|details)$/)
     expect(url.search).toBe('')
     expect(request.method()).toBe('POST')
     const sent = await request.allHeaders()

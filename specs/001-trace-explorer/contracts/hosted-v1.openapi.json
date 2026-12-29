@@ -63,7 +63,7 @@
                 "description": "Comma-separated optional features available in this active scope. Missing disables all optional features.",
                 "schema": {
                   "type": "string",
-                  "example": "views"
+                  "example": "views,links"
                 }
               }
             },
@@ -641,6 +641,92 @@
           }
         }
       }
+    },
+    "/resolve": {
+      "post": {
+        "operationId": "resolveTrace",
+        "tags": [
+          "Traces"
+        ],
+        "summary": "Resolve an exact trace under the recipient's current access",
+        "description": "Require the links feature and an active investigation permission. Match the alias and organization to the verified session before querying. Fetch the exact row again and require the supplied correlation, including explicit null for an isolated row. Missing or mismatched targets return 404 without a substitute. Expand the returned readRef and traceLogId through POST /investigations. A reference grants no access.",
+        "x-requirements": [
+          "INS-02",
+          "SEC-01",
+          "ENV-02"
+        ],
+        "security": [
+          {
+            "SessionCookie": [],
+            "AntiForgery": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Generation"
+          },
+          {
+            "$ref": "#/components/parameters/Revision"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraceTarget"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One verified search hit, with classification pending on a separate page. No trace text or connection details.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedSearchPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "502": {
+            "$ref": "#/components/responses/Http502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Http504"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -898,7 +984,10 @@
         "minLength": 1,
         "maxLength": 40,
         "pattern": "^[a-z][a-z0-9-]{0,39}$",
-        "description": "Stable alias from the current operator catalog. Only the server resolves the target."
+        "description": "Stable alias from the current operator catalog. Only the server resolves the target.",
+        "not": {
+          "pattern": "\\s"
+        }
       },
       "Revision": {
         "type": "integer",
@@ -2318,6 +2407,72 @@
             "properties": {
               "query": {
                 "$ref": "#/components/schemas/SearchTemplate"
+              }
+            }
+          }
+        ]
+      },
+      "TraceTarget": {
+        "type": "object",
+        "description": "A reference to a single execution. Null correlation requires an isolated row. The active recipient session determines the identity and endpoint.",
+        "additionalProperties": false,
+        "required": [
+          "profileKey",
+          "organizationId",
+          "traceLogId",
+          "correlationId"
+        ],
+        "properties": {
+          "profileKey": {
+            "$ref": "#/components/schemas/ProfileKey"
+          },
+          "organizationId": {
+            "$ref": "#/components/schemas/Guid"
+          },
+          "traceLogId": {
+            "$ref": "#/components/schemas/Guid"
+          },
+          "correlationId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Guid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ResolvedSearchPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SearchPage"
+          },
+          {
+            "properties": {
+              "rows": {
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "properties": {
+                    "hasException": {
+                      "type": "null"
+                    }
+                  }
+                }
+              },
+              "retrievedCount": {
+                "const": 1
+              },
+              "retrievalState": {
+                "const": "complete"
+              },
+              "exceptionState": {
+                "const": "pending"
+              },
+              "exceptionUpdates": {
+                "maxItems": 0
               }
             }
           }

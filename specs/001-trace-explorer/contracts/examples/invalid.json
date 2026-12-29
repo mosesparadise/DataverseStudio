@@ -161,5 +161,96 @@
     "payload": {
       "maxDepth": -1
     }
+  },
+  {
+    "name": "link omits membership instead of specifying null",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003"
+    }
+  },
+  {
+    "name": "link omits the verified organization",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "sales-uat",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    }
+  },
+  {
+    "name": "link includes a caller-selected origin",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "https://example.invalid",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    }
+  },
+  {
+    "name": "link substitutes an empty association",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  {
+    "name": "link requests an invalid trace",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "private",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    }
+  },
+  {
+    "name": "link carries a note",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010",
+      "note": "private"
+    }
+  },
+  {
+    "name": "link supplies a sender identity",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010",
+      "operatorLabel": "sender"
+    }
+  },
+  {
+    "name": "link carries a credential",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010",
+      "accessToken": "private"
+    }
+  },
+  {
+    "name": "link alias ends with a newline",
+    "schema": "TraceTarget",
+    "payload": {
+      "profileKey": "sales-uat\n",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    }
   }
 ]

@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { OpenLink } from './TraceLinks.tsx'
+import { readTarget } from './resolve.ts'
+import type { TraceTarget } from './links.ts'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Spinner } from '@fluentui/react-components'
 import { ArrowLeft20Regular, CheckmarkCircle20Regular, Pulse20Regular, Warning20Regular } from '@fluentui/react-icons'
 import type { StudioController } from './controller.ts'
@@ -79,7 +82,8 @@ function Progress({ title, read, search, wait }: { title: string, read: Read, se
   </section>
 }
 
-export function Explorer({ controller, active, canInspect, environments }: {
+export function Explorer({ controller, active, canInspect, environments, initialLink }: {
+  initialLink?: TraceTarget | null
   controller: StudioController, active: ActiveScope, canInspect: boolean, environments: () => void
 }) {
   const search = useRead(controller, 'search')
@@ -98,6 +102,36 @@ export function Explorer({ controller, active, canInspect, environments }: {
     investigation.reset()
   }
 
+  const resolving = useRef<AbortController | null>(null)
+  const [lookup, setLookup] = useState<'reading' | 'failed' | null>(null)
+  function stopLookup() {
+    resolving.current?.abort()
+    resolving.current = null
+  }
+
+  async function reopen(target: TraceTarget | null) {
+    stopLookup()
+    search.reset()
+    resetInvestigation()
+    setLookup('reading')
+    resolving.current = new AbortController()
+    const signal = AbortSignal.any([resolving.current.signal, controller.workspace.signal])
+    try {
+      const result = await readTarget(controller, active, target, signal)
+      if (signal.aborted) return
+      search.restore({ operation: 'searches', body: { kind: 'traceLogId', id: result.hit.traceLogId } }, result.search)
+      investigation.restore(result.request, result.investigation, result.hit)
+      setLookup(null)
+    } catch {
+      if (!signal.aborted) setLookup('failed')
+    }
+  }
+
+  useEffect(() => {
+    if (initialLink !== undefined) void reopen(initialLink)
+    return stopLookup
+  }, [])
+
   function open(hitId: string) {
     const hit = results?.rows.find(row => row.traceLogId === hitId)
     if (!results || !hit || wait > 0) return false
@@ -111,6 +145,7 @@ export function Explorer({ controller, active, canInspect, environments }: {
   return <div className="ds-content te-explorer">
     <div className="ds-heading">
       <div><div className="ds-kicker">Diagnostics</div><h1>Trace Explorer</h1></div>
+      {controller.hasFeature('links') && <OpenLink disabled={lookup === 'reading' || wait > 0} open={reopen} />}
       <Button onClick={environments} icon={<ArrowLeft20Regular />}>Environments</Button>
     </div>
     <p>Plug-in tracing · {logging}
@@ -118,7 +153,20 @@ export function Explorer({ controller, active, canInspect, environments }: {
     {controller.readsDisabled && <div className="ds-notice" role="status">
       <Warning20Regular />Trace reads are disabled on this deployment. You can still manage your connection.
     </div>}
-    <SearchForm controller={controller} disabled={controller.readsDisabled || wait > 0} submit={body => {
+    {lookup && <div className="ds-notice" role={lookup === 'reading' ? 'status' : 'alert'}>
+      {lookup === 'reading' ? 'Verifying the requested trace…' :
+        'Trace unavailable. Check your environment and access, or start a new search.'}
+      <Button size="small" onClick={() => {
+        stopLookup()
+        search.reset()
+        resetInvestigation()
+        setLookup(null)
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('.te-explorer form input')?.focus())
+      }}>{lookup === 'failed' ? 'New search' : 'Cancel'}</Button>
+    </div>}
+    <SearchForm controller={controller} disabled={controller.readsDisabled || wait > 0 || lookup === 'reading'} submit={body => {
+      stopLookup()
+      setLookup(null)
       resetInvestigation()
       search.start({ operation: 'searches', body })
     }} />
@@ -129,7 +177,7 @@ export function Explorer({ controller, active, canInspect, environments }: {
       <Progress title="Search" read={original} search={original} wait={wait} />
       <Progress title="Investigation" read={investigation} search={original} wait={wait} />
     </div>
-    {results ? <TraceResults controller={controller} canInspect={canInspect} graph={graph} key={results.readRef} search={results} investigation={investigation.job?.evidence ?? null}
+    {results ? <TraceResults active={active} controller={controller} canInspect={canInspect} graph={graph} key={results.readRef} search={results} investigation={investigation.job?.evidence ?? null}
       selected={investigation.job?.hit?.traceLogId ?? null} open={open} close={resetInvestigation} /> :
       !search.job && !controller.readsDisabled && <div className="ds-empty te-start">
         <span className="ds-glyph"><Pulse20Regular /></span>

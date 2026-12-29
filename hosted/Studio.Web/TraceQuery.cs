@@ -19,6 +19,7 @@ internal abstract record TraceQuery
 {
     internal sealed record ById(string Kind, Guid Id) : TraceQuery;
     internal sealed record ByTime(DateTimeOffset From, DateTimeOffset To, TracePredicates Predicates) : TraceQuery;
+    internal sealed record Link(string ProfileKey, Guid OrganizationId, Guid TraceLogId, Guid? CorrelationId) : TraceQuery;
     internal sealed record Expansion(string SearchRef, Guid HitId) : TraceQuery;
     internal sealed record Continuation(string Cursor) : TraceQuery;
 
@@ -39,6 +40,13 @@ internal abstract record TraceQuery
             {
                 case "/api/v1/searches":
                     return Search(body);
+                case "/api/v1/resolve":
+                    Only(body, "profileKey", "organizationId", "traceLogId", "correlationId");
+                    // Null explicitly requests an isolated row. Omission is never a wildcard.
+                    if (!body.TryGetProperty("correlationId", out var correlation)) throw new QueryException();
+                    return new Link(Required(body, "profileKey").GetString()!, Identifier(body, "organizationId"),
+                        Identifier(body, "traceLogId"), correlation.ValueKind == JsonValueKind.Null
+                            ? null : Identifier(body, "correlationId"));
                 case "/api/v1/investigations":
                     Only(body, "searchRef", "hitId");
                     return new Expansion(Handle(body, "searchRef"), Identifier(body, "hitId"));

@@ -28,6 +28,9 @@ internal sealed class TracePlan
 
     internal static TracePlan Search(TraceQuery query)
     {
+        if (query is TraceQuery.Link link && link.TraceLogId != Guid.Empty)
+            return new(query, $"plugintracelogid eq {link.TraceLogId:D}");
+
         if (query is TraceQuery.ById exact && exact.Id != Guid.Empty)
         {
             var name = exact.Kind switch
@@ -90,6 +93,8 @@ internal sealed class TracePlan
     // A summary without positive evidence of absence cannot satisfy an absence filter.
     internal bool Matches(TraceRow row)
     {
+        if (Query is TraceQuery.Link link)
+            return row.TraceLogId == link.TraceLogId && row.CorrelationId == link.CorrelationId;
         if (Query is TraceQuery.ById exact) return exact.Kind switch
         {
             "requestId" => row.RequestId == exact.Id,

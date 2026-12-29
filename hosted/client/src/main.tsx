@@ -4,13 +4,22 @@ import { Studio } from './Studio'
 import { StudioController } from './controller.ts'
 import { safeMessage } from './session.ts'
 
+import { parseLink, type TraceTarget } from './links.ts'
+
+let pending: TraceTarget | null | undefined
+function consumeFragment() {
+  pending = location.hash.startsWith('#trace') ? parseLink(location.origin, location.href) : undefined
+  if (location.hash || location.search) history.replaceState(null, '', '/')
+}
 const root = createRoot(document.getElementById('root')!)
 const channel = new BroadcastChannel('studio-session-v1')
 const controller = new StudioController({
   render: snapshot => {
+    const initialLink = snapshot.state === 'loading' ? undefined : pending
+    if (snapshot.state !== 'loading') pending = undefined
     // Remount the entire subtree on rotation, including local filter/input state.
     flushSync(() => root.render(
-      <Studio controller={controller} key={snapshot.session?.generation ?? snapshot.state} {...snapshot}
+      <Studio initialLink={initialLink} controller={controller} key={snapshot.session?.generation ?? snapshot.state} {...snapshot}
         refresh={() => void controller.refresh()}
         connect={profile => void controller.change(profile)}
         disconnect={() => void controller.change(null)} />
@@ -27,7 +36,15 @@ channel.onmessage = event => {
 }
 window.addEventListener('pagehide', () => controller.suspend())
 window.addEventListener('pageshow', event => { if (event.persisted) void controller.refresh() })
-window.addEventListener('popstate', () => void controller.refresh())
+window.addEventListener('popstate', () => {
+  consumeFragment()
+  void controller.refresh()
+})
+window.addEventListener('hashchange', () => {
+  if (!location.hash.startsWith('#trace')) return
+  consumeFragment()
+  void controller.refresh()
+})
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) void controller.check()
 })
@@ -39,5 +56,5 @@ window.setInterval(() => {
 }, 30_000)
 
 const callback = location.hash.match(/^#connection-([a-z_]+)$/)
-if (location.hash || location.search) history.replaceState(null, '', '/')
+consumeFragment()
 void controller.refresh(callback ? safeMessage(callback[1]) : null)

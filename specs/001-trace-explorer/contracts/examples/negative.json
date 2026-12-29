@@ -202,5 +202,140 @@
       "code": "view_unavailable",
       "diagnosticRef": "fixture_missing_view_01"
     }
+  },
+  {
+    "name": "expired recipient session",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    },
+    "status": 401,
+    "response": {
+      "code": "session_expired",
+      "diagnosticRef": "example_link_diag_001"
+    }
+  },
+  {
+    "name": "link feature disabled",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    },
+    "status": 403,
+    "response": {
+      "code": "capability_denied",
+      "diagnosticRef": "example_link_diag_002"
+    }
+  },
+  {
+    "name": "recipient trace access revoked",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    },
+    "status": 403,
+    "response": {
+      "code": "trace_access_revoked",
+      "diagnosticRef": "example_link_diag_003"
+    }
+  },
+  {
+    "name": "link names another profile",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "service-qa",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    },
+    "status": 404,
+    "response": {
+      "code": "selection_unavailable",
+      "diagnosticRef": "example_link_diag_004"
+    }
+  },
+  {
+    "name": "link names another organization",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000021",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    },
+    "status": 404,
+    "response": {
+      "code": "selection_unavailable",
+      "diagnosticRef": "example_link_diag_005"
+    }
+  },
+  {
+    "name": "linked execution is no longer isolated",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000077",
+      "correlationId": null
+    },
+    "status": 404,
+    "response": {
+      "code": "selection_unavailable",
+      "diagnosticRef": "example_link_diag_006"
+    }
+  },
+  {
+    "name": "wrong correlation for a known trace",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": null
+    },
+    "status": 404,
+    "response": {
+      "code": "selection_unavailable",
+      "diagnosticRef": "example_link_diag_007"
+    }
+  },
+  {
+    "name": "deleted target",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    },
+    "status": 404,
+    "response": {
+      "code": "selection_unavailable",
+      "diagnosticRef": "example_link_diag_008"
+    }
+  },
+  {
+    "name": "recipient account changed",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    },
+    "status": 409,
+    "response": {
+      "code": "stale_generation",
+      "diagnosticRef": "example_link_diag_009"
+    }
   }
 ]
