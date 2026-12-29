@@ -18,7 +18,7 @@ type Props = {
   search: Evidence
   investigation: Evidence | null
   selected: string | null
-  open: (hitId: string) => void
+  open: (hitId: string) => boolean
   close: () => void
 }
 
@@ -200,9 +200,9 @@ export function TraceResults({ controller, canInspect, search, investigation, se
                     aria-description={[mode[row.mode], 'Depth ' + (row.depth ?? 'unknown'),
                       'Duration ' + duration(row.executionDurationMs), 'Exception ' + exception(row)].join(', ')}
                     aria-pressed={row.traceLogId === (selected ?? previous)} onClick={event => {
+                      if (selected !== row.traceLogId && !open(row.traceLogId)) return
                       last.current = { button: event.currentTarget, offset: list.current?.scrollTop ?? 0 }
                       setPane('investigation')
-                      if (selected !== row.traceLogId) open(row.traceLogId)
                     }}>
                     <Execution row={row} search />
                     <ChevronRight16Regular />

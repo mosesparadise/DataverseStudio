@@ -42,19 +42,26 @@ function Timing({ graph }: { graph: Graph }) {
 function Caller({ op, byId, visit, back }: {
   op?: Operation, byId: Map<string, TraceRow>, visit: (id: string) => void, back?: () => void
 }) {
+  const evidence = useRef<HTMLElement>(null)
   const parent = op?.parentId
   const choices = parent ? [parent] : op?.candidates ?? []
-  return <section aria-label="Caller evidence" className="iv-reason">
+  return <section aria-label="Caller evidence" className="iv-reason" ref={evidence} tabIndex={-1}>
     <span><strong>{op?.evidence === 'root' ? 'Top level' : parent ?
       op?.evidence === 'inferred' ? 'Inferred caller' : 'Reported caller' : 'Caller unresolved'}</strong>
       {' · '}{op?.reason ?? 'No relationship evidence is available for this execution.'}</span>
     {choices.length > 0 && <div className="iv-candidates">
       {!parent && <span>Possible callers</span>}
-      {choices.map(id => <button key={id} type="button" onClick={() => visit(id)}>
-        {byId.get(id)?.typeName ?? 'Unknown class'} · {id.slice(0, 8)}
+      {choices.map(id => <button key={id} type="button" onClick={() => {
+        evidence.current?.focus({ preventScroll: true })
+        visit(id)
+      }}>
+        {byId.get(id)?.typeName ?? 'Unknown class'} · {id.slice(0, 8)}…{id.slice(-4)}
       </button>)}
     </div>}
-    {back && <button onClick={back}>Return to selection</button>}
+    {back && <button onClick={() => {
+      evidence.current?.focus({ preventScroll: true })
+      back()
+    }}>Return to selection</button>}
   </section>
 }
 
@@ -184,8 +191,9 @@ export function Investigation({ hits, hit, investigation, close, graph, focus, s
       </div>
       <Divider label="Graph height" horizontal min={180} max={740} value={height} onChange={setHeight} />
       {current ? <>
-        <Caller op={op} byId={byId} visit={id => { remember(inspected); inspect(id); setQuery('') }}
+        <Caller op={op} byId={byId} visit={id => { remember(previous ?? inspected); inspect(id); setQuery('') }}
           back={previous && byId.has(previous) ? () => { select(previous); setQuery('') } : undefined} />
+        {!current.requestId && <div className="iv-reason">No request ID was recorded. This execution is shown as a separate operation.</div>}
         {inspector(current)}
       </> : <p className="iv-empty" role="status">Selected trace unavailable. Select an execution to inspect it.</p>}
     </section>

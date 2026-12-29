@@ -91,9 +91,10 @@ export function Explorer({ controller, active, canInspect, environments }: {
 
   function open(hitId: string) {
     const hit = results?.rows.find(row => row.traceLogId === hitId)
-    if (!results || !hit || wait > 0) return
+    if (!results || !hit || wait > 0) return false
     controller.workspace.clearDetail()
     investigation.start({ operation: 'investigations', body: { searchRef: results.readRef, hitId } }, hit)
+    return true
   }
 
   const original = { ...search, restart() { resetInvestigation(); search.restart() } }

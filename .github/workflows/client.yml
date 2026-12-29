@@ -27,9 +27,13 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run browser
+        env:
+          STUDIO_RECORD: '1'
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-workspace-${{ github.run_id }}
-          path: hosted/client/test-results/*.png
+          path: |
+            hosted/client/test-results/*.png
+            hosted/client/test-results/**/video.webm
           retention-days: 14
           if-no-files-found: error

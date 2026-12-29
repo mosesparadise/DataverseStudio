@@ -18,7 +18,11 @@ The [v4 verification guide](tools/phase0/README.md) describes the isolated test 
 
 ## Phase 2 · Search and correlation reads
 
-Open **Trace Explorer** after connecting. Search one UTC interval or one typed identifier, open a match and follow the correlation across requests and depths. The hosted viewer preserves the original search during expansion and supports cancellation and resume. [Reproduce the synthetic checks and review G2](specs/001-trace-explorer/phase-2/README.md). Trace reads default to disabled until live verification. G1 and G2 remain open. Caller inference, timing views and protected text are outside this phase.
+Open **Trace Explorer** after connecting. Search one UTC interval or one typed identifier, open a match and follow the correlation across requests and depths. The hosted viewer preserves the original search during expansion and supports cancellation and resume. [Reproduce the synthetic checks and review G2](specs/001-trace-explorer/phase-2/README.md). Trace reads default to disabled until live verification. G1 and G2 remain open.
+
+## Phase 3 · Correlation and protected inspection
+
+Follow one execution through the waterfall, operation tree and sortable list. Caller explanations, original matches and the selected inspector stay together across views. Eligible readers can request one masked field at a time. [Review the Phase 3 synthetic walkthrough](specs/001-trace-explorer/phase-3/README.md) for the v4 comparison, interaction recording, limits of the current mask and gate decisions. Hosted clock precision is unverified, so inferred links are disabled there. G3 approval is pending.
 
 ## Current documents and implementation plan
 
