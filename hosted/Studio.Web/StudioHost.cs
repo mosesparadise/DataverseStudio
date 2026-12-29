@@ -47,6 +47,7 @@ public static partial class StudioHost
         { Timeout = Timeout.InfiniteTimeSpan });
         builder.Services.TryAddSingleton<DataverseVerifier>();
         builder.Services.TryAddSingleton<ITraceTransport, TraceTransport>();
+        builder.Services.TryAddSingleton<IDetailTransport, DetailTransport>();
         builder.Services.AddAuthentication(Cookie)
             .AddMicrosoftIdentityWebApp(options =>
             {

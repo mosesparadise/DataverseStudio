@@ -71,7 +71,7 @@ internal static class SummaryProjection
         return value.TryGetGuid(out var id) && id != Guid.Empty ? id : null;
     }
 
-    private static int? Number(JsonElement row, string field, int minimum = int.MinValue)
+    internal static int? Number(JsonElement row, string field, int minimum = int.MinValue)
     {
         if (!Present(row, field, out var value)) return null;
         if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number) || number < minimum)
@@ -87,7 +87,7 @@ internal static class SummaryProjection
         return text;
     }
 
-    private static string? Instant(JsonElement row, string field)
+    internal static string? Instant(JsonElement row, string field)
     {
         if (!Present(row, field, out var value)) return null;
         // Preserve all supplied fractional digits, including trailing zeroes. Parsing

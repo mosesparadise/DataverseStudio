@@ -95,6 +95,34 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
         }
     }
 
+    // Only a row actually delivered by this investigation can be inspected.
+    // Never put the field, even masked, into the page replay slot.
+    internal async Task<DetailProjection> InspectAsync(string generation, string reference, Guid id,
+        Func<TraceRow, CancellationToken, Task<DetailProjection>> fetch, CancellationToken token)
+    {
+        TraceRow Member()
+        {
+            lock (sync)
+            {
+                token.ThrowIfCancellationRequested();
+                var chain = reads.FirstOrDefault(c => c.Generation == generation && c.Hit.HasValue &&
+                    c.Reference == reference && c.Expires > clock.GetUtcNow())
+                    ?? throw new TraceFailure(409, "stale_read");
+                return chain.State.Rows.GetValueOrDefault(id) ?? throw new TraceFailure(404, "selection_unavailable");
+            }
+        }
+
+        if (!await slots.WaitAsync(0, token)) throw new TraceFailure(429, "throttled", 1);
+        try
+        {
+            var field = await fetch(Member(), token);
+            // Expiry or eviction during I/O must also prevent release.
+            Member();
+            return field;
+        }
+        finally { slots.Release(); }
+    }
+
     internal async Task<TracePage> ReadAsync(TraceQuery query, string generation, int revision,
         FetchPage fetch, CancellationToken token, Func<CancellationToken, Task>? validateLocal = null)
     {

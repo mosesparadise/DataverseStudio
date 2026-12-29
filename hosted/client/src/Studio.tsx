@@ -297,7 +297,7 @@ export function Studio(props: StudioProps & { controller: StudioController }) {
         </header>
         <main id="environments" tabIndex={-1}>
           {session && active && exploring ?
-            <Explorer controller={props.controller} active={active} environments={() => navigate(false)} /> :
+            <Explorer canInspect={session.capabilities.inspectMaskedText} controller={props.controller} active={active} environments={() => navigate(false)} /> :
             session ? (
             <div className="ds-content">
               <div className="ds-heading">

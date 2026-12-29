@@ -27,6 +27,32 @@ public class TraceLedgerTests
         Task.FromResult(new SourceBatch([Row(1)], [], Next));
 
     [Fact]
+    public async Task Details_require_a_current_investigation_both_before_and_after_the_source_read()
+    {
+        var clock = new Clock();
+        var ledger = new TraceLedger(clock);
+        var search = await Read(ledger, First);
+        var expansion = new TraceQuery.Expansion(search.ReadRef, RowId(1));
+        var page = await ledger.ReadAsync(expansion, Generation, 2, First, default);
+        var calls = 0;
+        Task<DetailProjection> Expiring(TraceRow row, CancellationToken token)
+        {
+            calls++;
+            clock.Now = clock.Now.AddMinutes(10);
+            return Task.FromResult(new DetailProjection(MaskedField.FromSource("private"), null, null));
+        }
+
+        foreach (var (scope, reference) in new[] { (Generation, search.ReadRef), ("another", page.ReadRef),
+            (Generation, page.ReadRef), (Generation, page.ReadRef) })
+        {
+            var failure = await Assert.ThrowsAsync<TraceFailure>(() =>
+                ledger.InspectAsync(scope, reference, RowId(1), Expiring, default));
+            Assert.Equal("stale_read", failure.Code);
+            Assert.Equal(reference == search.ReadRef || scope != Generation ? 0 : 1, calls);
+        }
+    }
+
+    [Fact]
     public async Task Expiry_is_absolute_including_for_replay_and_stale_scope()
     {
         var clock = new Clock();

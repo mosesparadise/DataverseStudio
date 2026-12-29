@@ -1,0 +1,52 @@
+.di-inspector {
+  border-top: 1px solid var(--line); padding: 14px 16px 16px;
+  font-size: 12px; background: var(--surface);
+}
+.di-head, .di-fields, .di-inspector .ds-kicker, .di-tools, .di-tools label, .di-feedback, .di-timing {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+}
+.di-head { justify-content: space-between; gap: 10px; }
+.di-inspector .fui-Button { font-size: 12px; min-height: 30px; }
+.di-fields .fui-Button[aria-pressed="true"] {
+  color: var(--teal); border-color: #88c1b7; background: var(--wash);
+}
+.di-inspector > p { margin-top: 7px; }
+.di-inspector p, .di-timing { color: var(--muted); font-size: 11px; }
+.di-feedback {
+  margin-top: 12px; background: var(--tr-subtle, #f7f9fb); color: #42596d;
+  padding: 9px 12px; border-radius: 6px;
+}
+.di-feedback .fui-Button { margin-left: auto; }
+.di-loaded [role="status"] { font-weight: 600; color: #243e53; }
+.di-loaded [role="status"] strong { color: #895106; }
+.di-loaded p { margin-top: 3px; }
+.di-timing {
+  gap: 4px 20px; margin: 12px 0; padding: 10px 12px;
+  font-variant-numeric: tabular-nums; background: #f5f8fa; border-radius: 6px;
+}
+.di-timing strong { margin-left: 4px; color: #304559; }
+.di-tools { margin: 10px 0 8px; }
+.di-tools input[type="search"] {
+  border: 1px solid #bfced7; padding: 0 9px; color: #192e3b;
+  border-radius: 5px; font: inherit; min-width: 0; height: 30px; flex: 1 1 130px;
+}
+.di-tools output { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.di-tools output:empty { display: none; }
+.di-tools label { margin-left: auto; cursor: pointer; }
+.di-tools input[type="checkbox"] { accent-color: var(--teal); margin: 0; cursor: pointer; }
+.di-inspector pre {
+  margin: 0; white-space: pre; overflow: auto; padding: 14px;
+  background: #172a34; color: #ecf7fb; max-height: min(370px, 45vh);
+  border-radius: 6px; tab-size: 4; font: 12px/1.65 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+}
+.di-inspector pre[data-wrap="true"] { white-space: pre-wrap; overflow-wrap: anywhere; }
+.di-inspector mark { background: #ffe494; color: #382502; border-radius: 2px; }
+.di-inspector :is(input, pre):focus-visible { outline: 2px solid #3577d4; outline-offset: 2px; }
+@container (max-width: 470px) {
+  .di-inspector { padding-inline: 12px; }
+  .di-tools input[type="search"] { flex-basis: 100%; }
+  .di-timing strong { margin-left: 0; display: block; }
+}
+@media (forced-colors: active) {
+  .di-fields .fui-Button[aria-pressed="true"], .di-inspector mark { outline: 2px solid Highlight; }
+}

@@ -105,7 +105,7 @@ internal sealed class TraceTransport(HttpClient client) : ITraceTransport
         return new Uri(raw, new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true });
     }
 
-    private static TimeSpan RetryDelay(HttpResponseMessage response, int attempt)
+    internal static TimeSpan RetryDelay(HttpResponseMessage response, int attempt)
     {
         var status = (int)response.StatusCode;
         if (status == 401) throw new TraceFailure(401, "session_expired");

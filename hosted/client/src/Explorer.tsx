@@ -70,8 +70,8 @@ function Progress({ title, read, search, wait }: { title: string, read: Read, se
   </section>
 }
 
-export function Explorer({ controller, active, environments }: {
-  controller: StudioController, active: ActiveScope, environments: () => void
+export function Explorer({ controller, active, canInspect, environments }: {
+  controller: StudioController, active: ActiveScope, canInspect: boolean, environments: () => void
 }) {
   const search = useRead(controller, 'search')
   const investigation = useRead(controller, 'correlation')
@@ -119,7 +119,7 @@ export function Explorer({ controller, active, environments }: {
       <Progress title="Search" read={original} search={original} wait={wait} />
       <Progress title="Investigation" read={investigation} search={original} wait={wait} />
     </div>
-    {results ? <TraceResults graph={graph} key={results.readRef} search={results} investigation={investigation.job?.evidence ?? null}
+    {results ? <TraceResults controller={controller} canInspect={canInspect} graph={graph} key={results.readRef} search={results} investigation={investigation.job?.evidence ?? null}
       selected={investigation.job?.hit?.traceLogId ?? null} open={open} close={resetInvestigation} /> :
       !search.job && !controller.readsDisabled && <div className="ds-empty te-start">
         <span className="ds-glyph"><Pulse20Regular /></span>

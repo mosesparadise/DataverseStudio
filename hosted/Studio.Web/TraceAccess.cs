@@ -78,21 +78,25 @@ public static partial class StudioHost
         if (!int.TryParse(revision, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number <= 0)
             return Fault(400, "invalid_request");
 
+        DetailRequest? inspection = null;
+        TraceQuery? query = null;
         if (detail)
         {
-            if (!await MaskedRequestOnly(request)) return Fault(403, "capability_denied");
-            // Membership and protected field delivery remain closed until T15.
-            return Fault(409, "stale_read");
+            inspection = await ReadDetail(request);
+            if (inspection is null) return Fault(403, "capability_denied");
+            // Disabled deployments cannot have valid investigations.
+            if (!deployment.EnableTraceReads) return Fault(409, "stale_read");
         }
-
-        TraceQuery query;
-        try { query = await ReadTraceQuery(request, route); }
-        catch (QueryException failure) { return Fault(400, failure.Code); }
-
-        if (!deployment.EnableTraceReads)
+        else
         {
-            if (await RecheckAccess(ctx, deployment, user, active) is { } denied) return denied;
-            return Fault(503, "service_unavailable");
+            try { query = await ReadTraceQuery(request, route); }
+            catch (QueryException failure) { return Fault(400, failure.Code); }
+
+            if (!deployment.EnableTraceReads)
+            {
+                if (await RecheckAccess(ctx, deployment, user, active) is { } denied) return denied;
+                return Fault(503, "service_unavailable");
+            }
         }
 
         var lifetime = user.State.Lifetime.Token;
@@ -135,11 +139,34 @@ public static partial class StudioHost
         try
         {
             if (!Current()) return Fault(401, "session_expired");
-            var page = await active.Reads.ReadAsync(query, user.Generation, number, Fetch, budget.Token, VerifyCached);
+            object response;
+            if (inspection is { } selected)
+            {
+                var transport = ctx.RequestServices.GetRequiredService<IDetailTransport>();
+                var projection = await active.Reads.InspectAsync(user.Generation, selected.InvestigationRef,
+                    selected.TraceLogId, (row, token) => transport.FetchAsync(active.Target.Origin, row,
+                        selected.Field, active.OpenToken(keys), token), budget.Token);
+                response = new
+                {
+                    user.Generation,
+                    requestRevision = number,
+                    selected.InvestigationRef,
+                    selected.TraceLogId,
+                    selected.Field,
+                    projection.Value,
+                    projection.ConstructorStart,
+                    projection.ConstructorDurationMs,
+                    diagnosticRef = NewHandle()
+                };
+            }
+            else response = await active.Reads.ReadAsync(query!, user.Generation, number, Fetch, budget.Token, VerifyCached);
+
             budget.Token.ThrowIfCancellationRequested();
             if (!Current()) return Fault(401, "session_expired");
-            if (!Permissions(user, deployment).Investigate) return RevokeAccess(ctx, user);
-            return Results.Json(page);
+            var current = Permissions(user, deployment);
+            if (!current.Investigate) return RevokeAccess(ctx, user);
+            if (detail && !current.InspectMaskedText) return Fault(403, "capability_denied");
+            return Results.Json(response);
         }
         catch (OperationCanceledException) when (!ctx.RequestAborted.IsCancellationRequested)
         {
@@ -149,6 +176,11 @@ public static partial class StudioHost
         catch (TraceFailure failure)
         {
             if (failure.Status == 401) return RevokeAccess(ctx, user, expired: true);
+            if (failure.Status == 403 && detail)
+            {
+                // A field denial alone does not establish loss of summary access.
+                return await RecheckAccess(ctx, deployment, user, active) ?? Fault(403, "capability_denied");
+            }
             if (failure.Status == 403) return RevokeAccess(ctx, user);
             if (failure.Status == 429)
             {
@@ -161,26 +193,30 @@ public static partial class StudioHost
         }
     }
 
-    private static async Task<bool> MaskedRequestOnly(HttpRequest request)
+    private sealed record DetailRequest(string InvestigationRef, Guid TraceLogId, string Field);
+
+    private static async Task<DetailRequest?> ReadDetail(HttpRequest request)
     {
-        if (!request.HasJsonContentType() || request.ContentLength is > 1024) return false;
+        if (!request.HasJsonContentType() || request.ContentLength is > 1024) return null;
         var bytes = new byte[1025];
         var count = await request.Body.ReadAtLeastAsync(bytes, bytes.Length, false, request.HttpContext.RequestAborted);
-        if (count > 1024) return false;
+        if (count > 1024) return null;
         try
         {
             using var json = JsonDocument.Parse(bytes.AsMemory(0, count),
                 new JsonDocumentOptions { MaxDepth = 2, AllowDuplicateProperties = false });
             var body = json.RootElement;
-            return body.ValueKind == JsonValueKind.Object && body.EnumerateObject().Count() == 3 &&
+            if (body.ValueKind == JsonValueKind.Object && body.EnumerateObject().Count() == 3 &&
                 body.TryGetProperty("field", out var field) && field.ValueKind == JsonValueKind.String &&
                 field.GetString() is "messageBlock" or "exceptionDetails" &&
                 body.TryGetProperty("traceLogId", out var id) && id.ValueKind == JsonValueKind.String &&
                 id.TryGetGuid(out var row) && row != Guid.Empty &&
                 body.TryGetProperty("investigationRef", out var reference) && reference.ValueKind == JsonValueKind.String &&
-                OpaqueHandle().IsMatch(reference.GetString()!);
+                OpaqueHandle().IsMatch(reference.GetString()!))
+                return new DetailRequest(reference.GetString()!, row, field.GetString()!);
+            return null;
         }
-        catch (JsonException) { return false; }
+        catch (JsonException) { return null; }
     }
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\A[A-Za-z0-9_-]{16,256}\z")]
