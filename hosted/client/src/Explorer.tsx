@@ -6,6 +6,7 @@ import type { ActiveScope } from './types.ts'
 import { SearchForm, scopeLabel } from './SearchForm.tsx'
 import { TraceResults } from './TraceResults.tsx'
 import { useRead } from './useRead.ts'
+import { useAnalysis } from './useAnalysis.ts'
 import './explorer.css'
 
 type Read = ReturnType<typeof useRead>
@@ -74,6 +75,11 @@ export function Explorer({ controller, active, environments }: {
 }) {
   const search = useRead(controller, 'search')
   const investigation = useRead(controller, 'correlation')
+  const expansion = investigation.job
+  const graph = useAnalysis(controller.workspace, active.organizationId, expansion?.evidence ?? null,
+    expansion?.hit?.traceLogId ?? null, expansion?.evidence?.retrievalState === 'complete' &&
+      !expansion.cancelled && expansion.status === undefined && !expansion.running &&
+      expansion.evidence.exceptionState === 'complete')
   const results = search.job?.evidence
   const query = search.job?.request
   const wait = useWait(controller.retryAt)
@@ -113,7 +119,7 @@ export function Explorer({ controller, active, environments }: {
       <Progress title="Search" read={original} search={original} wait={wait} />
       <Progress title="Investigation" read={investigation} search={original} wait={wait} />
     </div>
-    {results ? <TraceResults key={results.readRef} search={results} investigation={investigation.job?.evidence ?? null}
+    {results ? <TraceResults graph={graph} key={results.readRef} search={results} investigation={investigation.job?.evidence ?? null}
       selected={investigation.job?.hit?.traceLogId ?? null} open={open} close={resetInvestigation} /> :
       !search.job && !controller.readsDisabled && <div className="ds-empty te-start">
         <span className="ds-glyph"><Pulse20Regular /></span>

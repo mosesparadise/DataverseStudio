@@ -14,6 +14,7 @@ function empty(): Investigation {
 
 export class Workspace {
   private generation: string | null = null
+  private analysisVersion = 0
   private work = new AbortController()
   private worker?: Pick<Worker, 'terminate'>
   private pending = new Map<string, AbortController>()
@@ -41,6 +42,13 @@ export class Workspace {
     this.worker?.terminate()
     this.worker = undefined
     old.abort()
+  }
+
+  nextAnalysis(generation: string) {
+    if (!this.generation || generation !== this.generation) return null
+    this.worker?.terminate()
+    this.worker = undefined
+    return ++this.analysisVersion
   }
 
   attachWorker(worker: Pick<Worker, 'terminate'>) {

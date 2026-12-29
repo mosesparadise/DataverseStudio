@@ -4,7 +4,7 @@
 
 Use specification-driven development (SDD) to turn the v4 reference into a read-only hosted product. First prove that an approved user can investigate a single correlation safely. Then pilot that path with support engineers before enabling sharing, reusable searches and reporting for a wider audience.
 
-**[G0 passed](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29.** Phase 1 engineering is merged. The project owner authorized Phase 2 against synthetic data while provisioning is pending. The deployment target is an [external Linux VPS](../specs/001-trace-explorer/phase-1/hosting.md). Sandbox provisioning and G1 verification remain open.
+**[G0 passed](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29.** Phase 1 engineering is merged. The project owner authorized Phases 2 and 3 against synthetic data while provisioning is pending. The deployment target is an [external Linux VPS](../specs/001-trace-explorer/phase-1/hosting.md). Sandbox provisioning and G1 verification remain open.
 
 ### Planning sequence
 
@@ -152,7 +152,9 @@ For a 120-second retry instruction, display the delay and allow cancellation. Ne
 
 **Weeks 6 to 7 · G3 · TRC-02, UX-01 and INS-01**
 
-**Entry.** G2 passed. The typed summary and detail contracts are stable. Use the v4 engine as the expected behavior for grouping and timing. Keep live inference disabled unless that organization has a separately verified timing bound.
+**Synthetic engineering entry.** The project owner authorized T13–T16 against synthetic fixtures while provisioning is pending. G1 and G2 remain open. This exception does not authorize tenant data, live deployment or release approval.
+
+**Live entry.** Require G2 and stable summary and detail contracts. Use the v4 engine as the expected behavior for grouping and timing. Keep live inference disabled unless that organization has a separately verified timing bound.
 
 | Work item | Deliverable and acceptance |
 | --- | --- |
