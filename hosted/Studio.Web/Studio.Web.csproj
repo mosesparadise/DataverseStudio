@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../Studio.Catalog/Studio.Catalog.csproj" />
+    <PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
+    <!-- Override the older transitive dependency affected by GHSA-jhxf-6qff-p2jg. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+</Project>

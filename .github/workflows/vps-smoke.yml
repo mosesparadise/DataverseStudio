@@ -1,0 +1,23 @@
+name: VPS image and HTTPS verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vps-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build locked .NET 10 image
+        run: docker build --pull --tag studio:smoke .
+      - name: Verify isolated Caddy and application with temporary certificates
+        run: bash deploy/vps/smoke.sh studio:smoke

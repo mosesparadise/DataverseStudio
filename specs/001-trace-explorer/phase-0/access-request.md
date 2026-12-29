@@ -27,18 +27,17 @@ The sandbox owner generates any required business activity independently. Studio
 3. Compare unique trace IDs and operation membership with the owner's independent query promptly, before cleanup. Match one hit, expand beyond the filter, inspect conflicting candidates and explain missing events. Clock precision alone cannot establish a calibration bound. Keep live timing inference disabled pending controlled measurement and approval. See [C01–C09](../correlation.feature).
 4. Stop on any cross-scope disclosure. Disable the profile and revoke affected sessions, notify the designated owner through the incident process, retain sanitized evidence and rerun all identity transitions before re-enabling. Record revocation and cleanup at test expiry.
 
-**Current disposition** · Both environments, all three identities, registration, operation and rollback contact are awaiting an owner. G0 may review the reference while provisioning is pending. G1 requires real access, redacted results, environment owner and security approval. Additional tenants need separate consent.
+**Current disposition** · Both environments, all three identities, registration, operation and rollback contact are awaiting an owner. Product and Engineering approved G0 on 2026-12-29 with provisioning open. The isolated CI workflow passed. G1 requires real access, redacted results, environment owner and security approval. Additional tenants need separate consent.
 
 ## Proposed holds for the delivery lead
 
-Week 1 starts once the owner confirms staffing. These are relative planning windows. No invitations have been sent. Confirm names, time zone, accessibility accommodations and availability before recording a booking.
+Product and Engineering have already recorded the [G0 decision](README.md#decision-log). The remaining windows start once the owner confirms staffing. These are relative planning windows. No invitations have been sent. Confirm names, time zone, accessibility accommodations and availability before recording a booking.
 
 | Proposed window | Reviewers | Agenda and evidence to retain |
 | --- | --- | --- |
 | Week 1, day 1 · 30 min | Platform, environment owner, security | Name provisioning and incident contacts, confirm approved roles, ticket reference and expiry. |
 | Week 1, day 3 · 45 min | Product, support, QA | Walk through the [five review prompts](requirements.md#support-review-prompts) and record disputed examples and gap order. |
 | Week 1, day 4 · 45 min | Engineering, security, platform | Review ADR-01 through ADR-06, field policy, fixtures, schemas, denial cases, limits and open budgets. |
-| Week 1, day 5 · 30 min | Product, engineering and QA | Check the digest and transcripts, review decisions, record separate G0 dispositions and any restrictions. |
 | Weeks 2–3 · 60 min after provisioning | Environment owner, security, QA | Execute the G1 matrix. Stop if either organization or principal cannot be independently verified. |
 | Week 8 · 60 min | Product, security, operations, accessibility and QA | Review all 11 P0 controls, performance, assistive technology, rollback and pause thresholds against the candidate. Obtain pilot entry decisions. |
 | Weeks 9 and 10 · five paired sessions each week, 45 min per pair | Support lead, pilot participants and observer | Reserve team capacity only. Invite participants after qualification. Alternate tool order and use equivalent synthetic cases including nested failure, missing caller, ambiguous timing and exception-only capture. |

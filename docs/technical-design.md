@@ -8,15 +8,16 @@ Preserve the v4 investigation model and correlation engine while moving identity
 
 | Decision | v4 reference and hosted direction |
 | --- | --- |
-| Client | v4 builds one HTML file from plain JavaScript and CSS. Use React, TypeScript and Fluent UI for the proposed responsive web client. Retain v4 keyboard and layout behavior. |
+| Client | v4 builds one HTML file from plain JavaScript and CSS. Use React, TypeScript and Fluent UI for the responsive web client. Retain v4 keyboard and layout behavior. |
 | Service | The local Node.js 22+ connector uses MSAL Node. Target a same-origin ASP.NET Core service on .NET 10 LTS with Microsoft.Identity.Web. Preserve delegated reads. |
+| Hosting | Use an [external Linux VPS](../specs/001-trace-explorer/phase-1/hosting.md). Caddy terminates HTTPS and proxies to the application on a private port. Docker Compose manages the services. |
 | Identity | Both designs support explicit environment profiles. Verify the first two sandboxes in one approved directory. Require independent approval and isolation evidence for each added directory. |
 | Analysis | Keep the existing JavaScript engine as the reference. Place graph construction behind a typed worker interface and check equivalence before replacing any implementation. |
 | Storage | Keep traces transient. Use encrypted short-lived session state for tokens and cursors. Persist personal filter definitions only under a separate owner policy. |
 
 ### Scope and evidence
 
-Sections 1 to 12 describe the hosted target with explicit v4 implementation notes. Section 13 describes the local package. Sections 14 and 15 cover verification and the proposed service contract. The stack is a recommendation for a shared deployment. The current build can run independently.
+Sections 1 to 12 describe the hosted target with explicit v4 implementation notes. Section 13 describes the local package. Sections 14 and 15 cover verification and the draft service contract. [G0 approval](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29 established this stack as the implementation baseline. The v4 application continues to run independently.
 
 No plug-in changes, Azure Monitor account or telemetry collector are required. Sovereign clouds, on-premises deployments, automatic directory onboarding, administrative writes and historical collection need separate designs.
 
@@ -24,7 +25,7 @@ No plug-in changes, Azure Monitor account or telemetry collector are required. S
 
 ![The browser uses an ASP.NET Core API for authorization, delegated reads and optional Azure Monitor access. The browser worker owns correlation.](images/studio-architecture.svg)
 
-The solid paths form the hosted release. Azure Monitor is optional. The service serves the web client and API from one origin. A browser session identifies the user. Delegated access tokens remain in the service.
+The solid paths form the hosted release. Azure Monitor is optional. The service on the external Linux VPS serves the web client and API from one HTTPS origin. Trust forwarded headers only from the configured reverse proxy. A browser session identifies the user. Delegated access tokens remain in the service.
 
 ### Responsibilities
 
@@ -81,7 +82,7 @@ Check generation on both sides of each asynchronous boundary. A response from an
 
 Require the user's Dataverse Read privilege on Plug-in Trace Log plus application permission to investigate. Gate masked detail, raw reveal and registration lookup independently. A denied enrichment must not close an otherwise authorized investigation. Loss of trace access invalidates every loaded row and detail.
 
-Use Secure, HttpOnly cookies with SameSite settings compatible with the identity callback. In the hosted version use Microsoft.Identity.Web, a managed certificate and protected server-side token caching. Bind tokens to their account and resource. Discard them at sign-out or expiry. Reject links that attempt to set the authority or destination URL.
+Use Secure, HttpOnly cookies with SameSite settings compatible with the identity callback. In the hosted version use Microsoft.Identity.Web, a managed certificate and protected server-side token caching. Keep the Entra client certificate independent of the Caddy site certificate. Deliver private key material through a secret manager or a restricted, read-only mount on encrypted storage. Bind tokens to their account and resource. Discard them at sign-out or expiry. Reject links that attempt to set the authority or destination URL.
 
 
 ### Session changes in v4
@@ -308,9 +309,9 @@ Use native controls, visible focus and a textual row equivalent for every bar. I
 
 ### Release and rollback
 
-Deploy the hosted client and API together to an HTTPS service such as Azure App Service. Use separate registrations and secrets for development, test and production. Keep environment catalogs in versioned deployment configuration. Run engine, adapter, browser, accessibility and sandbox suites before switching the staging slot.
+Deploy the client and API together as one versioned, non-root application container behind Caddy on the external Linux VPS. Use separate registrations, catalog settings and credentials for development, test and production. Version the configuration schema and keep real settings and keys outside the image and repository. Run engine, adapter, browser, accessibility and sandbox suites on an isolated staging instance before routing users to a release candidate.
 
-Start with an approved sandbox audience. Compare against an independent authorized read. Monitor policy denials, partial queries, throttling and failure rate of Studio reads. Disable inference or reveal independently if needed. Roll back the application package and invalidate obsolete cursors on an incompatible contract change. No business data migration is involved.
+Start with an approved sandbox audience. Compare against an independent authorized read. Monitor policy denials, partial queries, throttling and failure rate of Studio reads. Disable inference or reveal independently if needed. Restore the previous compatible image and configuration as a unit. Invalidate obsolete sessions and cursors. Recheck both permitted and denied identities. Disable the service if recovery cannot be verified. No business data migration is involved.
 
 
 ### State ownership
@@ -363,9 +364,9 @@ For controlled plug-ins, add an opaque invocation ID and explicit parent marker 
 
 A longer investigation horizon requires an approved telemetry export or collector with separate retention, deletion, access and cost controls. Never promise historical recovery of traces already removed from the source.
 
-## 15. Proposed hosted API contract
+## 15. Hosted API contract
 
-The hosted API uses HTTPS and a versioned prefix of `/api/v1`. These routes are proposals for implementation. Keep the v4 local endpoints in section 5 available as a compatibility reference. Require the active cookie, allowed origin and a generation value on every scoped read. Protect all POST operations against cross-site requests.
+The hosted API uses HTTPS and a versioned prefix of `/api/v1`. Use [OpenAPI draft 1](../specs/001-trace-explorer/contracts/README.md) as the implementation baseline. Candidate behavior requires separate verification. Keep the v4 local endpoints in section 5 available as a compatibility reference. Require the active cookie, allowed origin and a generation value on every scoped read. Protect all POST operations against cross-site requests.
 
 | Endpoint | Request and result |
 | --- | --- |

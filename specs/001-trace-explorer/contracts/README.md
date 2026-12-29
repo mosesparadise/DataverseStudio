@@ -1,6 +1,6 @@
 # T03 hosted Trace Explorer contract
 
-**Proposed for engineering and security review.** This first contract describes the hosted pilot in [technical design section 15](../../../docs/technical-design.md#15-proposed-hosted-api-contract). It provides test data for parallel client and service work. It grants no deployment approval. The [v4 local adapter](../../../v4/server/README.md) uses different routes and returns unmasked detail.
+**Draft 1 · Accepted as the [G0 implementation baseline](../phase-0/README.md#decision-log) on 2026-12-29.** This first contract describes the hosted pilot in [technical design section 15](../../../docs/technical-design.md#15-hosted-api-contract). It provides test data for parallel client and service work. It grants no deployment approval. The [v4 local adapter](../../../v4/server/README.md) uses different routes and returns unmasked detail.
 
 ## Files and validation
 
@@ -16,9 +16,9 @@ The script checks local references, component schemas under JSON Schema Draft 20
 
 Every success and error fixture has a name, operation ID and HTTP status. A request or response body appears only when defined by that operation. Fixtures intentionally omit actual headers, cookies, identities and credentials. All handles and row IDs are synthetic. Negative exchanges can contain well-formed bodies that fail authorization, timing or scope checks. Invalid payloads are separate counterexamples expected to fail the named schema.
 
-## Decisions to review
+## Contract decisions
 
-| Area | Proposed behavior | Related scenarios |
+| Area | Expected behavior | Related scenarios |
 | --- | --- | --- |
 | Session | Authenticate the operator before exposing aliases. GET /session returns a generation and supplies the anti-forgery value in X-CSRF-Token. All POSTs require the session cookie, exact same Origin, anti-forgery value and X-Studio-Generation. | A01–A04, H02 |
 | Switching | POST /connections revokes prior scope before starting a new login. Its 202 response instructs the client to navigate to the fixed same-origin /auth/continue path. Browser redirects and callbacks are outside the JSON contract. Refresh the session after callback. Cancellation leaves the user disconnected. | H02, H11 |

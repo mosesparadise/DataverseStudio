@@ -1,10 +1,10 @@
 # Dataverse Studio on a Linux VPS
 
-**Proposed hosting variant of ADR-01 · Approval pending**
+**ADR-01 · Approved by Product and Engineering on 2026-12-29** · [G0 decision](../phase-0/README.md#decision-log)
 
-A single VPS outside Azure is a reasonable pilot choice if your organization permits the provider to process diagnostic data and someone owns patching, certificate rotation and recovery. The VPS replaces Azure App Service. Microsoft Entra still authenticates users, and Dataverse still enforces delegated permissions. No server has been purchased or deployed.
+Host the pilot on an external Linux VPS using Docker Compose. Before deployment, confirm the provider can process diagnostic data under the organization’s policy and name owners for patching, certificate rotation and recovery. Microsoft Entra still authenticates users, and Dataverse still enforces delegated permissions. No server has been purchased or deployed.
 
-## Proposed pilot
+## Pilot design
 
 Start with **2 vCPUs, 4 GB RAM and 40 GB encrypted SSD** as a sizing estimate for a small team. Build images in CI. Measure memory, latency and throttling under expected concurrency before resizing. Compare total costs including backups, monitoring, networking and administrator time.
 
@@ -27,4 +27,4 @@ Start with **2 vCPUs, 4 GB RAM and 40 GB encrypted SSD** as a sizing estimate fo
 
 A single VPS is a single point of failure. Restarts require fresh sign-in. Test restoring approved configuration and the previous compatible image, invalidating sessions and cursors, and repeating allowed and denied checks. Disable access if recovery fails.
 
-For high availability, plan two independent hosts, a load balancer, shared protected session state and a shared ASP.NET Core Data Protection key ring. Choose managed hosting if the team cannot maintain these controls.
+For high availability, plan two independent hosts, a load balancer, shared protected session state and a shared ASP.NET Core Data Protection key ring. If the team cannot maintain these controls, review ADR-01 before changing the hosting model.

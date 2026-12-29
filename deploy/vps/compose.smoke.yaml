@@ -1,0 +1,20 @@
+# Disposable local override, requires Compose 2.24.4 or later.
+services:
+  web:
+    restart: "no"
+    volumes: !override
+      - fixtures:/run/studio:ro
+  proxy:
+    networks:
+      ingress: {}
+    restart: "no"
+    ports: !override
+      - "127.0.0.1::8443"
+    volumes:
+      - ./internal.caddy:/etc/caddy/issuer.caddy:ro
+networks:
+  ingress: {}
+  studio:
+    internal: true
+volumes:
+  fixtures:

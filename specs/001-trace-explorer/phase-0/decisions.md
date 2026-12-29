@@ -1,6 +1,6 @@
 # T03 · Trace Explorer architecture decisions
 
-**G0 review status — proposed.** Engineering owns these decisions. Product and support review the [behavior matrix](requirements.md), security reviews data exposure and identity, and platform reviews budgets and hosting. Record the disposition of each proposal in the [G0 review](README.md). No decision here establishes sandbox access, a deployed API or a verified live caller.
+**Approved for implementation · 2026-12-29.** Product and Engineering accepted ADR-01 through ADR-06 in the [G0 decision](README.md#decision-log). ADR-01 adopts the external Linux VPS. Security and platform review of the implemented controls remains necessary. No decision here establishes sandbox access, a deployed API or a verified live caller.
 
 The [technical design](../../../docs/technical-design.md) sets the target. The [v4 bundle](../../../v4/README.md) remains the executable reference. Use the [change template](../change-template.md) to supersede a decision, amend the affected examples and record compatibility and rollback.
 
@@ -8,7 +8,7 @@ The [technical design](../../../docs/technical-design.md) sets the target. The [
 
 **LAB-01, SEC-01, UX-01, NFR-01, OPS-01 · T05, T13–T19**
 
-Deploy a React, TypeScript and Fluent UI client with a same-origin ASP.NET Core API on .NET 10 LTS using Microsoft.Identity.Web. Target Azure App Service with separate registrations, deployment settings and managed credentials per environment. Roll client and API back together and invalidate incompatible sessions and cursors.
+Deploy a React, TypeScript and Fluent UI client with a same-origin ASP.NET Core API on .NET 10 LTS using Microsoft.Identity.Web. Use an [external Linux VPS](../phase-1/hosting.md) with Caddy terminating HTTPS and Docker Compose running the application on a private port. Use separate registrations, deployment settings and managed credentials per environment. Roll client and API back together and invalidate incompatible sessions and cursors.
 
 A shared service lets the team enforce field access before delivery and update policy centrally. A desktop client making direct Dataverse requests would receive the sensitive fields before Studio could mask them. Hosting adds responsibility for session isolation, service monitoring and revocation.
 
@@ -39,7 +39,7 @@ Read only the following logical fields from `/api/data/v9.2/plugintracelogs`. Ve
 | Context | `typename`, `pluginstepid`, `messagename`, `primaryentity`, `mode`, `depth`, `operationtype`. Keep SDK message and code category distinct. Never assume a historical stage or caller. |
 | Timing | `performanceexecutionstarttime`, `performanceexecutionduration`. Preserve timestamp precision, nulls and zero durations. Keep `performanceconstructorstarttime` and `performanceconstructorduration` separate in detail. |
 | Classification | Query only `plugintracelogid` with `exceptiondetails ne null` under the same scope. Mark matches true, unmatched rows false only after a complete consistent read, and all unresolved values unknown. |
-| Detail | Fetch one of `messageblock` or `exceptiondetails` on demand. Recheck membership, selection and capability. Mask on the server, cap delivered text at 100,000 characters in the proposed schema and report truncation. Render literal text. |
+| Detail | Fetch one of `messageblock` or `exceptiondetails` on demand. Recheck membership, selection and capability. Mask on the server, cap delivered text at 100,000 characters in the draft schema and report truncation. Render literal text. |
 
 The [local adapter](../../../v4/server/dataverse.mjs) returns both unmasked bodies together. Hiding one in the UI would still expose both. A separate permission and request add latency while reducing disclosure. Fail closed on masking failure. A detail-only denial preserves authorized summaries. A missing row leaves the selection unavailable without substitution.
 
@@ -61,9 +61,9 @@ Trusted synthetic parent claims take precedence only after membership, consisten
 
 **FND-01, TRC-01, NFR-02, REP-01 · A05–A06, H04–H06, H15 · T09–T12**
 
-Start with the [local read limits](../../../docs/technical-design.md#local-read-limits) as proposed hosted defaults. Unlimited paging could monopolize the session. An invisible cap would make an incomplete graph appear conclusive.
+Start with the [local read limits](../../../docs/technical-design.md#local-read-limits) as initial hosted defaults. Unlimited paging could monopolize the session. An invisible cap would make an incomplete graph appear conclusive.
 
-| Control | Proposed behavior |
+| Control | Initial behavior |
 | --- | --- |
 | Criteria | Default to the last hour. Use a positive UTC creation interval `[from,to)` up to 24 hours with same-row predicates, or one exact nonzero trace, request or correlation GUID independent of time. |
 | Paging | Order by creation descending then trace ID ascending. Prefer 250 rows per upstream page. Follow each chain sequentially. Check HTTPS origin and entity path before replaying the opaque continuation unchanged. Reject redirects. |
@@ -78,7 +78,7 @@ Pin the hit when expansion is interrupted. Mark unfinished retrieval partial, su
 
 **SEC-01, TRC-02, NFR-02 · H02–H07, H09 · T03, T10, T13**
 
-Use the [OpenAPI 3.1 proposal](../contracts/hosted-v1.openapi.json) under `/api/v1`. The local batch routes lack scoped continuation and single-field delivery. The proposed contract lets client and service teams test those behaviors separately.
+Use the [OpenAPI 3.1 draft 1](../contracts/hosted-v1.openapi.json) under `/api/v1`. The local batch routes lack scoped continuation and single-field delivery. The contract lets client and service teams test those behaviors separately.
 
 - `GET /session` returns allowed profiles and generation with an `X-CSRF-Token` header. All POSTs require cookie, exact same Origin, anti-forgery value and `X-Studio-Generation`. `POST /connections` returns 202 with the fixed `/auth/continue` path. Refresh session after callback. `POST /disconnect` revokes scope.
 - `POST /searches`, `/investigations`, `/pages` and `/details` additionally require `X-Request-Revision`. Bind each investigation to the search reference and hit, and each detail to the investigation, trace and field. Reject stale results in the client and worker.

@@ -4,15 +4,15 @@
 
 Adopt the v4 workflow for the first hosted, read-only release of Dataverse Studio. An investigator should be able to find a failed operation, follow its recorded executions across plug-ins and requests, and hand a colleague the evidence without copying sensitive text into a ticket.
 
-**Release decision.** Use v4 for design validation and controlled engineering checks in an authorized sandbox. Its local connector returns unmasked diagnostic text. A shared pilot requires server-enforced field access, masking, identity isolation and independent sandbox evidence.
+**[G0 approved](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29.** Product and Engineering accepted the v4 reference, requirements, priorities and architecture for implementation on an external Linux VPS. Use v4 for design validation and controlled engineering checks in an authorized sandbox. Its local connector returns unmasked diagnostic text. A shared pilot requires server-enforced field access, masking, identity isolation and independent sandbox evidence.
 
 **How to use this revision.** A paragraph marked “v4” describes the prototype. Numbered requirements specify the hosted product. P0 blocks pilot entry. P1 blocks general release. The implementation plan maps each identifier to a specification, test and decision owner.
 
 ### Pilot outcomes
 
-The following are proposed acceptance targets. Establish a baseline with the team's current tools before the pilot. Give participants equivalent cases in alternating order to reduce the effect of practice.
+Use these targets to assess the pilot. Establish a baseline with the team's current tools before the pilot. Give participants equivalent cases in alternating order to reduce the effect of practice.
 
-| Outcome | Proposed target | How to measure |
+| Outcome | Target | How to measure |
 | --- | --- | --- |
 | Find the failure | At least 9 of 10 attempts succeed without coaching. | Start with a class name and finish on the expected exception in the correct environment. |
 | Reduce triage time | Cut median time by at least 30 percent. | Time each successful attempt through a written handoff. Report unsuccessful attempts separately. |
@@ -209,7 +209,7 @@ A search report includes only rows satisfying its original filters. Opening a co
 
 Support keyboard navigation from connection through search, selection, inspector and return. Maintain visible focus. Announce loading progress and selection changes to screen readers. Provide a textual equivalent for every bar, warning and inferred relationship. Target WCAG 2.2 AA. At 200 percent zoom, keep actions reachable and stack details below the selection when space is limited.
 
-Measure the following proposed response targets at the 95th percentile over at least 100 warm runs in a representative sandbox. Record throttled samples separately.
+Measure the following response targets at the 95th percentile over at least 100 warm runs in a representative sandbox. Record throttled samples separately.
 
 | Task | Target |
 | --- | --- |

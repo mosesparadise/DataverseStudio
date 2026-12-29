@@ -1,12 +1,12 @@
 # Trace Explorer specification and verification ledger
 
-**Version 4 · Scope for review.** The reference is the local v4 application. Hosted work is proposed. No live tenant verification or gate approval is recorded.
+**Version 4 · G0 approved on 2026-12-29.** The local v4 application is the reference for Phase 1. Product and Engineering selected an [external Linux VPS](phase-1/hosting.md). Live verification and G1 approval remain open.
 
 Use the [product requirements](../../docs/product-requirements.md), [technical design](../../docs/technical-design.md) and [phased implementation plan](../../docs/implementation-plan.md) together. A requirement defines the intended outcome. A scenario is an example. A passing test of v4 provides a baseline for the specific behavior exercised.
 
 ## Phase 0 review
 
-Start with the [G0 evidence and decisions](phase-0/README.md). The [requirement matrix](phase-0/requirements.md), [proposed decisions](phase-0/decisions.md), [API](contracts/README.md) and [correlation fixtures](fixtures/README.md) describe the current review. Reviewers can compare the [access request](phase-0/access-request.md) and [test evidence](phase-0/evidence/results.json) against each condition below.
+Start with the [G0 evidence and decisions](phase-0/README.md). The [requirement matrix](phase-0/requirements.md), [approved decisions](phase-0/decisions.md), [API](contracts/README.md) and [correlation fixtures](fixtures/README.md) form the implementation baseline. Reviewers can compare the [access request](phase-0/access-request.md) and [test evidence](phase-0/evidence/results.json) against each condition below.
 
 ## Scope
 
