@@ -5,9 +5,11 @@ import {
   DismissCircle16Regular, Layer20Regular, Pin16Regular, QuestionCircle16Regular, Search24Regular,
 } from '@fluentui/react-icons'
 import type { Evidence, TraceRow } from './evidence.ts'
+import type { Graph } from './graph.ts'
 import './results.css'
 
 type Props = {
+  graph?: Graph | null
   search: Evidence
   investigation: Evidence | null
   selected: string | null
@@ -111,7 +113,8 @@ function Inspector({ row }: { row: TraceRow }) {
   )
 }
 
-function Investigation({ hits, hit, investigation, close }: {
+function Investigation({ hits, hit, investigation, close, graph }: {
+  graph?: Graph | null
   hits: TraceRow[], hit: TraceRow, investigation: Evidence | null, close: Props['close']
 }) {
   const [inspected, inspect] = useState(hit.traceLogId)
@@ -157,6 +160,13 @@ function Investigation({ hits, hit, investigation, close }: {
           <span><b>{byId.size - matchIds.size}</b> context rows</span>
           <span><b>{groups.filter(([, rows]) => rows[0].requestId !== null).length}</b> request IDs</span>
         </div>
+        {graph && <div className="tr-meta" role="status">
+          <span>Observed span <b>{duration(graph.metrics.spanMs)}</b></span>
+          <span>Covered <b>{duration(graph.coveredMs)}</b></span>
+          <span>Uncovered <b>{duration(graph.gapMs)}</b></span>
+          <span>Summed durations <b>{duration(graph.sumMs)}</b></span>
+        </div>}
+        {graph === null && <p role="status">Timing analysis unavailable. Trace summaries are still accessible.</p>}
         {pinned.size > 0 && <p className="tr-pin-note">
           <Pin16Regular />Pinned matches come from the search and are missing from the investigation so far.
         </p>}
@@ -190,7 +200,7 @@ function Investigation({ hits, hit, investigation, close }: {
   )
 }
 
-export function TraceResults({ search, investigation, selected, open, close }: Props) {
+export function TraceResults({ search, investigation, selected, open, close, graph }: Props) {
   const groups = useMemo(() => group(search.rows, 'correlationId'), [search.rows])
   const hit = selected ? search.rows.find(row => row.traceLogId === selected) : null
   const list = useRef<HTMLDivElement>(null)
@@ -251,7 +261,7 @@ export function TraceResults({ search, investigation, selected, open, close }: P
             ))}
           </div>
         </section>
-        {hit && <Investigation key={hit.traceLogId} hit={hit} investigation={investigation} close={close}
+        {hit && <Investigation graph={graph} key={hit.traceLogId} hit={hit} investigation={investigation} close={close}
           hits={groups.find(([, rows]) => rows.includes(hit))![1]} />}
       </div>
     </div>

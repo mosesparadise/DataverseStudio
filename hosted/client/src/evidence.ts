@@ -68,7 +68,7 @@ function guid(value: unknown) {
   return value.toLowerCase()
 }
 
-function summary(row: TraceRow): TraceRow {
+export function summary(row: TraceRow): TraceRow {
   closed(row, rowKeys)
   check(utc(row.createdOn) && (row.executionStart === null || utc(row.executionStart))
     && (row.depth === null || integer(row.depth, 1))

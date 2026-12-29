@@ -12,6 +12,7 @@
 !hosted/client/index.html
 !hosted/client/tsconfig.json
 !hosted/client/src/*.ts
+!hosted/client/src/reference.mjs
 !hosted/client/src/*.tsx
 !hosted/client/src/*.css
 !hosted/client/vite.config.ts
