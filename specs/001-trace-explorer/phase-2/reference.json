@@ -1,0 +1,288 @@
+[
+  {
+    "name": "interval",
+    "dataset": "contoso",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z"
+    },
+    "rows": [
+      "10000000-0000-4000-8000-000000000005",
+      "10000000-0000-4000-8000-000000000006",
+      "10000000-0000-4000-8000-000000000002",
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d",
+      "10000000-0000-4000-8000-000000000001"
+    ],
+    "exceptions": [
+      "10000000-0000-4000-8000-000000000002",
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d"
+    ],
+    "classes": [
+      "Tie.MissingCorrelation",
+      "Tie.EmptyCorrelation",
+      "Boundary.Other",
+      "Warehouse.ValidateAllocation",
+      "Boundary.Match"
+    ]
+  },
+  {
+    "name": "stock",
+    "dataset": "contoso",
+    "query": {
+      "kind": "correlationId",
+      "id": "c87dd1f8-2da3-4a71-a276-da5d1151a640"
+    },
+    "rows": [
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d",
+      "0211c2d4-3d19-451a-a4e4-b5250f98942d",
+      "08140add-9c84-4a72-a791-0db8eb508b79",
+      "7419320f-d382-46ce-af89-01b6cfd94b21"
+    ],
+    "exceptions": [
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d",
+      "0211c2d4-3d19-451a-a4e4-b5250f98942d",
+      "08140add-9c84-4a72-a791-0db8eb508b79"
+    ],
+    "classes": [
+      "Warehouse.ValidateAllocation",
+      "Warehouse.ReserveStock",
+      "Warehouse.RecalculateAvailability",
+      "Sales.ValidateOrder"
+    ]
+  },
+  {
+    "name": "request",
+    "dataset": "contoso",
+    "query": {
+      "kind": "requestId",
+      "id": "670bf626-5d23-4286-a809-8a93f6f7e795"
+    },
+    "rows": [
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d",
+      "10000000-0000-4000-8000-000000000004"
+    ],
+    "exceptions": [
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d"
+    ],
+    "classes": [
+      "Warehouse.ValidateAllocation",
+      "Warehouse.StockNotice"
+    ]
+  },
+  {
+    "name": "child",
+    "dataset": "contoso",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z",
+      "predicates": {
+        "classPrefix": "Warehouse.ValidateAllocation",
+        "message": "Create",
+        "primaryTable": "new_allocation",
+        "mode": "synchronous",
+        "minDepth": 3,
+        "minDurationMs": 20,
+        "exceptionPresence": "present"
+      }
+    },
+    "rows": [
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d"
+    ],
+    "exceptions": [
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d"
+    ],
+    "classes": [
+      "Warehouse.ValidateAllocation"
+    ]
+  },
+  {
+    "name": "wingtip-stock",
+    "dataset": "wingtip",
+    "query": {
+      "kind": "correlationId",
+      "id": "c87dd1f8-2da3-4a71-a276-da5d1151a640"
+    },
+    "rows": [
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d",
+      "7419320f-d382-46ce-af89-01b6cfd94b21"
+    ],
+    "exceptions": [],
+    "classes": [
+      "Wingtip.IssueTicket",
+      "Wingtip.CheckBooking"
+    ]
+  },
+  {
+    "name": "h04-none",
+    "dataset": "contoso",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z",
+      "predicates": {
+        "classPrefix": "Boundary.Match",
+        "minDepth": 3
+      }
+    },
+    "rows": [],
+    "exceptions": [],
+    "classes": []
+  },
+  {
+    "name": "h04-start",
+    "dataset": "contoso",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z",
+      "predicates": {
+        "classPrefix": "Boundary.Match"
+      }
+    },
+    "rows": [
+      "10000000-0000-4000-8000-000000000001"
+    ],
+    "exceptions": [],
+    "classes": [
+      "Boundary.Match"
+    ]
+  },
+  {
+    "name": "present",
+    "dataset": "contoso",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z",
+      "predicates": {
+        "exceptionPresence": "present"
+      }
+    },
+    "rows": [
+      "10000000-0000-4000-8000-000000000002",
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d"
+    ],
+    "exceptions": [
+      "10000000-0000-4000-8000-000000000002",
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d"
+    ],
+    "classes": [
+      "Boundary.Other",
+      "Warehouse.ValidateAllocation"
+    ]
+  },
+  {
+    "name": "absent",
+    "dataset": "contoso",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z",
+      "predicates": {
+        "exceptionPresence": "absent"
+      }
+    },
+    "rows": [
+      "10000000-0000-4000-8000-000000000005",
+      "10000000-0000-4000-8000-000000000006",
+      "10000000-0000-4000-8000-000000000001"
+    ],
+    "exceptions": [],
+    "classes": [
+      "Tie.MissingCorrelation",
+      "Tie.EmptyCorrelation",
+      "Boundary.Match"
+    ]
+  },
+  {
+    "name": "isolated-i",
+    "dataset": "contoso",
+    "query": {
+      "kind": "traceLogId",
+      "id": "10000000-0000-4000-8000-000000000005"
+    },
+    "rows": [
+      "10000000-0000-4000-8000-000000000005"
+    ],
+    "exceptions": [],
+    "classes": [
+      "Tie.MissingCorrelation"
+    ]
+  },
+  {
+    "name": "isolated-j",
+    "dataset": "contoso",
+    "query": {
+      "kind": "traceLogId",
+      "id": "10000000-0000-4000-8000-000000000006"
+    },
+    "rows": [
+      "10000000-0000-4000-8000-000000000006"
+    ],
+    "exceptions": [],
+    "classes": [
+      "Tie.EmptyCorrelation"
+    ]
+  },
+  {
+    "name": "zero-duration",
+    "dataset": "contoso",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z",
+      "predicates": {
+        "mode": "asynchronous",
+        "minDurationMs": 0
+      }
+    },
+    "rows": [
+      "10000000-0000-4000-8000-000000000005"
+    ],
+    "exceptions": [],
+    "classes": [
+      "Tie.MissingCorrelation"
+    ]
+  },
+  {
+    "name": "wingtip-interval",
+    "dataset": "wingtip",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z"
+    },
+    "rows": [
+      "f60d32c2-d769-4d2e-ac57-9d37f1157d0d",
+      "7419320f-d382-46ce-af89-01b6cfd94b21"
+    ],
+    "exceptions": [],
+    "classes": [
+      "Wingtip.IssueTicket",
+      "Wingtip.CheckBooking"
+    ]
+  },
+  {
+    "name": "wingtip-child",
+    "dataset": "wingtip",
+    "query": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00.000Z",
+      "to": "2026-12-29T10:00:00.000Z",
+      "predicates": {
+        "classPrefix": "Warehouse.ValidateAllocation",
+        "message": "Create",
+        "primaryTable": "new_allocation",
+        "mode": "synchronous",
+        "minDepth": 3,
+        "minDurationMs": 20,
+        "exceptionPresence": "present"
+      }
+    },
+    "rows": [],
+    "exceptions": [],
+    "classes": []
+  }
+]

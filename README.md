@@ -4,7 +4,7 @@ Dataverse Studio is a web workspace for investigating Microsoft Dataverse operat
 
 ## Current prototype
 
-Open [Dataverse Studio v4](v4/Dataverse-Studio-v4.html) or see the [v4 walkthrough and test instructions](v4/README.md). The [v4 local connector](v4/server/README.md) supports switching approved Dataverse organizations, tenants and accounts. Use the `v4/` folder for the current build and tests.
+Open [Dataverse Studio v4](v4/Dataverse-Studio-v4.html) or see the [v4 walkthrough and test instructions](v4/README.md). The [v4 local connector](v4/server/README.md) supports switching approved Dataverse organizations, tenants and accounts. The hosted service and client live in [hosted/](hosted/README.md).
 
 ## Phase 0 · v4 reference
 
@@ -12,9 +12,13 @@ Product and Engineering [approved G0](specs/001-trace-explorer/phase-0/README.md
 
 ## Phase 1 · Verified connections and access
 
-[Phase 1](docs/implementation-plan.md#4-phase-1-verified-connections-and-access) delivers the [hosted workspace](hosted/README.md), delegated verification and permission controls. See the [G1 evidence record](specs/001-trace-explorer/phase-1/README.md). The hosted client currently supports connection management. Search, correlation and inspection remain available in the v4 prototype only. The approved [external Linux VPS design](specs/001-trace-explorer/phase-1/hosting.md) uses Caddy and Docker Compose. Microsoft Entra and Dataverse continue to enforce delegated access. [Sandbox provisioning](specs/001-trace-explorer/phase-0/access-request.md) and live G1 verification remain open.
+[Phase 1](docs/implementation-plan.md#4-phase-1-verified-connections-and-access) delivers the [hosted workspace](hosted/README.md), delegated verification and permission controls. See the [G1 evidence record](specs/001-trace-explorer/phase-1/README.md). The approved [external Linux VPS design](specs/001-trace-explorer/phase-1/hosting.md) uses Caddy and Docker Compose. Microsoft Entra and Dataverse continue to enforce delegated access. [Sandbox provisioning](specs/001-trace-explorer/phase-0/access-request.md) and live G1 verification remain open.
 
 The [v4 verification guide](tools/phase0/README.md) describes the isolated test setup. Once the dependencies are installed, run `python3 tools/phase0/verify.py` from the repository root. No tenant credentials are needed.
+
+## Phase 2 · Search and correlation reads
+
+Open **Trace Explorer** after connecting. Search one UTC interval or one typed identifier, open a match and follow the correlation across requests and depths. The hosted viewer preserves the original search during expansion and supports cancellation and resume. [Reproduce the synthetic checks and review G2](specs/001-trace-explorer/phase-2/README.md). Trace reads default to disabled until live verification. G1 and G2 remain open. Caller inference, timing views and protected text are outside this phase.
 
 ## Current documents and implementation plan
 
