@@ -1,0 +1,160 @@
+TAP version 13
+# Subtest: the original engine analyzes every execution and exposes only the original identities
+ok 1 - the original engine analyzes every execution and exposes only the original identities
+  ---
+  duration_ms: 8.47392
+  type: 'test'
+  ...
+# Subtest: stock case uses distinct request and trace identities, with a 225 ms observed window
+ok 2 - stock case uses distinct request and trace identities, with a 225 ms observed window
+  ---
+  duration_ms: 4.545921
+  type: 'test'
+  ...
+# Subtest: caller inference is off for live reads, imported files and incomplete pages
+ok 3 - caller inference is off for live reads, imported files and incomplete pages
+  ---
+  duration_ms: 5.791618
+  type: 'test'
+  ...
+# Subtest: all child executions must support the same caller and conflicts cannot add edges
+ok 4 - all child executions must support the same caller and conflicts cannot add edges
+  ---
+  duration_ms: 3.684083
+  type: 'test'
+  ...
+# Subtest: explicit async edges and child dependency spans survive the timing preference
+ok 5 - explicit async edges and child dependency spans survive the timing preference
+  ---
+  duration_ms: 1.974299
+  type: 'test'
+  ...
+# Subtest: reject every edge participating in self-links, cycles or conflicting reported identities
+ok 6 - reject every edge participating in self-links, cycles or conflicting reported identities
+  ---
+  duration_ms: 1.344594
+  type: 'test'
+  ...
+# Subtest: missing timing stays unknown, zero stays a point and precision is not invented
+ok 7 - missing timing stays unknown, zero stays a point and precision is not invented
+  ---
+  duration_ms: 1.185569
+  type: 'test'
+  ...
+# Subtest: live exception presence does not require loading a body or imply transaction success
+ok 8 - live exception presence does not require loading a body or imply transaction success
+  ---
+  duration_ms: 0.666452
+  type: 'test'
+  ...
+# Subtest: same-row matching keeps the full group intact and hides restricted exception text
+ok 9 - same-row matching keeps the full group intact and hides restricted exception text
+  ---
+  duration_ms: 1.972332
+  type: 'test'
+  ...
+# Subtest: time, mode, version, status and duration must hold on one row
+ok 10 - time, mode, version, status and duration must hold on one row
+  ---
+  duration_ms: 1.249753
+  type: 'test'
+  ...
+# Subtest: import deduplication is scoped by organization and isolates malformed identities
+ok 11 - import deduplication is scoped by organization and isolates malformed identities
+  ---
+  duration_ms: 7.598087
+  type: 'test'
+  ...
+# Subtest: untrusted exports preserve literal text, never honor imported graph claims, and respect redaction
+ok 12 - untrusted exports preserve literal text, never honor imported graph claims, and respect redaction
+  ---
+  duration_ms: 4.871847
+  type: 'test'
+  ...
+# Subtest: the supplied v3 workload retains instrumented, native, ambiguous and orphan examples
+ok 13 - the supplied v3 workload retains instrumented, native, ambiguous and orphan examples
+  ---
+  duration_ms: 682.569882
+  type: 'test'
+  ...
+# Subtest: the offline and Node APIs agree, with fresh data and stable IDs per environment
+ok 14 - the offline and Node APIs agree, with fresh data and stable IDs per environment
+  ---
+  duration_ms: 34.803921
+  type: 'test'
+  ...
+# Subtest: one relevant match expands to the full stock investigation without double-counting time
+ok 15 - one relevant match expands to the full stock investigation without double-counting time
+  ---
+  duration_ms: 1.088366
+  type: 'test'
+  ...
+# Subtest: input pages can be frozen, repeated and reordered without affecting the analysis
+ok 16 - input pages can be frozen, repeated and reordered without affecting the analysis
+  ---
+  duration_ms: 1.563673
+  type: 'test'
+  ...
+# Subtest: normalize IDs only for identity and keep reused IDs in different scopes separate
+ok 17 - normalize IDs only for identity and keep reused IDs in different scopes separate
+  ---
+  duration_ms: 1.941891
+  type: 'test'
+  ...
+# Subtest: missing, malformed and all-zero correlations never form a shared investigation
+ok 18 - missing, malformed and all-zero correlations never form a shared investigation
+  ---
+  duration_ms: 0.265349
+  type: 'test'
+  ...
+# Subtest: ambiguous callers and unseen parents remain unresolved
+ok 19 - ambiguous callers and unseen parents remain unresolved
+  ---
+  duration_ms: 1.047065
+  type: 'test'
+  ...
+# Subtest: partial reads and unknown clock resolution block all inferred edges
+ok 20 - partial reads and unknown clock resolution block all inferred edges
+  ---
+  duration_ms: 0.696945
+  type: 'test'
+  ...
+# Subtest: strict containment requires both gaps to exceed combined uncertainty
+ok 21 - strict containment requires both gaps to exceed combined uncertainty
+  ---
+  duration_ms: 0.741788
+  type: 'test'
+  ...
+# Subtest: unknown timing or mode on a competitor blocks inference, async work never supplies a parent
+ok 22 - unknown timing or mode on a competitor blocks inference, async work never supplies a parent
+  ---
+  duration_ms: 4.055613
+  type: 'test'
+  ...
+# Subtest: a zero duration is a point, missing duration or invalid instants contribute no interval
+ok 23 - a zero duration is a point, missing duration or invalid instants contribute no interval
+  ---
+  duration_ms: 1.494679
+  type: 'test'
+  ...
+# Subtest: exception evidence handles summary-only, blank body, and incomplete projections
+ok 24 - exception evidence handles summary-only, blank body, and incomplete projections
+  ---
+  duration_ms: 2.137485
+  type: 'test'
+  ...
+# Subtest: large overlapping groups stay ambiguous and expose at most 20 alternatives
+ok 25 - large overlapping groups stay ambiguous and expose at most 20 alternatives
+  ---
+  duration_ms: 23.835056
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 869.58948

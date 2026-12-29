@@ -1,0 +1,39 @@
+# T03 hosted Trace Explorer contract
+
+**Proposed for engineering and security review.** This first contract describes the hosted pilot in [technical design section 15](../../../docs/technical-design.md#15-proposed-hosted-api-contract). It provides test data for parallel client and service work. It grants no deployment approval. The [v4 local adapter](../../../v4/server/README.md) uses different routes and returns unmasked detail.
+
+## Files and validation
+
+[OpenAPI 3.1 document](hosted-v1.openapi.json) · [Successful exchanges](examples/success.json) · [Error exchanges](examples/negative.json) · [Rejected payloads](examples/invalid.json) · [Offline validator](validate_contract.py)
+
+Use Python 3.10 or later with `jsonschema>=4.18,<5`. If needed, install it in a separate development environment. Run this command from the repository root.
+
+```sh
+python3 specs/001-trace-explorer/contracts/validate_contract.py
+```
+
+The script checks local references, component schemas under JSON Schema Draft 2020-12, operation coverage, security declarations, required headers, no-store policy and synthetic payloads. It checks selected semantic rules for UTC windows, read references, distinct counts and detail identity. It also tries adding sensitive fields to otherwise valid summaries and details. This is a targeted test of the contract. It does not certify OpenAPI tooling compatibility, execute Gherkin, run an HTTP service or prove authorization, masking, retention or real Dataverse behavior.
+
+Every success and error fixture has a name, operation ID and HTTP status. A request or response body appears only when defined by that operation. Fixtures intentionally omit actual headers, cookies, identities and credentials. All handles and row IDs are synthetic. Negative exchanges can contain well-formed bodies that fail authorization, timing or scope checks. Invalid payloads are separate counterexamples expected to fail the named schema.
+
+## Decisions to review
+
+| Area | Proposed behavior | Related scenarios |
+| --- | --- | --- |
+| Session | Authenticate the operator before exposing aliases. GET /session returns a generation and supplies the anti-forgery value in X-CSRF-Token. All POSTs require the session cookie, exact same Origin, anti-forgery value and X-Studio-Generation. | A01–A04, H02 |
+| Switching | POST /connections revokes prior scope before starting a new login. Its 202 response instructs the client to navigate to the fixed same-origin /auth/continue path. Browser redirects and callbacks are outside the JSON contract. Refresh the session after callback. Cancellation leaves the user disconnected. | H02, H11 |
+| Authorization | An investigation permission permits summaries. A separate permission allows only the requested masked text. Recheck current policy, organization and membership at release. A detail-only 403 preserves permitted summaries. A trace revocation clears the session. | H03, H09 |
+| Search | Combine predicates on a single source row in a positive half-open creation-time interval no longer than 24 hours. An exact ID search bypasses time filters. Return source summaries only. Keep the original hit set immutable during expansion. | H04, H05, H15 |
+| Revision | A tab supplies X-Request-Revision on data POSTs. A replacement query or selection advances the relevant view revision. A page continuation uses its originating read revision. Older responses cannot update a replacement view. | H02, H06, H09 |
+| Evidence | Normalize invalid association IDs to null. Never include caller assignments or configuration in a summary. Retrieve authorized rows across the whole correlation. The separate worker handles H07, including cycles, conflicts and unavailable calibration. | C01–C08, H07 |
+| Details | A masked value can be an empty string. A known missing value is absent. An unread source value is unavailable. In either case text is null. A masking failure returns a safe error without any field data. No raw access, registration, file or export route exists. | H03, H09, H13 |
+
+## Pagination and cancellation
+
+1. The first search page supplies a readRef. Pass it as searchRef with one hitId to start an investigation. Use the investigation readRef as investigationRef when inspecting its members. Keep both sets independent. A missing or mismatched selection cannot fall through to a different execution.
+2. Retain the latest acknowledged continuation while an HTTP read is pending. On cancellation, abort that request, retain the visible hit and mark unfinished retrieval partial. The service should support safe replay of a lost response until expiry. Merge by trace ID within one verified scope. A new cursor must never double count a repeated Dataverse row.
+3. Bind continuation state to the authenticated tenant, account, delegated user, organization, query digest, projection, generation, read reference, revision and expiry. Recheck all bindings before every read. Never send an upstream continuation URL to a client. An expired cursor returns 410 and requires explicit restart. A 429 carries a retry delay in seconds in both the header and the safe error body.
+4. Each example page allows up to 250 summaries and 250 classification changes. The cumulative retrievedCount is the number of distinct executions for this read. A complete summary can still require an exception projection page. Classification changes refer only to rows already delivered. An incomplete classification leaves unverified rows unknown. A completed read says nothing about historical capture.
+5. If interruption occurs before an initial response yields any cursor, no continuation exists. Keep the originating hit available and offer an explicit restart. A partial page without a cursor also requires restart. Decide cursor lifetime, replay retention, hard budgets and concurrent-read policy before implementing T10.
+
+The walkthrough uses a synthetic four-row stock example. It pins the first match, merges a later page without a duplicate, inspects a masked value, distinguishes a known absent field and applies a later exception update. The separate adverse examples cover account changes, cross-account cursors, missing rows, denial, masking failure and throttling. Validate the actual client and service with the [hosted acceptance examples](../hosted.feature) before recording release evidence.

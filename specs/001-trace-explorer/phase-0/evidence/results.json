@@ -1,0 +1,139 @@
+{
+  "startedUtc": "2026-12-29T11:30:38.376556+00:00",
+  "passed": true,
+  "reference": "Dataverse Studio v4",
+  "liveDataverse": false,
+  "archiveRequested": true,
+  "steps": [
+    {
+      "name": "node-version",
+      "log": "node-version.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "npm-version",
+      "log": "npm-version.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "chromium-version",
+      "log": "chromium-version.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "python-packages",
+      "log": "python-packages.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "build",
+      "log": "build.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "client",
+      "log": "client.txt",
+      "passed": true,
+      "exitCode": 0,
+      "count": 25
+    },
+    {
+      "name": "offline",
+      "log": "offline.txt",
+      "passed": true,
+      "exitCode": 0,
+      "count": 7
+    },
+    {
+      "name": "install-server",
+      "log": "install-server.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "adapter",
+      "log": "adapter.txt",
+      "passed": true,
+      "exitCode": 0,
+      "count": 15
+    },
+    {
+      "name": "install-harness",
+      "log": "install-harness.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "node-playwright",
+      "log": "node-playwright.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "walkthrough",
+      "log": "walkthrough.txt",
+      "passed": true,
+      "exitCode": 0,
+      "count": 66
+    },
+    {
+      "name": "fixtures",
+      "log": "fixtures.txt",
+      "passed": true,
+      "exitCode": 0,
+      "count": 18
+    },
+    {
+      "name": "contract",
+      "log": "contract.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "traceability",
+      "log": "traceability.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "traceability-tests",
+      "log": "traceability-tests.txt",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "isolation-tests",
+      "log": "isolation-tests.txt",
+      "passed": true,
+      "exitCode": 0,
+      "count": 4
+    }
+  ],
+  "archiveSha256": "ba59cd29d4d85c320bd07ac291ca3dead55682089fb5fd6dd2e41525987763c7",
+  "verifiedFiles": 33,
+  "engineSha256": "2dd6dc1ab167ba14f1f00091ab3efaeb6273f1508a4427c51a0a27a9d9fde62c",
+  "earlierEngineCompared": true,
+  "expectedHtmlSha256": "c315acc3e385babea9965fa601c841f97e9a6adc377cc952e16e5a22aae61a50",
+  "versions": {
+    "python": "3.12.14",
+    "node": "v24.22.3",
+    "npm": "11.19.1",
+    "chromium": "Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)",
+    "pythonPackages": "playwright 1.62.0\njsonschema 4.26.0",
+    "nodePlaywright": "1.62.1"
+  },
+  "rebuiltHtmlSha256": "c315acc3e385babea9965fa601c841f97e9a6adc377cc952e16e5a22aae61a50",
+  "reviewInputSha256": {
+    "specs/001-trace-explorer/phase-0/requirements.md": "ad5bd864d09b2af55206ca148815a821c76b3da3a12b233d5895b4e6e5c8fc30",
+    "specs/001-trace-explorer/backlog.csv": "c4b16f1673d52dfee14527984b37f60d5d3c580ddc6a51227eec9a50d3090289",
+    "specs/001-trace-explorer/contracts/hosted-v1.openapi.json": "dc13b098221520bf086b4c4bf30036f1d7fdf13e7fdd758146381185fb1d58f2",
+    "specs/001-trace-explorer/fixtures/contract.json": "451d67110a0e4d5674e583fd65ef811e1c8c9783eafc2e4ad0643f850a31259d",
+    "specs/001-trace-explorer/fixtures/rows.json": "ce2884dcca1f0167c63cef1c6310eb860445864b7bdb34d72caa1b4c7b076864"
+  },
+  "finishedUtc": "2026-12-29T11:31:14.094445+00:00"
+}

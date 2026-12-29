@@ -1,0 +1,385 @@
+[
+  {
+    "name": "catalog before connection",
+    "operation": "getSession",
+    "status": 200,
+    "response": {
+      "operatorLabel": "Example operator",
+      "profiles": [
+        {
+          "profileKey": "sales-uat",
+          "label": "Sales UAT",
+          "tenantLabel": "Example",
+          "environmentType": "Sandbox"
+        }
+      ],
+      "activeScope": null,
+      "capabilities": {
+        "investigate": false,
+        "inspectMaskedText": false,
+        "revealOriginal": false,
+        "readRegistration": false,
+        "exportDiagnostics": false
+      },
+      "generation": "example_generation_001",
+      "expiresAt": "2026-12-29T10:40:00Z"
+    }
+  },
+  {
+    "name": "switch to approved profile",
+    "operation": "beginConnection",
+    "request": {
+      "profileKey": "sales-uat"
+    },
+    "status": 202,
+    "response": {
+      "continuePath": "/auth/continue",
+      "expiresAt": "2026-12-29T09:45:00Z"
+    }
+  },
+  {
+    "name": "verified scope without setting access",
+    "operation": "getSession",
+    "status": 200,
+    "response": {
+      "operatorLabel": "Example operator",
+      "profiles": [
+        {
+          "profileKey": "sales-uat",
+          "label": "Sales UAT",
+          "tenantLabel": "Example",
+          "environmentType": "Sandbox"
+        }
+      ],
+      "activeScope": {
+        "profileKey": "sales-uat",
+        "organizationId": "10000000-0000-4000-8000-000000000020",
+        "accountLabel": "Sample reader",
+        "loggingSetting": "unknown",
+        "settingObservedAt": null,
+        "captureCoverage": "unknown"
+      },
+      "capabilities": {
+        "investigate": true,
+        "inspectMaskedText": true,
+        "revealOriginal": false,
+        "readRegistration": false,
+        "exportDiagnostics": false
+      },
+      "generation": "example_generation_002",
+      "expiresAt": "2026-12-29T10:40:00Z"
+    }
+  },
+  {
+    "name": "one matching row",
+    "operation": "searchTraces",
+    "request": {
+      "kind": "requestId",
+      "id": "10000000-0000-4000-8000-000000000012"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 1,
+      "readRef": "example_search_001",
+      "readKind": "search",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000003",
+          "correlationId": "10000000-0000-4000-8000-000000000010",
+          "requestId": "10000000-0000-4000-8000-000000000012",
+          "createdOn": "2026-12-29T09:59:59Z",
+          "depth": 3,
+          "mode": "synchronous",
+          "operationType": "plugin",
+          "typeName": "Warehouse.ValidateAllocation",
+          "pluginStepId": "10000000-0000-4000-8000-000000000033",
+          "message": "Create",
+          "primaryTable": "new_allocation",
+          "executionStart": "2026-12-29T09:59:58.100Z",
+          "executionDurationMs": 30,
+          "hasException": true
+        }
+      ],
+      "exceptionUpdates": [],
+      "retrievedCount": 1,
+      "retrievalState": "complete",
+      "exceptionState": "complete",
+      "captureCoverage": "unknown",
+      "nextCursor": null,
+      "warnings": []
+    }
+  },
+  {
+    "name": "pinned child after interruption",
+    "operation": "expandInvestigation",
+    "request": {
+      "searchRef": "example_search_001",
+      "hitId": "10000000-0000-4000-8000-000000000003"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 2,
+      "readRef": "example_investigation_001",
+      "readKind": "investigation",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000003",
+          "correlationId": "10000000-0000-4000-8000-000000000010",
+          "requestId": "10000000-0000-4000-8000-000000000012",
+          "createdOn": "2026-12-29T09:59:59Z",
+          "depth": 3,
+          "mode": "synchronous",
+          "operationType": "plugin",
+          "typeName": "Warehouse.ValidateAllocation",
+          "pluginStepId": "10000000-0000-4000-8000-000000000033",
+          "message": "Create",
+          "primaryTable": "new_allocation",
+          "executionStart": "2026-12-29T09:59:58.100Z",
+          "executionDurationMs": 30,
+          "hasException": true
+        }
+      ],
+      "exceptionUpdates": [],
+      "retrievedCount": 1,
+      "retrievalState": "partial",
+      "exceptionState": "complete",
+      "captureCoverage": "unknown",
+      "nextCursor": "example_cursor_001",
+      "warnings": [
+        "read_interrupted",
+        "pinned_hit"
+      ]
+    }
+  },
+  {
+    "name": "resumed investigation with duplicate child merged",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_cursor_001"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 2,
+      "readRef": "example_investigation_001",
+      "readKind": "investigation",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000001",
+          "correlationId": "10000000-0000-4000-8000-000000000010",
+          "requestId": "10000000-0000-4000-8000-000000000011",
+          "createdOn": "2026-12-29T09:59:59Z",
+          "depth": 1,
+          "mode": "synchronous",
+          "operationType": "plugin",
+          "typeName": "Warehouse.ReserveStock",
+          "pluginStepId": "10000000-0000-4000-8000-000000000031",
+          "message": "Create",
+          "primaryTable": "salesorder",
+          "executionStart": "2026-12-29T09:59:58.025Z",
+          "executionDurationMs": 200,
+          "hasException": true
+        },
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000002",
+          "correlationId": "10000000-0000-4000-8000-000000000010",
+          "requestId": "10000000-0000-4000-8000-000000000013",
+          "createdOn": "2026-12-29T09:59:59Z",
+          "depth": 2,
+          "mode": "synchronous",
+          "operationType": "plugin",
+          "typeName": "Warehouse.RecalculateAvailability",
+          "pluginStepId": "10000000-0000-4000-8000-000000000032",
+          "message": "Update",
+          "primaryTable": "new_stock",
+          "executionStart": "2026-12-29T09:59:58.055Z",
+          "executionDurationMs": 140,
+          "hasException": true
+        },
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000004",
+          "correlationId": "10000000-0000-4000-8000-000000000010",
+          "requestId": "10000000-0000-4000-8000-000000000011",
+          "createdOn": "2026-12-29T09:59:59Z",
+          "depth": 1,
+          "mode": "synchronous",
+          "operationType": "plugin",
+          "typeName": "Sales.ValidateOrder",
+          "pluginStepId": "10000000-0000-4000-8000-000000000034",
+          "message": "Create",
+          "primaryTable": "salesorder",
+          "executionStart": "2026-12-29T09:59:58.000Z",
+          "executionDurationMs": 20,
+          "hasException": false
+        }
+      ],
+      "exceptionUpdates": [],
+      "retrievedCount": 4,
+      "retrievalState": "complete",
+      "exceptionState": "complete",
+      "captureCoverage": "unknown",
+      "nextCursor": null,
+      "warnings": []
+    }
+  },
+  {
+    "name": "one masked field",
+    "operation": "readDetail",
+    "request": {
+      "investigationRef": "example_investigation_001",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "field": "messageBlock"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 3,
+      "investigationRef": "example_investigation_001",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "field": "messageBlock",
+      "value": {
+        "state": "masked",
+        "text": "Allocation for [MASKED]\nInsufficient stock.",
+        "truncated": false
+      },
+      "constructorStart": "2026-12-29T09:59:58.098Z",
+      "constructorDurationMs": 1,
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "known absent field on separate synthetic row",
+    "operation": "readDetail",
+    "request": {
+      "investigationRef": "example_investigation_001",
+      "traceLogId": "10000000-0000-4000-8000-000000000004",
+      "field": "exceptionDetails"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 4,
+      "investigationRef": "example_investigation_001",
+      "traceLogId": "10000000-0000-4000-8000-000000000004",
+      "field": "exceptionDetails",
+      "value": {
+        "state": "absent",
+        "text": null,
+        "truncated": false
+      },
+      "constructorStart": "2026-12-29T09:59:58.098Z",
+      "constructorDurationMs": 1,
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "half-open window with no matching rows",
+    "operation": "searchTraces",
+    "request": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:00:00Z",
+      "to": "2026-12-29T10:00:00Z",
+      "predicates": {
+        "classPrefix": "Warehouse.ValidateAllocation",
+        "minDepth": 6,
+        "mode": "synchronous",
+        "exceptionPresence": "present"
+      }
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 5,
+      "readRef": "example_search_002",
+      "readKind": "search",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [],
+      "exceptionUpdates": [],
+      "retrievedCount": 0,
+      "retrievalState": "empty",
+      "exceptionState": "complete",
+      "captureCoverage": "unknown",
+      "nextCursor": null,
+      "warnings": []
+    }
+  },
+  {
+    "name": "metadata ready with exception classification pending",
+    "operation": "searchTraces",
+    "request": {
+      "kind": "traceLogId",
+      "id": "10000000-0000-4000-8000-000000000003"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 6,
+      "readRef": "example_search_003",
+      "readKind": "search",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000003",
+          "correlationId": "10000000-0000-4000-8000-000000000010",
+          "requestId": "10000000-0000-4000-8000-000000000012",
+          "createdOn": "2026-12-29T09:59:59Z",
+          "depth": 3,
+          "mode": "synchronous",
+          "operationType": "plugin",
+          "typeName": "Warehouse.ValidateAllocation",
+          "pluginStepId": "10000000-0000-4000-8000-000000000033",
+          "message": "Create",
+          "primaryTable": "new_allocation",
+          "executionStart": "2026-12-29T09:59:58.100Z",
+          "executionDurationMs": 30,
+          "hasException": null
+        }
+      ],
+      "exceptionUpdates": [],
+      "retrievedCount": 1,
+      "retrievalState": "complete",
+      "exceptionState": "pending",
+      "captureCoverage": "unknown",
+      "nextCursor": "example_exception_cursor_002",
+      "warnings": []
+    }
+  },
+  {
+    "name": "classification without extra execution",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_exception_cursor_002"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 6,
+      "readRef": "example_search_003",
+      "readKind": "search",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [],
+      "exceptionUpdates": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000003",
+          "hasException": true
+        }
+      ],
+      "retrievedCount": 1,
+      "retrievalState": "complete",
+      "exceptionState": "complete",
+      "captureCoverage": "unknown",
+      "nextCursor": null,
+      "warnings": []
+    }
+  },
+  {
+    "name": "end live session",
+    "operation": "disconnect",
+    "status": 204
+  }
+]

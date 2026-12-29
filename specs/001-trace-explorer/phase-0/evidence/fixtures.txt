@@ -1,0 +1,118 @@
+TAP version 13
+# Subtest: T01 v4 inventory and all 10 source records match the synthetic baseline
+ok 1 - T01 v4 inventory and all 10 source records match the synthetic baseline
+  ---
+  duration_ms: 481.350292
+  type: 'test'
+  ...
+# Subtest: C01 C07 stock reservation
+ok 2 - C01 C07 stock reservation
+  ---
+  duration_ms: 6.59784
+  type: 'test'
+  ...
+# Subtest: C03 H07 ambiguous callers
+ok 3 - C03 H07 ambiguous callers
+  ---
+  duration_ms: 1.796836
+  type: 'test'
+  ...
+# Subtest: C04 missing ancestor and start
+ok 4 - C04 missing ancestor and start
+  ---
+  duration_ms: 0.53898
+  type: 'test'
+  ...
+# Subtest: C05 partial read with calibrated clocks
+ok 5 - C05 partial read with calibrated clocks
+  ---
+  duration_ms: 1.187855
+  type: 'test'
+  ...
+# Subtest: C05 H07 live metadata with no calibrated clock
+ok 6 - C05 H07 live metadata with no calibrated clock
+  ---
+  duration_ms: 1.248162
+  type: 'test'
+  ...
+# Subtest: C05 import ignores external parent claims
+ok 7 - C05 import ignores external parent claims
+  ---
+  duration_ms: 2.18223
+  type: 'test'
+  ...
+# Subtest: C05 strict boundary at two milliseconds
+ok 8 - C05 strict boundary at two milliseconds
+  ---
+  duration_ms: 1.805845
+  type: 'test'
+  ...
+# Subtest: C08 unknown exception classification
+ok 9 - C08 unknown exception classification
+  ---
+  duration_ms: 2.304765
+  type: 'test'
+  ...
+# Subtest: H07 conflicting request contexts
+ok 10 - H07 conflicting request contexts
+  ---
+  duration_ms: 2.20071
+  type: 'test'
+  ...
+# Subtest: H07 trusted claims form a cycle
+ok 11 - H07 trusted claims form a cycle
+  ---
+  duration_ms: 1.403538
+  type: 'test'
+  ...
+# Subtest: TRC-02 asynchronous work without a parent claim
+ok 12 - TRC-02 asynchronous work without a parent claim
+  ---
+  duration_ms: 1.389396
+  type: 'test'
+  ...
+# Subtest: TRC-02 trusted async parent identity
+ok 13 - TRC-02 trusted async parent identity
+  ---
+  duration_ms: 1.326058
+  type: 'test'
+  ...
+# Subtest: C01 C06 C07 original selection and timing stay attached to the matched record
+ok 14 - C01 C06 C07 original selection and timing stay attached to the matched record
+  ---
+  duration_ms: 1.482553
+  type: 'test'
+  ...
+# Subtest: C02 same GUIDs remain distinct across organizations, local duplicates collapse
+ok 15 - C02 same GUIDs remain distinct across organizations, local duplicates collapse
+  ---
+  duration_ms: 0.601512
+  type: 'test'
+  ...
+# Subtest: TRC-01 invalid, absent and zero correlation IDs never join
+ok 16 - TRC-01 invalid, absent and zero correlation IDs never join
+  ---
+  duration_ms: 0.882313
+  type: 'test'
+  ...
+# Subtest: C09 H15 catalog report preserves scope and suppresses unsupported percentiles
+ok 17 - C09 H15 catalog report preserves scope and suppresses unsupported percentiles
+  ---
+  duration_ms: 1.408588
+  type: 'test'
+  ...
+# Subtest: H01 duplicate import stays partial and preserves literal text without exporting configuration
+ok 18 - H01 duplicate import stays partial and preserves literal text without exporting configuration
+  ---
+  duration_ms: 1.639952
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 663.564361

@@ -1,0 +1,6 @@
+# Preserve the distributed byte sequence on Windows as well as Linux.
+/v4/** text eol=lf
+/v4/images/*.png binary
+/LICENSE text eol=lf
+/prototype/engine.js text eol=lf
+/specs/001-trace-explorer/backlog.csv text eol=crlf

@@ -1,0 +1,9 @@
+test_changed_engine_stops_before_build (test_isolation.IsolationTests.test_changed_engine_stops_before_build) ... ok
+test_child_does_not_inherit_live_or_browser_settings (test_isolation.IsolationTests.test_child_does_not_inherit_live_or_browser_settings) ... ok
+test_clean_copy_has_no_html_or_local_settings (test_isolation.IsolationTests.test_clean_copy_has_no_html_or_local_settings) ... ok
+test_wrong_archive_is_rejected (test_isolation.IsolationTests.test_wrong_archive_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.060s
+
+OK

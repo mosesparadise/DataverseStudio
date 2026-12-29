@@ -1,0 +1,7 @@
+test_reference (__main__.TraceabilityTests.test_reference) ... ok
+test_rejects_drift (__main__.TraceabilityTests.test_rejects_drift) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.650s
+
+OK

@@ -1,0 +1,43 @@
+name: Phase 0 reference
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/phase0"
+          echo "$RUNNER_TEMP/phase0/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/phase0/bin/python" -m pip install -r tools/phase0/requirements.txt
+          "$RUNNER_TEMP/phase0/bin/python" -m playwright install --with-deps chromium
+      - name: Verify the locked v4 inputs and synthetic checks
+        run: |
+          browser="$(python -c 'from playwright.sync_api import sync_playwright
+          with sync_playwright() as driver:
+              print(driver.chromium.executable_path)')"
+          python tools/phase0/verify.py --chromium "$browser"
+      - name: Keep named test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/phase0/
+          retention-days: 14
+          if-no-files-found: warn

@@ -1,0 +1,2066 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "Dataverse Studio hosted Trace Explorer API",
+    "version": "1.0.0-draft.1",
+    "description": "T03 proposal for review. No approval, deployed service or live verification is implied. The hosted pilot reads commercial Dataverse Online through one authorized account and organization per browser session. All identifiers, profile aliases and limits require design review. POST operations query data or change Studio session state only. No Dataverse writes, raw reveal, exports, telemetry joins, or persisted views. See the technical design section 15 and the contract review guide.",
+    "x-review-status": "proposed"
+  },
+  "servers": [
+    {
+      "url": "https://studio.example.invalid/api/v1",
+      "description": "Non-routable example. Use the same HTTPS origin as the hosted user interface."
+    }
+  ],
+  "tags": [
+    {
+      "name": "Session",
+      "description": "Authenticate the operator before catalog access. Use Secure, HttpOnly, host-only SameSite cookies."
+    },
+    {
+      "name": "Traces",
+      "description": "Server-owned, allowlisted Dataverse reads. Reject unrecognized parameters and bodies. Never log identifiers, bodies, cursors, tokens or query URLs."
+    }
+  ],
+  "paths": {
+    "/session": {
+      "get": {
+        "operationId": "getSession",
+        "tags": [
+          "Session"
+        ],
+        "summary": "Read the authenticated catalog and active scope",
+        "description": "Bootstrap from a signed-in operator session. Verify the requesting origin through same-origin browser controls. Return only authorized profiles. Recheck expiry, policy and active scope on every read. This bootstrap has no prior generation.",
+        "x-requirements": [
+          "ENV-01",
+          "ENV-02",
+          "SEC-01"
+        ],
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current verified scope, or an operator with no active Dataverse connection.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              },
+              "X-CSRF-Token": {
+                "$ref": "#/components/headers/Csrf"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/connections": {
+      "post": {
+        "operationId": "beginConnection",
+        "tags": [
+          "Session"
+        ],
+        "summary": "Start a verified connection or switch accounts",
+        "description": "Check the profile alias and invalidate the old generation, reads, cursors and token cache before redirecting. Bind one-time state, nonce, PKCE and the destination to a server-side challenge. Prompt for account selection even for the same alias. After verification of tenant, account, WhoAmI, expected organization and trace read permission, rotate the cookie. Failure or cancellation leaves no Dataverse connection. The identity redirect and callback are browser navigation outside this JSON API.",
+        "x-requirements": [
+          "ENV-01",
+          "ENV-02",
+          "SEC-01"
+        ],
+        "security": [
+          {
+            "SessionCookie": [],
+            "AntiForgery": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Generation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Old scope invalidated. Continue sign-in through the supplied same-origin path.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/disconnect": {
+      "post": {
+        "operationId": "disconnect",
+        "tags": [
+          "Session"
+        ],
+        "summary": "Disconnect and invalidate the active session",
+        "description": "Cancel outstanding reads, evict tokens and cursors, revoke the generation, expire the session cookie and notify all affected tabs. Clear visible and in-memory data. The Entra browser session may persist.",
+        "x-requirements": [
+          "ENV-02",
+          "SEC-01",
+          "OPS-01"
+        ],
+        "security": [
+          {
+            "SessionCookie": [],
+            "AntiForgery": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Generation"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Studio session revoked. No response body.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          }
+        }
+      }
+    },
+    "/searches": {
+      "post": {
+        "operationId": "searchTraces",
+        "tags": [
+          "Traces"
+        ],
+        "summary": "Start a scoped search",
+        "description": "Require investigate. Validate either one typed GUID or one 24-hour-or-shorter UTC interval. Apply all predicates to one row. Order by creation time descending, then trace ID ascending. Keep exception classification independent. The readRef is the searchRef for expansion.",
+        "x-requirements": [
+          "FND-01",
+          "REP-01",
+          "NFR-02",
+          "SEC-01"
+        ],
+        "security": [
+          {
+            "SessionCookie": [],
+            "AntiForgery": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Generation"
+          },
+          {
+            "$ref": "#/components/parameters/Revision"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "First page of matches, possibly empty. Preserve the search population separately.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "502": {
+            "$ref": "#/components/responses/Http502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Http504"
+          }
+        }
+      }
+    },
+    "/investigations": {
+      "post": {
+        "operationId": "expandInvestigation",
+        "tags": [
+          "Traces"
+        ],
+        "summary": "Open a matched execution in context",
+        "description": "Require investigate and verify the hit in the current search. Expand by the verified organization and correlation without search predicates. For unusable correlations return only the original row. Preserve matched IDs independently. Pin omitted original hits on partial reads. A verifiably unavailable selection returns 404 without a fallback. The readRef is the investigationRef for detail.",
+        "x-requirements": [
+          "TRC-01",
+          "TRC-02",
+          "INS-02",
+          "NFR-02"
+        ],
+        "security": [
+          {
+            "SessionCookie": [],
+            "AntiForgery": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Generation"
+          },
+          {
+            "$ref": "#/components/parameters/Revision"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "First investigation page. No parent assignment is supplied.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "502": {
+            "$ref": "#/components/responses/Http502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Http504"
+          }
+        }
+      }
+    },
+    "/pages": {
+      "post": {
+        "operationId": "readPage",
+        "tags": [
+          "Traces"
+        ],
+        "summary": "Continue a scoped projection",
+        "description": "Recheck investigate and all cursor bindings. Accept only the issued cursor. The server validates and follows the opaque Dataverse continuation on its original approved origin and entity path. Retain the last acknowledged position during cancellation. A retry of an interrupted page must not duplicate rows. Apply exception updates to known IDs in this read only. Never restart an expired cursor automatically.",
+        "x-requirements": [
+          "NFR-02",
+          "TRC-01",
+          "SEC-01"
+        ],
+        "security": [
+          {
+            "SessionCookie": [],
+            "AntiForgery": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Generation"
+          },
+          {
+            "$ref": "#/components/parameters/Revision"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The same readRef, updated cumulative progress and a replacement cursor if available.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "410": {
+            "$ref": "#/components/responses/Http410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "502": {
+            "$ref": "#/components/responses/Http502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Http504"
+          }
+        }
+      }
+    },
+    "/details": {
+      "post": {
+        "operationId": "readDetail",
+        "tags": [
+          "Traces"
+        ],
+        "summary": "Inspect one authorized masked field",
+        "description": "Require investigate and inspectMaskedText. Verify the investigation, row identity, correlation membership and generation again before release. Fail closed if masking is unavailable. Treat original-field access as denied. The browser must verify revision, investigation, ID and field before displaying text.",
+        "x-requirements": [
+          "INS-01",
+          "SEC-01",
+          "INS-02"
+        ],
+        "security": [
+          {
+            "SessionCookie": [],
+            "AntiForgery": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Generation"
+          },
+          {
+            "$ref": "#/components/parameters/Revision"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DetailRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One projected masked value, absent field or unavailable field. No other text field is returned.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Detail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Http429"
+          },
+          "502": {
+            "$ref": "#/components/responses/Http502"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
+          },
+          "504": {
+            "$ref": "#/components/responses/Http504"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-dvstudio",
+        "description": "Opaque operator session. Secure, HttpOnly, SameSite=Lax, path / and no Domain attribute."
+      },
+      "AntiForgery": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "Session-bound anti-forgery value returned by GET /session. Require an exact same-origin POST."
+      }
+    },
+    "parameters": {
+      "Origin": {
+        "name": "Origin",
+        "in": "header",
+        "schema": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://[^/?#@]+$"
+        },
+        "description": "Require the exact configured HTTPS origin. Reject cross-site requests.",
+        "required": true
+      },
+      "Generation": {
+        "name": "X-Studio-Generation",
+        "in": "header",
+        "schema": {
+          "$ref": "#/components/schemas/Handle"
+        },
+        "description": "Use the generation in GET /session. Reject missing or stale generations before resolving scope. Recheck before sending sensitive content.",
+        "required": true
+      },
+      "Revision": {
+        "name": "X-Request-Revision",
+        "in": "header",
+        "schema": {
+          "$ref": "#/components/schemas/Revision"
+        },
+        "description": "Echo as requestRevision. A new tab or independent view owns its own revisions. Bind a continuation to the issuing read revision.",
+        "required": true
+      }
+    },
+    "headers": {
+      "NoStore": {
+        "required": true,
+        "schema": {
+          "type": "string",
+          "const": "no-store"
+        },
+        "description": "No persistence of responses or error bodies."
+      },
+      "Csrf": {
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Handle"
+        },
+        "description": "Session-bound anti-forgery value. Keep in memory, send in X-CSRF-Token on POST and renew after login or switch."
+      },
+      "Retry": {
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "description": "Delay in seconds, equal to retryAfterSeconds in the response body."
+      }
+    },
+    "responses": {
+      "Http400": {
+        "description": "Invalid criteria, malformed input or missing scope header.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error400"
+            }
+          }
+        }
+      },
+      "Http401": {
+        "description": "Authentication is absent or expired. Clear data and reauthenticate.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error401"
+            }
+          }
+        }
+      },
+      "Http403": {
+        "description": "Access denied. A detail-only denial leaves permitted summaries visible. Trace revocation invalidates all state.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error403"
+            }
+          }
+        }
+      },
+      "Http404": {
+        "description": "Unavailable selection, expired row or membership mismatch. No substitute selection.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error404"
+            }
+          }
+        }
+      },
+      "Http409": {
+        "description": "Generation, revision or read reference is stale. Discard the response and verify scope.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error409"
+            }
+          }
+        }
+      },
+      "Http410": {
+        "description": "Cursor expired. Require explicit restart and warn that results may change.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error410"
+            }
+          }
+        }
+      },
+      "Http429": {
+        "description": "Rate limited. Honor Retry-After and offer cancellation.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          },
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error429"
+            }
+          }
+        }
+      },
+      "Http502": {
+        "description": "Unexpected upstream response. Do not relay upstream text or URLs.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error502"
+            }
+          }
+        }
+      },
+      "Http503": {
+        "description": "A required dependency is unavailable. Never fall back to unmasked data.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error503"
+            }
+          }
+        }
+      },
+      "Http504": {
+        "description": "The read budget expired before a safe response was available.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/NoStore"
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error504"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Guid": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+        "not": {
+          "const": "00000000-0000-0000-0000-000000000000"
+        },
+        "description": "Nonzero GUID. Compare normalized values. Never accept identity or permission from a GUID alone."
+      },
+      "UtcInstant": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,7})?Z$",
+        "description": "UTC instant with explicit Z. Retain the published precision. A fractional part does not establish clock accuracy."
+      },
+      "Handle": {
+        "type": "string",
+        "minLength": 16,
+        "maxLength": 256,
+        "pattern": "^[A-Za-z0-9_-]+$",
+        "description": "Opaque server reference. A handle has no authority outside its authenticated binding. Never log it or accept an upstream URL."
+      },
+      "ProfileKey": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40,
+        "pattern": "^[a-z][a-z0-9-]{0,39}$",
+        "description": "Stable alias from the current operator catalog. Only the server resolves the target."
+      },
+      "Revision": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2147483647,
+        "description": "Positive client revision within the requesting tab and view. Keep it stable across pages. Advance it when replacing a query or selection. Discard responses that no longer match."
+      },
+      "Profile": {
+        "type": "object",
+        "description": "An approved profile visible to the authenticated operator. This is display metadata.",
+        "additionalProperties": false,
+        "required": [
+          "profileKey",
+          "label",
+          "tenantLabel",
+          "environmentType"
+        ],
+        "properties": {
+          "profileKey": {
+            "$ref": "#/components/schemas/ProfileKey"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "tenantLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "environmentType": {
+            "type": "string",
+            "enum": [
+              "Development",
+              "Sandbox",
+              "Production"
+            ]
+          }
+        }
+      },
+      "Capabilities": {
+        "type": "object",
+        "description": "UI hints only. Reevaluate access on each request and before returning any data. Raw reveal, registration enrichment and export are disabled.",
+        "additionalProperties": false,
+        "required": [
+          "investigate",
+          "inspectMaskedText",
+          "revealOriginal",
+          "readRegistration",
+          "exportDiagnostics"
+        ],
+        "properties": {
+          "investigate": {
+            "type": "boolean"
+          },
+          "inspectMaskedText": {
+            "type": "boolean"
+          },
+          "revealOriginal": {
+            "type": "boolean",
+            "const": false
+          },
+          "readRegistration": {
+            "type": "boolean",
+            "const": false
+          },
+          "exportDiagnostics": {
+            "type": "boolean",
+            "const": false
+          }
+        }
+      },
+      "ActiveScope": {
+        "type": "object",
+        "description": "Server verifies directory, account, delegated Dataverse user and organization. Only a verified profile can become active. Setting applies at observation time only.",
+        "additionalProperties": false,
+        "required": [
+          "profileKey",
+          "organizationId",
+          "accountLabel",
+          "loggingSetting",
+          "settingObservedAt",
+          "captureCoverage"
+        ],
+        "properties": {
+          "profileKey": {
+            "$ref": "#/components/schemas/ProfileKey"
+          },
+          "organizationId": {
+            "$ref": "#/components/schemas/Guid"
+          },
+          "accountLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320
+          },
+          "loggingSetting": {
+            "type": "string",
+            "enum": [
+              "off",
+              "exceptions",
+              "all",
+              "unknown"
+            ]
+          },
+          "settingObservedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcInstant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "captureCoverage": {
+            "type": "string",
+            "const": "unknown"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "loggingSetting": {
+                  "enum": [
+                    "off",
+                    "exceptions",
+                    "all"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "settingObservedAt": {
+                  "$ref": "#/components/schemas/UtcInstant"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "description": "An authenticated operator can have no active Dataverse connection. In that case both investigate and inspectMaskedText are false. Multiple tabs share one session.",
+        "additionalProperties": false,
+        "required": [
+          "operatorLabel",
+          "profiles",
+          "activeScope",
+          "capabilities",
+          "generation",
+          "expiresAt"
+        ],
+        "properties": {
+          "operatorLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320
+          },
+          "profiles": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 250,
+            "items": {
+              "$ref": "#/components/schemas/Profile"
+            },
+            "uniqueItems": true
+          },
+          "activeScope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActiveScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/Handle"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/UtcInstant"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "activeScope": {
+                  "type": "null"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "capabilities": {
+                  "properties": {
+                    "investigate": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "inspectMaskedText": {
+                      "type": "boolean",
+                      "const": false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ConnectionRequest": {
+        "type": "object",
+        "description": "Choose a catalog alias. Never accept authority, tenant, user, callback URL or credential overrides from the client.",
+        "additionalProperties": false,
+        "required": [
+          "profileKey"
+        ],
+        "properties": {
+          "profileKey": {
+            "$ref": "#/components/schemas/ProfileKey"
+          }
+        }
+      },
+      "ConnectionStarted": {
+        "type": "object",
+        "description": "Perform a top-level navigation to this fixed path on the same HTTPS origin. The server owns the pending login and Entra redirection. Use GET /session after callback.",
+        "additionalProperties": false,
+        "required": [
+          "continuePath",
+          "expiresAt"
+        ],
+        "properties": {
+          "continuePath": {
+            "type": "string",
+            "const": "/auth/continue"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/UtcInstant"
+          }
+        }
+      },
+      "SearchById": {
+        "type": "object",
+        "description": "Typed ID bypasses the time window. A request can span distinct correlations.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "correlationId",
+              "requestId",
+              "traceLogId"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/Guid"
+          }
+        }
+      },
+      "Predicates": {
+        "type": "object",
+        "description": "Combine with AND on one execution. Push down supported filters. Unknown evidence cannot satisfy an absence predicate. Omit unused criteria. Treat strings as literal data.",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "classPrefix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "primaryTable": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "synchronous",
+              "asynchronous"
+            ]
+          },
+          "minDepth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "minDurationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "exceptionPresence": {
+            "type": "string",
+            "enum": [
+              "present",
+              "absent"
+            ]
+          }
+        }
+      },
+      "SearchByTime": {
+        "type": "object",
+        "description": "Filter by trace creation in [from,to). Require a positive range no longer than 24 hours. Resolve relative periods at execution time. The UI starts with one hour.",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "createdOn"
+          },
+          "from": {
+            "$ref": "#/components/schemas/UtcInstant"
+          },
+          "to": {
+            "$ref": "#/components/schemas/UtcInstant"
+          },
+          "predicates": {
+            "$ref": "#/components/schemas/Predicates"
+          }
+        }
+      },
+      "SearchRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SearchById"
+          },
+          {
+            "$ref": "#/components/schemas/SearchByTime"
+          }
+        ]
+      },
+      "InvestigationRequest": {
+        "type": "object",
+        "description": "Use the search page readRef and one observed traceLogId. Resolve the selected hit under the current identity. Preserve original match IDs separately from context.",
+        "additionalProperties": false,
+        "required": [
+          "searchRef",
+          "hitId"
+        ],
+        "properties": {
+          "searchRef": {
+            "$ref": "#/components/schemas/Handle"
+          },
+          "hitId": {
+            "$ref": "#/components/schemas/Guid"
+          }
+        }
+      },
+      "PageRequest": {
+        "type": "object",
+        "description": "One opaque continuation bound to tenant, account, delegated user, organization, generation, read reference, revision, query digest, projection and expiry. No client-selected filters or upstream link.",
+        "additionalProperties": false,
+        "required": [
+          "cursor"
+        ],
+        "properties": {
+          "cursor": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "TraceRow": {
+        "type": "object",
+        "description": "One authorized summary. Missing or unusable association IDs become null. Preserve zero durations. False means complete evidence of absent exception details. Null means unresolved. Exclude text, parameters, configuration, profiles and caller claims.",
+        "additionalProperties": false,
+        "required": [
+          "traceLogId",
+          "correlationId",
+          "requestId",
+          "createdOn",
+          "depth",
+          "mode",
+          "operationType",
+          "typeName",
+          "pluginStepId",
+          "message",
+          "primaryTable",
+          "executionStart",
+          "executionDurationMs",
+          "hasException"
+        ],
+        "properties": {
+          "traceLogId": {
+            "$ref": "#/components/schemas/Guid"
+          },
+          "correlationId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Guid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Guid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdOn": {
+            "$ref": "#/components/schemas/UtcInstant"
+          },
+          "depth": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "synchronous",
+              "asynchronous",
+              "unknown"
+            ]
+          },
+          "operationType": {
+            "type": "string",
+            "enum": [
+              "plugin",
+              "workflowActivity",
+              "unknown"
+            ]
+          },
+          "typeName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pluginStepId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Guid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "primaryTable": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionStart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcInstant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionDurationMs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hasException": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ExceptionUpdate": {
+        "type": "object",
+        "description": "Classification for a delivered row of this read. Apply by verified identity and row ID without adding an execution. Unknown is null. Only a complete consistent classification can establish absence.",
+        "additionalProperties": false,
+        "required": [
+          "traceLogId",
+          "hasException"
+        ],
+        "properties": {
+          "traceLogId": {
+            "$ref": "#/components/schemas/Guid"
+          },
+          "hasException": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Warning": {
+        "type": "string",
+        "enum": [
+          "read_interrupted",
+          "limit_reached",
+          "classification_incomplete",
+          "source_changed",
+          "pinned_hit",
+          "timing_unavailable",
+          "capture_unknown"
+        ]
+      },
+      "DetailRequest": {
+        "type": "object",
+        "description": "The investigation readRef must contain the selected row. Request one masked field. The service rejects original text requests and other field names.",
+        "additionalProperties": false,
+        "required": [
+          "investigationRef",
+          "traceLogId",
+          "field"
+        ],
+        "properties": {
+          "investigationRef": {
+            "$ref": "#/components/schemas/Handle"
+          },
+          "traceLogId": {
+            "$ref": "#/components/schemas/Guid"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "messageBlock",
+              "exceptionDetails"
+            ]
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "description": "Merge rows only into the matching generation, revision and readRef. Retrieval describes summaries. A completed summary may have a classifier continuation. Paged reads do not guarantee historical capture or transaction outcome.",
+        "additionalProperties": false,
+        "required": [
+          "generation",
+          "requestRevision",
+          "readRef",
+          "readKind",
+          "observedAt",
+          "rows",
+          "exceptionUpdates",
+          "retrievedCount",
+          "retrievalState",
+          "exceptionState",
+          "captureCoverage",
+          "nextCursor",
+          "warnings"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Handle"
+          },
+          "requestRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "readRef": {
+            "$ref": "#/components/schemas/Handle"
+          },
+          "readKind": {
+            "type": "string",
+            "enum": [
+              "search",
+              "investigation"
+            ]
+          },
+          "observedAt": {
+            "$ref": "#/components/schemas/UtcInstant"
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 250,
+            "items": {
+              "$ref": "#/components/schemas/TraceRow"
+            }
+          },
+          "exceptionUpdates": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 250,
+            "items": {
+              "$ref": "#/components/schemas/ExceptionUpdate"
+            }
+          },
+          "retrievedCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Cumulative distinct row count in this read, after validated merge. A repeated row never increases the total."
+          },
+          "retrievalState": {
+            "type": "string",
+            "enum": [
+              "empty",
+              "loading",
+              "partial",
+              "complete"
+            ]
+          },
+          "exceptionState": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "partial",
+              "complete",
+              "unavailable"
+            ]
+          },
+          "captureCoverage": {
+            "type": "string",
+            "const": "unknown"
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Handle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 250,
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            },
+            "uniqueItems": true
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "retrievalState": {
+                  "enum": [
+                    "empty"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "rows": {
+                  "maxItems": 0
+                },
+                "retrievedCount": {
+                  "type": "number",
+                  "const": 0
+                },
+                "exceptionUpdates": {
+                  "maxItems": 0
+                },
+                "nextCursor": {
+                  "type": "null"
+                },
+                "exceptionState": {
+                  "type": "string",
+                  "const": "complete"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "retrievalState": {
+                  "enum": [
+                    "complete"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "retrievedCount": {
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "retrievalState": {
+                  "enum": [
+                    "loading"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "nextCursor": {
+                  "$ref": "#/components/schemas/Handle"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "retrievalState": {
+                  "enum": [
+                    "partial"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "warnings": {
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "exceptionState": {
+                  "enum": [
+                    "pending"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "nextCursor": {
+                  "$ref": "#/components/schemas/Handle"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "exceptionState": {
+                  "enum": [
+                    "partial",
+                    "unavailable"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "warnings": {
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "retrievalState": {
+                  "enum": [
+                    "complete",
+                    "empty"
+                  ]
+                },
+                "exceptionState": {
+                  "enum": [
+                    "complete",
+                    "unavailable"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "nextCursor": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "SearchPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          },
+          {
+            "properties": {
+              "readKind": {
+                "type": "string",
+                "const": "search"
+              }
+            }
+          }
+        ]
+      },
+      "InvestigationPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          },
+          {
+            "properties": {
+              "readKind": {
+                "type": "string",
+                "const": "investigation"
+              },
+              "retrievalState": {
+                "enum": [
+                  "loading",
+                  "partial",
+                  "complete"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "FieldValue": {
+        "type": "object",
+        "description": "Return at most one masked value. A service truncation flag concerns this projection only. The source may already be truncated. Preserve line breaks and treat text literally.",
+        "additionalProperties": false,
+        "required": [
+          "state",
+          "text",
+          "truncated"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "masked",
+              "absent",
+              "unavailable"
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 100000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "masked"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 100000
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "enum": [
+                    "absent",
+                    "unavailable"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "text": {
+                  "type": "null"
+                },
+                "truncated": {
+                  "type": "boolean",
+                  "const": false
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Detail": {
+        "type": "object",
+        "description": "Validate membership and current capability. Return constructor timing separately from execution time. Delay or denial must never return previously selected text. A missing source field and a denied capability are distinct outcomes.",
+        "additionalProperties": false,
+        "required": [
+          "generation",
+          "requestRevision",
+          "investigationRef",
+          "traceLogId",
+          "field",
+          "value",
+          "constructorStart",
+          "constructorDurationMs",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "generation": {
+            "$ref": "#/components/schemas/Handle"
+          },
+          "requestRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "investigationRef": {
+            "$ref": "#/components/schemas/Handle"
+          },
+          "traceLogId": {
+            "$ref": "#/components/schemas/Guid"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "messageBlock",
+              "exceptionDetails"
+            ]
+          },
+          "value": {
+            "$ref": "#/components/schemas/FieldValue"
+          },
+          "constructorStart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UtcInstant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "constructorDurationMs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error400": {
+        "type": "object",
+        "description": "Invalid criteria, malformed input or missing scope header.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "invalid_interval",
+              "missing_generation",
+              "missing_revision"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error401": {
+        "type": "object",
+        "description": "Authentication is absent or expired. Clear data and reauthenticate.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "authentication_required",
+              "session_expired"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error403": {
+        "type": "object",
+        "description": "Access denied. A detail-only denial leaves permitted summaries visible. Trace revocation invalidates all state.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "capability_denied",
+              "trace_access_revoked",
+              "profile_denied",
+              "invalid_origin",
+              "invalid_csrf",
+              "scope_denied"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error404": {
+        "type": "object",
+        "description": "Unavailable selection, expired row or membership mismatch. No substitute selection.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "selection_unavailable"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error409": {
+        "type": "object",
+        "description": "Generation, revision or read reference is stale. Discard the response and verify scope.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "stale_generation",
+              "stale_revision",
+              "stale_read"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error410": {
+        "type": "object",
+        "description": "Cursor expired. Require explicit restart and warn that results may change.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "cursor_expired"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error429": {
+        "type": "object",
+        "description": "Rate limited. Honor Retry-After and offer cancellation.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef",
+          "retryAfterSeconds"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "throttled"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          },
+          "retryAfterSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "Error502": {
+        "type": "object",
+        "description": "Unexpected upstream response. Do not relay upstream text or URLs.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "source_failure"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error503": {
+        "type": "object",
+        "description": "A required dependency is unavailable. Never fall back to unmasked data.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "masking_unavailable",
+              "service_unavailable"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      },
+      "Error504": {
+        "type": "object",
+        "description": "The read budget expired before a safe response was available.",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "diagnosticRef"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "read_timeout"
+            ]
+          },
+          "diagnosticRef": {
+            "$ref": "#/components/schemas/Handle"
+          }
+        }
+      }
+    }
+  }
+}

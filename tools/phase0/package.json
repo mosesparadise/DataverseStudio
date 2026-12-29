@@ -1,0 +1,8 @@
+{
+  "name": "dataverse-studio-phase-zero",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Test harness installed in the isolated parent directory of the v4 copy",
+  "engines": {"node": ">=22"},
+  "devDependencies": {"playwright": "1.62.1"}
+}
