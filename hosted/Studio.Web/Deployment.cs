@@ -18,6 +18,10 @@ internal sealed partial class Deployment : IDisposable
     public ProfileCatalog Catalog { get; }
     public X509Certificate2 LoginCertificate => certificates[loginCertificate];
     public bool Ready => ValidNow(LoginCertificate);
+    public X509Certificate2 CertificateFor(ConnectionTarget target) =>
+        LoadCertificate(target.TenantId, target.ClientId, target.CredentialRef)
+            ? certificates[target.CredentialRef]
+            : throw new CatalogConfigurationException("The selected certificate is unavailable.");
 
     public Deployment(IConfiguration configuration)
     {

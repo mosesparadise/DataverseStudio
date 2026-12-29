@@ -32,6 +32,7 @@ internal sealed class TestDeployment : IAsyncDisposable
     private WebApplication? application;
     public string CertificatePath => Path.Combine(directory.FullName, "pilot-certificate.pfx");
     public Dictionary<string, string?> Settings { get; }
+    public Action<IServiceCollection>? Overrides { get; init; }
 
     public TestDeployment()
     {
@@ -81,6 +82,7 @@ internal sealed class TestDeployment : IAsyncDisposable
                 new OpenIdConnectConfiguration { AuthorizationEndpoint = LoginUrl });
             options.Backchannel = new HttpClient(new NoNetwork());
         });
+        Overrides?.Invoke(builder.Services);
         application = StudioHost.Configure(builder);
         await application.StartAsync();
         return application;
@@ -111,6 +113,8 @@ internal sealed class TestDeployment : IAsyncDisposable
         };
         properties.Items["generation"] = Generation;
         properties.Items["csrf"] = Csrf;
+        if (!expired)
+            host.Services.GetRequiredService<OperatorSessions>().Register(Generation, properties.ExpiresUtc!.Value);
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), properties, Scheme);
         return "__Host-dvstudio=" + CookieSettings(host).TicketDataFormat.Protect(ticket);
     }

@@ -5,15 +5,20 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Identity.Web;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Studio.Web;
 
-public static class StudioHost
+public static partial class StudioHost
 {
     private const string Cookie = CookieAuthenticationDefaults.AuthenticationScheme;
     private const string Entra = OpenIdConnectDefaults.AuthenticationScheme;
+    private const string LoginCookie = "__Host-dvstudio-login";
+    private const string LoginAttempt = "studio.login";
+    private static readonly TimeSpan LoginLifetime = TimeSpan.FromMinutes(5);
 
     public static WebApplication Configure(WebApplicationBuilder builder)
     {
@@ -25,6 +30,17 @@ public static class StudioHost
         builder.Logging.AddFilter((category, level) =>
             category == "Studio.Operations" && level >= LogLevel.Information);
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+        builder.Services.AddSingleton<OperatorSessions>();
+        builder.Services.AddSingleton<OperatorLogins>();
+        builder.Services.TryAddSingleton<IDelegatedExchange>(_ => new DelegatedExchange(deployment));
+        builder.Services.TryAddSingleton(_ => new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        })
+        { Timeout = Timeout.InfiniteTimeSpan });
+        builder.Services.TryAddSingleton<DataverseVerifier>();
         builder.Services.AddAuthentication(Cookie)
             .AddMicrosoftIdentityWebApp(options =>
             {
@@ -44,7 +60,20 @@ public static class StudioHost
         {
             oidc.MapInboundClaims = false;
             oidc.GetClaimsFromUserInfoEndpoint = false;
-            oidc.RemoteAuthenticationTimeout = TimeSpan.FromMinutes(5);
+            // Top-level GET lets the SameSite=Lax operator cookie bind the delegated callback.
+            oidc.ResponseMode = OpenIdConnectResponseMode.Query;
+            var operatorRedemption = oidc.Events.OnAuthorizationCodeReceived;
+            oidc.Events.OnAuthorizationCodeReceived = async login =>
+            {
+                if (login.Properties?.Items.TryGetValue(Attempt, out var generation) == true &&
+                    !string.IsNullOrEmpty(generation))
+                    await Redeem(login, deployment, generation);
+                else if (!CurrentLogin(login.HttpContext, login.Properties, consume: false))
+                    login.Fail("The login attempt has expired or been superseded.");
+                else
+                    await operatorRedemption(login);
+            };
+            oidc.RemoteAuthenticationTimeout = LoginLifetime;
             oidc.TokenValidationParameters.ValidateIssuer = true;
             oidc.TokenValidationParameters.ValidateAudience = true;
             // Custom code redemption can bypass the default token-response nonce check.
@@ -72,11 +101,18 @@ public static class StudioHost
                 }
                 context.Properties.Items.Remove(nonceKey);
                 await validated(context);
+                if (context.Result is not null) return;
+                if (context.Properties.Items.ContainsKey(Attempt))
+                    await VerifyConnection(context, deployment);
+                else if (!CurrentLogin(context.HttpContext, context.Properties, consume: true))
+                    context.Fail("The login attempt has expired or been superseded.");
             };
             oidc.Events.OnRemoteFailure = async failure =>
             {
                 failure.HandleResponse();
-                await Fault(401, "authentication_required").ExecuteAsync(failure.HttpContext);
+                var safeError = failure.HttpContext.Items[CallbackFailure] as IResult
+                    ?? Fault(401, "authentication_required");
+                await safeError.ExecuteAsync(failure.HttpContext);
             };
         });
 
@@ -134,10 +170,77 @@ public static class StudioHost
         app.MapGet("/", () => Results.Content(
             """<!doctype html><html lang="en"><title>Dataverse Studio</title><h1>Dataverse Studio</h1><p>Sign in to view your available environments.</p><a href="/auth/login">Sign in with Microsoft</a></html>""",
             "text/html; charset=utf-8"));
-        app.MapGet("/auth/login", () => Results.Challenge(
-            new AuthenticationProperties { RedirectUri = "/api/v1/session" }, [Entra]));
+        app.MapGet("/auth/login", async Task<IResult> (HttpContext ctx) =>
+        {
+            var current = await OperatorFor(ctx, deployment);
+            if (current is not null) return Results.Redirect("/api/v1/session");
+            var marker = NewHandle();
+            if (!ctx.RequestServices.GetRequiredService<OperatorLogins>()
+                    .Begin(ctx.Request.Cookies[LoginCookie], marker))
+                return Fault(503, "service_unavailable");
+            ctx.Response.Cookies.Append(LoginCookie, marker, LoginCookieOptions());
+            var properties = new AuthenticationProperties { RedirectUri = "/api/v1/session" };
+            properties.Items[LoginAttempt] = marker;
+            return Results.Challenge(properties, [Entra]);
+        });
+        app.MapPost("/api/v1/connections", Task<IResult> (HttpContext ctx) => ChangeConnection(ctx, deployment, false));
+        app.MapPost("/api/v1/disconnect", Task<IResult> (HttpContext ctx) => ChangeConnection(ctx, deployment, true));
+        app.MapGet("/auth/continue", Task<IResult> (HttpContext ctx) => Continue(ctx, deployment));
         app.MapGet("/api/v1/session", Task<IResult> (HttpContext ctx) => ReadSession(ctx, deployment));
         return app;
+    }
+
+    private static CookieOptions LoginCookieOptions() => new()
+    {
+        Secure = true,
+        HttpOnly = true,
+        SameSite = SameSiteMode.Lax,
+        Path = "/",
+        MaxAge = LoginLifetime
+    };
+
+    private static bool CurrentLogin(HttpContext ctx, AuthenticationProperties? properties, bool consume)
+    {
+        if (properties?.Items.TryGetValue(LoginAttempt, out var marker) != true ||
+            string.IsNullOrEmpty(marker) || ctx.Request.Cookies[LoginCookie] != marker ||
+            !ctx.RequestServices.GetRequiredService<OperatorLogins>().Check(marker, consume))
+            return false;
+        if (consume)
+        {
+            properties.Items.Remove(LoginAttempt);
+            ctx.Response.Cookies.Delete(LoginCookie, LoginCookieOptions());
+        }
+        return true;
+    }
+
+    // The old callback can already be redeeming a code when a second tab starts login.
+    // Invalidate its marker server-side too, independently of authenticated session capacity.
+    private sealed class OperatorLogins : IDisposable
+    {
+        private readonly MemoryCache attempts = new(new MemoryCacheOptions { SizeLimit = 4096 });
+        private readonly Lock sync = new();
+
+        public bool Begin(string? previous, string marker)
+        {
+            lock (sync)
+            {
+                if (previous is not null) attempts.Remove(previous);
+                attempts.Set(marker, true, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = LoginLifetime });
+                return attempts.TryGetValue(marker, out _);
+            }
+        }
+
+        public bool Check(string marker, bool consume)
+        {
+            lock (sync)
+            {
+                if (!attempts.TryGetValue(marker, out _)) return false;
+                if (consume) attempts.Remove(marker);
+                return true;
+            }
+        }
+
+        public void Dispose() => attempts.Dispose();
     }
 
     private static void ConfigureCookie(CookieAuthenticationOptions options)
@@ -152,41 +255,14 @@ public static class StudioHost
         options.Events.OnSigningIn = context =>
         {
             context.Properties.IsPersistent = false;
-            context.Properties.Items["generation"] = NewHandle();
+            var generation = NewHandle();
+            var state = context.HttpContext.Items[NextSession] as SessionState;
+            Registry(context.HttpContext).Register(generation,
+                context.Properties.ExpiresUtc ?? DateTimeOffset.UtcNow.AddHours(1), state);
+            context.Properties.Items["generation"] = generation;
             context.Properties.Items["csrf"] = NewHandle();
             return Task.CompletedTask;
         };
-    }
-
-    private static async Task<IResult> ReadSession(HttpContext ctx, Deployment deployment)
-    {
-        var ticket = await ctx.AuthenticateAsync(Cookie);
-        if (!ticket.Succeeded || ticket.Principal?.Identities.ToArray() is not [{ IsAuthenticated: true } identity] ||
-            !SingleId(identity, "tid", out var tenant) || tenant != deployment.TenantId ||
-            !SingleId(identity, "oid", out _) ||
-            ticket.Properties?.ExpiresUtc is not { } expires || expires <= DateTimeOffset.UtcNow ||
-            !ticket.Properties.Items.TryGetValue("generation", out var generation) || string.IsNullOrEmpty(generation) ||
-            !ticket.Properties.Items.TryGetValue("csrf", out var csrf) || string.IsNullOrEmpty(csrf))
-            return Fault(401, "authentication_required");
-
-        var display = identity.FindFirst("name")?.Value;
-        ctx.Response.Headers["X-CSRF-Token"] = csrf;
-        return Results.Json(new
-        {
-            operatorLabel = string.IsNullOrWhiteSpace(display) || display.Length > 320 ? "Studio operator" : display,
-            profiles = deployment.Catalog.VisibleTo(ticket.Principal),
-            activeScope = (object?)null,
-            capabilities = new
-            {
-                investigate = false,
-                inspectMaskedText = false,
-                revealOriginal = false,
-                readRegistration = false,
-                exportDiagnostics = false
-            },
-            generation,
-            expiresAt = expires.UtcDateTime
-        });
     }
 
     private static bool SingleId(ClaimsIdentity identity, string type, out Guid id)

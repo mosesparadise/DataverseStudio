@@ -16,6 +16,8 @@ namespace Studio.Web.Tests;
 
 public class LoginTests
 {
+    private const string LoginMarker = "__Host-dvstudio-login=";
+
     [Theory]
     [InlineData("valid")]
     [InlineData("wrong-nonce")]
@@ -23,6 +25,9 @@ public class LoginTests
     [InlineData("wrong-state")]
     [InlineData("wrong-audience")]
     [InlineData("wrong-issuer")]
+    [InlineData("missing-login-cookie")]
+    [InlineData("superseded")]
+    [InlineData("superseded-during-exchange")]
     public async Task Signed_callback_only_issues_a_session_for_the_expected_login(string scenario)
     {
         await using var deployment = new TestDeployment();
@@ -48,7 +53,23 @@ public class LoginTests
         var query = QueryHelpers.ParseQuery(challenge.Headers.Location!.Query);
         var nonce = query["nonce"].ToString();
         Assert.NotEmpty(nonce);
-        var cookies = challenge.Headers.GetValues("Set-Cookie").Select(h => h.Split(';')[0]);
+        var cookies = challenge.Headers.GetValues("Set-Cookie").Select(h => h.Split(';')[0]).ToList();
+        if (scenario == "missing-login-cookie")
+            cookies.RemoveAll(c => c.StartsWith(LoginMarker, StringComparison.Ordinal));
+
+        async Task StartNewLogin(bool keepOldRequest)
+        {
+            using var tab = Client(host, string.Join("; ", cookies));
+            using var newer = await tab.GetAsync("/auth/login");
+            Assert.Equal(HttpStatusCode.Redirect, newer.StatusCode);
+            if (keepOldRequest) return;
+            var marker = Assert.Single(newer.Headers.GetValues("Set-Cookie"),
+                c => c.StartsWith(LoginMarker, StringComparison.Ordinal)).Split(';')[0];
+            cookies.RemoveAll(c => c.StartsWith(LoginMarker, StringComparison.Ordinal));
+            cookies.Add(marker);
+        }
+
+        if (scenario == "superseded") await StartNewLogin(keepOldRequest: false);
 
         // Simulate only Entra's token exchange. Leave signature, state, nonce, correlation,
         // claims validation, cookie issuance and the session endpoint on the actual handlers.
@@ -70,11 +91,11 @@ public class LoginTests
         // Microsoft.Identity.Web uses custom code redemption. Replicate that behavior
         // rather than relying on ASP.NET's separate built-in token endpoint exchange.
         var redeemed = false;
-        options.Events.OnAuthorizationCodeReceived = context =>
+        options.Events.OnAuthorizationCodeReceived = async context =>
         {
             redeemed = true;
+            if (scenario == "superseded-during-exchange") await StartNewLogin(keepOldRequest: true);
             context.HandleCodeRedemption("test-access-token", idToken);
-            return Task.CompletedTask;
         };
         Exception? remoteFailure = null;
         var onFailure = options.Events.OnRemoteFailure;
@@ -83,13 +104,9 @@ public class LoginTests
             remoteFailure = failure.Failure;
             return onFailure(failure);
         };
-        using var callback = new HttpRequestMessage(HttpMethod.Post, "/signin-oidc");
+        using var callback = new HttpRequestMessage(HttpMethod.Get, QueryHelpers.AddQueryString(
+            "/signin-oidc?code=synthetic-code", "state", scenario == "wrong-state" ? "invalid" : query["state"].ToString()));
         callback.Headers.Add("Cookie", string.Join("; ", cookies));
-        callback.Content = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["state"] = scenario == "wrong-state" ? "invalid" : query["state"].ToString(),
-            ["code"] = "synthetic-code"
-        });
         using var response = await client.SendAsync(callback);
         var issued = response.Headers.TryGetValues("Set-Cookie", out var values)
             ? values.Where(h => h.StartsWith("__Host-dvstudio=", StringComparison.Ordinal)).ToArray() : [];
@@ -98,6 +115,7 @@ public class LoginTests
         {
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.Empty(issued);
+            Assert.DoesNotContain(values ?? [], h => h.StartsWith(LoginMarker, StringComparison.Ordinal));
             using var denied = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             Assert.Equal("authentication_required", denied.RootElement.GetProperty("code").GetString());
             return;
@@ -106,6 +124,8 @@ public class LoginTests
         Assert.Null(remoteFailure);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/api/v1/session", response.Headers.Location!.OriginalString);
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"),
+            c => c.StartsWith(LoginMarker + ";", StringComparison.Ordinal));
         var cookie = Assert.Single(issued);
         Assert.Contains("; secure", cookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("; httponly", cookie, StringComparison.OrdinalIgnoreCase);
