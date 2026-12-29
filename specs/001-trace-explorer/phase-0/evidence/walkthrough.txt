@@ -1,0 +1,11 @@
+
+> dataverse-studio-local@4.0.0 smoke
+> node browser-smoke.mjs
+
+Passed mobile profile picker, account menu and search control visibility.
+Passed partial expansion with a retained request match beyond the page limit.
+Passed in-tab bookmark, saved note, fresh read and execution selection.
+Passed sign-in, request search, correlation expansion, escaped text and deep link.
+Passed tenant and account switch, stale-tab clearing, expired row and access revocation.
+Passed expired session, reconnection, sign-out and browser Back.
+66 simulated Dataverse reads. All browser checks passed.

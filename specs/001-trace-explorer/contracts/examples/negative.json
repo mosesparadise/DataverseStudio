@@ -1,0 +1,193 @@
+[
+  {
+    "name": "empty interval",
+    "operation": "searchTraces",
+    "request": {
+      "kind": "createdOn",
+      "from": "2026-12-29T10:00:00Z",
+      "to": "2026-12-29T10:00:00Z",
+      "predicates": {
+        "classPrefix": "Warehouse.ValidateAllocation",
+        "minDepth": 3,
+        "mode": "synchronous",
+        "exceptionPresence": "present"
+      }
+    },
+    "status": 400,
+    "response": {
+      "code": "invalid_interval",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "over 24 hours",
+    "operation": "searchTraces",
+    "request": {
+      "kind": "createdOn",
+      "from": "2026-12-28T09:59:59Z",
+      "to": "2026-12-29T10:00:00Z",
+      "predicates": {
+        "classPrefix": "Warehouse.ValidateAllocation",
+        "minDepth": 3,
+        "mode": "synchronous",
+        "exceptionPresence": "present"
+      }
+    },
+    "status": 400,
+    "response": {
+      "code": "invalid_interval",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "expired session",
+    "operation": "getSession",
+    "status": 401,
+    "response": {
+      "code": "session_expired",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "masked field denied to summary reader",
+    "operation": "readDetail",
+    "request": {
+      "investigationRef": "example_investigation_001",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "field": "messageBlock"
+    },
+    "status": 403,
+    "response": {
+      "code": "capability_denied",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "trace access lost",
+    "operation": "readDetail",
+    "request": {
+      "investigationRef": "example_investigation_001",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "field": "messageBlock"
+    },
+    "status": 403,
+    "response": {
+      "code": "trace_access_revoked",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "row missing on reopen",
+    "operation": "expandInvestigation",
+    "request": {
+      "searchRef": "example_search_001",
+      "hitId": "10000000-0000-4000-8000-000000000003"
+    },
+    "status": 404,
+    "response": {
+      "code": "selection_unavailable",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "account changed in another tab",
+    "operation": "searchTraces",
+    "request": {
+      "kind": "requestId",
+      "id": "10000000-0000-4000-8000-000000000012"
+    },
+    "status": 409,
+    "response": {
+      "code": "stale_generation",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "revision changed",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_cursor_001"
+    },
+    "status": 409,
+    "response": {
+      "code": "stale_revision",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "expired cursor",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_cursor_001"
+    },
+    "status": 410,
+    "response": {
+      "code": "cursor_expired",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "cursor belongs to another account",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_cursor_001"
+    },
+    "status": 403,
+    "response": {
+      "code": "scope_denied",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "throttle for two minutes",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_cursor_001"
+    },
+    "status": 429,
+    "response": {
+      "code": "throttled",
+      "diagnosticRef": "example_diag_0001",
+      "retryAfterSeconds": 120
+    }
+  },
+  {
+    "name": "no safe result from source",
+    "operation": "searchTraces",
+    "request": {
+      "kind": "requestId",
+      "id": "10000000-0000-4000-8000-000000000012"
+    },
+    "status": 502,
+    "response": {
+      "code": "source_failure",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "redaction unavailable",
+    "operation": "readDetail",
+    "request": {
+      "investigationRef": "example_investigation_001",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "field": "messageBlock"
+    },
+    "status": 503,
+    "response": {
+      "code": "masking_unavailable",
+      "diagnosticRef": "example_diag_0001"
+    }
+  },
+  {
+    "name": "read timeout",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_cursor_001"
+    },
+    "status": 504,
+    "response": {
+      "code": "read_timeout",
+      "diagnosticRef": "example_diag_0001"
+    }
+  }
+]

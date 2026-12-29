@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 562" width="800" height="562" role="img" aria-labelledby="label desc">
+  <title id="label">Dataverse Studio data flow and trust boundaries</title>
+  <desc id="desc">The browser sends typed queries to a same-origin ASP.NET Core API. The API holds delegated tokens and authorizes each environment. It acquires tokens from Microsoft Entra ID, reads Dataverse, stores token and cursor state in an encrypted session cache, and records sanitized metrics. The browser correlates returned metadata. The optional Azure Monitor reader requires separate authorization.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#3e6484"/></marker>
+    <style>
+      text {font-family: Arial, sans-serif;fill:#132e4c}
+      .label {font-size:15px;letter-spacing:1.4px;font-weight:700;fill:#456482}
+      .name {font-size:20px;font-weight:bold}
+      .detail {font-size:16px;fill:#314c66}
+      .arrow {fill:none;stroke:#3e6484;stroke-width:2.25;marker-end:url(#arrow)}
+      .edge {font-size:16px;fill:#2a4d6a}
+      .bound {fill:#f4f8fc;stroke:#b8ccdc;stroke-width:1.2}
+      .unit {fill:white;stroke:#aec4d7;stroke-width:1.3}
+    </style>
+  </defs>
+  <rect width="800" height="562" fill="#fff"/>
+  <rect class="bound" x="3" y="5" width="794" height="121" rx="12"/>
+  <text class="label" x="23" y="32">USER’S BROWSER</text>
+  <rect class="unit" x="22" y="46" width="345" height="63" rx="7"/>
+  <text class="name" x="39" y="72">Studio shell and viewer</text>
+  <text class="detail" x="39" y="95">Search, waterfall and inspector</text>
+  <path class="arrow" d="M379 77H421" marker-start="url(#arrow)"/>
+  <rect class="unit" x="433" y="46" width="345" height="63" rx="7"/>
+  <text class="name" x="449" y="72">Correlation worker</text>
+  <text class="detail" x="449" y="95">Rows, intervals and link evidence</text>
+  <path class="arrow" d="M61 126V180"/>
+  <text class="edge" x="78" y="158">Typed queries and session cookie</text>
+  <path class="arrow" d="M454 180V126"/>
+  <text class="edge" x="471" y="158">Authorized fields and warnings</text>
+  <rect x="3" y="182" width="794" height="172" rx="12" fill="#eaf5f4" stroke="#9acbc4" stroke-width="1.3"/>
+  <text class="label" x="23" y="209" style="fill:#12675d">STUDIO SERVICE</text>
+  <rect class="unit" x="22" y="222" width="436" height="112" rx="7"/>
+  <text class="name" x="39" y="251">ASP.NET Core API</text>
+  <text class="detail" x="39" y="277">Bind tenant, organization and user</text>
+  <text class="detail" x="39" y="299">Check permissions and mask trace text</text>
+  <text class="detail" x="39" y="321">Page, retry and validate Dataverse reads</text>
+  <path class="arrow" d="M469 277H510"/>
+  <rect class="unit" x="521" y="222" width="257" height="112" rx="7"/>
+  <text class="name" x="537" y="251">Service state</text>
+  <text class="detail" x="537" y="277">Encrypted token cache</text>
+  <text class="detail" x="537" y="299">Short-lived cursors</text>
+  <text class="detail" x="537" y="321">No stored trace bodies</text>
+  <path class="arrow" d="M126 354V419"/>
+  <path class="arrow" d="M400 354V419"/>
+  <path class="arrow" d="M674 354V419" stroke-dasharray="6 4"/>
+  <rect fill="white" x="20" y="371" width="212" height="26"/>
+  <rect fill="white" x="289" y="371" width="222" height="26"/>
+  <rect fill="white" x="572" y="371" width="204" height="26"/>
+  <g text-anchor="middle">
+    <text class="edge" x="126" y="391">Acquire token</text>
+    <text class="edge" x="400" y="391">Delegated GET</text>
+    <text class="edge" x="674" y="391">Separate permission</text>
+    <rect class="bound" x="3" y="421" width="247" height="136" rx="10"/>
+    <rect class="bound" x="276" y="421" width="248" height="136" rx="10"/>
+    <rect x="550" y="421" width="247" height="136" rx="10" fill="#fbfcfd" stroke="#809ab1" stroke-dasharray="6 4" stroke-width="1.4"/>
+    <text class="label" x="126" y="451">IDENTITY</text>
+    <text class="name" x="126" y="480">Microsoft Entra ID</text>
+    <text class="detail" x="126" y="509">User sign-in and</text>
+    <text class="detail" x="126" y="531">delegated access</text>
+    <text class="label" x="400" y="451">PRIMARY SOURCE</text>
+    <text class="name" x="400" y="480">Dataverse Web API</text>
+    <text class="detail" x="400" y="509">Trace rows and current</text>
+    <text class="detail" x="400" y="531">registration metadata</text>
+    <text class="label" x="674" y="451">OPTIONAL SOURCE</text>
+    <text class="name" x="674" y="480">Azure Monitor Logs</text>
+    <text class="detail" x="674" y="509">Application Insights</text>
+    <text class="detail" x="674" y="531">telemetry and spans</text>
+  </g>
+</svg>

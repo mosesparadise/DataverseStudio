@@ -1,0 +1,104 @@
+
+> dataverse-studio-local@4.0.0 test
+> node --test --test-reporter=tap
+
+TAP version 13
+# Subtest: only administrator-defined commercial Dataverse HTTPS origins are accepted
+ok 1 - only administrator-defined commercial Dataverse HTTPS origins are accepted
+  ---
+  duration_ms: 3.304388
+  type: 'test'
+  ...
+# Subtest: typed queries reject extra fields, duplicate IDs, bad dates, zero GUIDs and windows over 24h
+ok 2 - typed queries reject extra fields, duplicate IDs, bad dates, zero GUIDs and windows over 24h
+  ---
+  duration_ms: 2.476273
+  type: 'test'
+  ...
+# Subtest: summaries use opaque links, deduplicate by trace GUID and omit text and configuration
+ok 3 - summaries use opaque links, deduplicate by trace GUID and omit text and configuration
+  ---
+  duration_ms: 7.167941
+  type: 'test'
+  ...
+# Subtest: partial results and failed exception queries are visible without exposing errors
+ok 4 - partial results and failed exception queries are visible without exposing errors
+  ---
+  duration_ms: 23.304044
+  type: 'test'
+  ...
+# Subtest: summary, exception and detail keys agree across GUID casing changes
+ok 5 - summary, exception and detail keys agree across GUID casing changes
+  ---
+  duration_ms: 2.450314
+  type: 'test'
+  ...
+# Subtest: untrusted continuation, mismatched IDs and wrong organization fail closed
+ok 6 - untrusted continuation, mismatched IDs and wrong organization fail closed
+  ---
+  duration_ms: 4.009258
+  type: 'test'
+  ...
+# Subtest: 401 refresh and 429 backoff are bounded, long waits are reported
+ok 7 - 401 refresh and 429 backoff are bounded, long waits are reported
+  ---
+  duration_ms: 14.681517
+  type: 'test'
+  ...
+# Subtest: local UI, CSP, no-store, single-use sign-in, CSRF, user isolation, details and logout
+ok 8 - local UI, CSP, no-store, single-use sign-in, CSRF, user isolation, details and logout
+  ---
+  duration_ms: 114.949777
+  type: 'test'
+  ...
+# Subtest: tenant or nonce mismatches and missing read privilege never activate a session
+ok 9 - tenant or nonce mismatches and missing read privilege never activate a session
+  ---
+  duration_ms: 25.70543
+  type: 'test'
+  ...
+# Subtest: switching cancels old reads, rejects stale cookies and binds the new organization
+ok 10 - switching cancels old reads, rejects stale cookies and binds the new organization
+  ---
+  duration_ms: 14.067062
+  type: 'test'
+  ...
+# Subtest: a missing row preserves the session and revoked trace access clears it
+ok 11 - a missing row preserves the session and revoked trace access clears it
+  ---
+  duration_ms: 8.242897
+  type: 'test'
+  ...
+# Subtest: registration defaults, profile overrides and display names stay separate from credentials
+ok 12 - registration defaults, profile overrides and display names stay separate from credentials
+  ---
+  duration_ms: 0.687538
+  type: 'test'
+  ...
+# Subtest: switching tenants uses only the selected app, account and credential and closes the old session
+ok 13 - switching tenants uses only the selected app, account and credential and closes the old session
+  ---
+  duration_ms: 10.583861
+  type: 'test'
+  ...
+# Subtest: choosing another account in the same profile rotates the cookie and the MSAL cache
+ok 14 - choosing another account in the same profile rotates the cookie and the MSAL cache
+  ---
+  duration_ms: 11.190756
+  type: 'test'
+  ...
+# Subtest: mismatched audience, tenant claims or refreshed account cannot activate a profile
+ok 15 - mismatched audience, tenant claims or refreshed account cannot activate a profile
+  ---
+  duration_ms: 16.831339
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 516.15034

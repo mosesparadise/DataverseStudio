@@ -1,0 +1,1 @@
+PASS (draft, offline): 7 operations, 12 successes, 14 error responses and 15 rejected shapes.

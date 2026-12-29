@@ -1,0 +1,12 @@
+test_import_content_safety_and_export (__main__.OfflineStudio.test_import_content_safety_and_export) ... ok
+test_keyboard_tabs_focus_mode_zoom_fit_and_theme (__main__.OfflineStudio.test_keyboard_tabs_focus_mode_zoom_fit_and_theme) ... ok
+test_matching_row_preserves_full_group_and_exception_navigation (__main__.OfflineStudio.test_matching_row_preserves_full_group_and_exception_navigation) ... ok
+test_metadata_account_and_demo_views (__main__.OfflineStudio.test_metadata_account_and_demo_views) ... ok
+test_splitter_keys_pointer_reset_and_transfer_to_inspector (__main__.OfflineStudio.test_splitter_keys_pointer_reset_and_transfer_to_inspector) ... ok
+test_stacked_views_and_long_trace_lines (__main__.OfflineStudio.test_stacked_views_and_long_trace_lines) ... ok
+test_timing_evidence_path_and_report_scope (__main__.OfflineStudio.test_timing_evidence_path_and_report_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 17.146s
+
+OK

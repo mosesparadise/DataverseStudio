@@ -1,0 +1,132 @@
+[
+  {
+    "name": "unknown target URL",
+    "schema": "ConnectionRequest",
+    "payload": {
+      "profileKey": "sales-uat",
+      "url": "https://elsewhere.example.invalid"
+    }
+  },
+  {
+    "name": "all zero identifier",
+    "schema": "SearchRequest",
+    "payload": {
+      "kind": "correlationId",
+      "id": "00000000-0000-0000-0000-000000000000"
+    }
+  },
+  {
+    "name": "mixed time and identifier",
+    "schema": "SearchRequest",
+    "payload": {
+      "kind": "traceLogId",
+      "id": "10000000-0000-4000-8000-000000000003",
+      "from": "2026-12-29T09:30:00Z"
+    }
+  },
+  {
+    "name": "missing UTC suffix",
+    "schema": "SearchRequest",
+    "payload": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:30:00",
+      "to": "2026-12-29T10:00:00Z"
+    }
+  },
+  {
+    "name": "impossible calendar date",
+    "schema": "SearchRequest",
+    "payload": {
+      "kind": "createdOn",
+      "from": "2026-02-30T09:30:00Z",
+      "to": "2026-02-30T10:00:00Z"
+    }
+  },
+  {
+    "name": "unrecognized filter",
+    "schema": "SearchRequest",
+    "payload": {
+      "kind": "createdOn",
+      "from": "2026-12-29T09:30:00Z",
+      "to": "2026-12-29T10:00:00Z",
+      "predicates": {
+        "$filter": "forbidden"
+      }
+    }
+  },
+  {
+    "name": "zero depth",
+    "schema": "Predicates",
+    "payload": {
+      "minDepth": 0
+    }
+  },
+  {
+    "name": "negative duration",
+    "schema": "Predicates",
+    "payload": {
+      "minDurationMs": -1
+    }
+  },
+  {
+    "name": "untrusted next link",
+    "schema": "PageRequest",
+    "payload": {
+      "cursor": "https://elsewhere.example.invalid/page"
+    }
+  },
+  {
+    "name": "cursor with scope override",
+    "schema": "PageRequest",
+    "payload": {
+      "cursor": "example_cursor_001",
+      "profileKey": "sales-uat"
+    }
+  },
+  {
+    "name": "raw field request",
+    "schema": "DetailRequest",
+    "payload": {
+      "investigationRef": "example_investigation_001",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "field": "raw"
+    }
+  },
+  {
+    "name": "denied field with body",
+    "schema": "FieldValue",
+    "payload": {
+      "state": "unavailable",
+      "text": "MUST_BE_REJECTED",
+      "truncated": false
+    }
+  },
+  {
+    "name": "raw reveal enabled",
+    "schema": "Capabilities",
+    "payload": {
+      "investigate": true,
+      "inspectMaskedText": true,
+      "revealOriginal": true,
+      "readRegistration": false,
+      "exportDiagnostics": false
+    }
+  },
+  {
+    "name": "text in error",
+    "schema": "Error403",
+    "payload": {
+      "code": "capability_denied",
+      "diagnosticRef": "example_diag_0001",
+      "message": "MUST_BE_REJECTED"
+    }
+  },
+  {
+    "name": "throttle without delay",
+    "schema": "Error429",
+    "payload": {
+      "code": "throttled",
+      "diagnosticRef": "example_diag_0001"
+    }
+  }
+]

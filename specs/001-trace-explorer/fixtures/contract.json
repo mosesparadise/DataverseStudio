@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "sample": "uat",
+  "anchor": "2026-12-29T10:42:00.000Z",
+  "uncertaintyMs": 1,
+  "inventory": {
+    "groups": 2506, "executions": 10277, "dependencies": 1130,
+    "environments": 7, "tenants": 4, "featured": 15, "pluginTypes": 269
+  },
+  "aliases": {
+    "A": "Sales.ValidateOrder", "B": "Warehouse.ReserveStock",
+    "C": "Warehouse.RecalculateAvailability", "D": "Warehouse.ValidateAllocation",
+    "P": "Sales.PriceOrder", "Q": "Sales.ApplyDiscount", "T": "Billing.CalculateTax",
+    "F": "Finance.CheckCredit", "U": "Marketing.UpdateContact", "N": "Marketing.SendNotice"
+  },
+  "cases": [
+    {
+      "id": "C01 C07 stock reservation",
+      "rows": "ABCD",
+      "operations": [["AB","top",null],["C","inferred","B"],["D","inferred","C"]],
+      "metrics": {"count":4,"requests":3,"maxDepth":3,"spanMs":225,"longestMs":200,"exceptions":3,"timed":4}
+    },
+    {
+      "id": "C03 H07 ambiguous callers",
+      "rows": "PQT",
+      "operations": [["P","top",null],["Q","top",null],["T","ambiguous",null]],
+      "alternatives": {"T":"PQ"}
+    },
+    {
+      "id": "C04 missing ancestor and start",
+      "rows": "F",
+      "operations": [["F","missing",null]],
+      "metrics": {"count":1,"maxDepth":3,"spanMs":null,"longestMs":32,"timed":0}
+    },
+    {
+      "id": "C05 partial read with calibrated clocks",
+      "rows": "ABCD",
+      "complete": false,
+      "operations": [["AB","partial",null],["C","partial",null],["D","partial",null]]
+    },
+    {
+      "id": "C05 H07 live metadata with no calibrated clock",
+      "rows": "ABCD",
+      "source": "live",
+      "operations": [["AB","top",null],["C","ambiguous",null],["D","uncertain",null]],
+      "alternatives": {"C":"AB","D":"C"}
+    },
+    {
+      "id": "C05 import ignores external parent claims",
+      "rows": "ABCD",
+      "source": "import",
+      "edit": {"D":{"source":"enhanced","parentExecutionId":"08140add-9c84-4a72-a791-0db8eb508b79"}},
+      "operations": [["AB","top",null],["C","ambiguous",null],["D","uncertain",null]],
+      "alternatives": {"C":"AB","D":"C"}
+    },
+    {
+      "id": "C05 strict boundary at two milliseconds",
+      "rows": "BC",
+      "edit": {"C":{"performanceexecutionstarttime":"2026-12-29T10:41:00.027Z"}},
+      "operations": [["B","top",null],["C","uncertain",null]]
+    },
+    {
+      "id": "C08 unknown exception classification",
+      "rows": "ABCD",
+      "edit": {"D":{"hasexception":null}},
+      "operations": [["AB","top",null],["C","inferred","B"],["D","inferred","C"]],
+      "metrics": {"knownExceptions":2,"unknownExceptions":1,"exceptions":null}
+    },
+    {
+      "id": "H07 conflicting request contexts",
+      "rows": "AB",
+      "edit": {"B":{"messagename":"Update"}},
+      "operations": [["A","conflict",null],["B","conflict",null]]
+    },
+    {
+      "id": "H07 trusted claims form a cycle",
+      "rows": "BCD",
+      "claims": {"B":"D","C":"B","D":"C"},
+      "operations": [["B","cycle",null],["C","cycle",null],["D","cycle",null]]
+    },
+    {
+      "id": "TRC-02 asynchronous work without a parent claim",
+      "rows": "UN",
+      "operations": [["N","async",null],["U","top",null]],
+      "metrics": {"spanMs":2000,"longestMs":160}
+    },
+    {
+      "id": "TRC-02 trusted async parent identity",
+      "rows": "UN",
+      "claims": {"N":"U"},
+      "operations": [["N","explicit","U"],["U","top",null]],
+      "edgeType": "spawned_async"
+    }
+  ],
+  "search": {
+    "filters": {"query":"ValidateAllocation","entity":"new_allocation","minDepth":"3"},
+    "expectedMatch":"D", "expanded":"ABCD", "sumMs":390, "coveredMs":220, "gapMs":5
+  },
+  "catalog": {
+    "typeName":"Catalog.NormalizeSku",
+    "durationsMs":[12,35,58,81,24,47,70,13,36,59,82,25,48,71,14,37,60,83,26,49,72,15,38,61],
+    "matches":24, "expanded":25, "medianMs":47, "p95Ms":82, "p95Minimum":20
+  }
+}
