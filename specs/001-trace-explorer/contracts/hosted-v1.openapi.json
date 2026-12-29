@@ -443,6 +443,9 @@
           "403": {
             "$ref": "#/components/responses/Http403"
           },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
           "409": {
             "$ref": "#/components/responses/Http409"
           },

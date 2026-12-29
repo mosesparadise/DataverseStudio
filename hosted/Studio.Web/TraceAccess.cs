@@ -81,22 +81,84 @@ public static partial class StudioHost
         if (detail)
         {
             if (!await MaskedRequestOnly(request)) return Fault(403, "capability_denied");
-            // No investigation references are issued before T09–T10. Reject unknown
-            // membership before fetching a protected field, even for a masked reader.
+            // Membership and protected field delivery remain closed until T15.
             return Fault(409, "stale_read");
+        }
+
+        TraceQuery query;
+        try { query = await ReadTraceQuery(request, route); }
+        catch (QueryException failure) { return Fault(400, failure.Code); }
+
+        if (!deployment.EnableTraceReads)
+        {
+            if (await RecheckAccess(ctx, deployment, user, active) is { } denied) return denied;
+            return Fault(503, "service_unavailable");
+        }
+
+        var lifetime = user.State.Lifetime.Token;
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, lifetime);
+        var remaining = user.ExpiresAt - DateTimeOffset.UtcNow;
+        if (remaining <= TimeSpan.Zero) return Fault(401, "session_expired");
+        budget.CancelAfter(remaining < TimeSpan.FromSeconds(45) ? remaining : TimeSpan.FromSeconds(45));
+
+        bool Current() => user.ExpiresAt > DateTimeOffset.UtcNow && Registry(ctx).Get(user.Generation) == user.State;
+        var keys = ctx.RequestServices.GetRequiredService<IDataProtectionProvider>();
+        async Task VerifyCached(CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (!Current()) throw new TraceFailure(401, "session_expired");
+            try
+            {
+                var verifier = ctx.RequestServices.GetRequiredService<DataverseVerifier>();
+                await verifier.ProbeAsync(active.Target, active.OpenToken(keys), cancellation);
+            }
+            catch (VerificationException failure)
+            {
+                throw failure.Code switch
+                {
+                    "trace_access_denied" => new TraceFailure(403, "trace_access_revoked"),
+                    "authentication_required" => new TraceFailure(401, "session_expired"),
+                    _ => new TraceFailure(503, "service_unavailable")
+                };
+            }
+        }
+
+        async Task<SourceBatch> Fetch(TracePlan plan, Uri? next, bool ids, CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (!Current()) throw new TraceFailure(401, "session_expired");
+            var source = ctx.RequestServices.GetRequiredService<ITraceTransport>();
+            return await source.FetchAsync(active.Target.Origin, next ?? plan.Address(active.Target.Origin, ids),
+                ids, active.OpenToken(keys), cancellation);
         }
 
         try
         {
-            var query = await ReadTraceQuery(request, route);
-            if (query is TraceQuery.ById or TraceQuery.ByTime) _ = TracePlan.Search(query);
+            if (!Current()) return Fault(401, "session_expired");
+            var page = await active.Reads.ReadAsync(query, user.Generation, number, Fetch, budget.Token, VerifyCached);
+            budget.Token.ThrowIfCancellationRequested();
+            if (!Current()) return Fault(401, "session_expired");
+            if (!Permissions(user, deployment).Investigate) return RevokeAccess(ctx, user);
+            return Results.Json(page);
         }
-        catch (QueryException failure) { return Fault(400, failure.Code); }
-
-        if (await RecheckAccess(ctx, deployment, user, active) is { } denied) return denied;
-        // A privilege probe is never a summary result. T09–T10 supply authorized
-        // queries and pagination only after G1. Do not report an empty investigation.
-        return Fault(503, "service_unavailable");
+        catch (OperationCanceledException) when (!ctx.RequestAborted.IsCancellationRequested)
+        {
+            if (user.ExpiresAt <= DateTimeOffset.UtcNow) return Fault(401, "session_expired");
+            return lifetime.IsCancellationRequested ? StaleAccess(ctx) : Fault(504, "read_timeout");
+        }
+        catch (TraceFailure failure)
+        {
+            if (failure.Status == 401) return RevokeAccess(ctx, user, expired: true);
+            if (failure.Status == 403) return RevokeAccess(ctx, user);
+            if (failure.Status == 429)
+            {
+                var seconds = Math.Max(1, failure.RetryAfterSeconds ?? 1);
+                ctx.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+                return Results.Json(new { code = "throttled", diagnosticRef = NewHandle(), retryAfterSeconds = seconds },
+                    statusCode: 429);
+            }
+            return Fault(failure.Status, failure.Code);
+        }
     }
 
     private static async Task<bool> MaskedRequestOnly(HttpRequest request)

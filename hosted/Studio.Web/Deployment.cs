@@ -17,6 +17,7 @@ internal sealed partial class Deployment : IDisposable
     public Guid ClientId { get; }
     public ProfileCatalog Catalog { get; }
     public X509Certificate2 LoginCertificate => certificates[loginCertificate];
+    public bool EnableTraceReads { get; }
     public bool Ready => ValidNow(LoginCertificate);
     public X509Certificate2 CertificateFor(ConnectionTarget target) =>
         LoadCertificate(target.TenantId, target.ClientId, target.CredentialRef)
@@ -26,6 +27,7 @@ internal sealed partial class Deployment : IDisposable
     public Deployment(IConfiguration configuration)
     {
         var config = configuration.GetSection("Studio");
+        EnableTraceReads = config.GetValue<bool>("EnableTraceReads");
         string Require(string key) => config[key] is { Length: > 0 } value
             ? value : throw new CatalogConfigurationException($"Studio configuration requires {key}.");
 

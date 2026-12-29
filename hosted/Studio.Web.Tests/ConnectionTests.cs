@@ -412,13 +412,14 @@ public partial class ConnectionTests
         public string Nonce { get; set; } = "";
         public string? RedeemedChallenge { get; private set; }
 
-        public TestDeployment Deployment() => new()
+        public TestDeployment Deployment(Action<IServiceCollection>? configure = null) => new()
         {
             Overrides = services =>
             {
                 services.AddSingleton<IDelegatedExchange>(this);
                 services.AddSingleton(_ => new HttpClient(this, disposeHandler: false));
                 services.AddSingleton(s => new DataverseVerifier(s.GetRequiredService<HttpClient>()));
+                configure?.Invoke(services);
             }
         };
 

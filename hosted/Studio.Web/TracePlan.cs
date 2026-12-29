@@ -92,7 +92,7 @@ internal sealed class TracePlan
         {
             "requestId" => row.RequestId == exact.Id,
             "correlationId" => row.CorrelationId == exact.Id,
-            "traceLogId" => row.TraceLogId == exact.Id,
+            "traceLogId" => row.TraceLogId == exact.Id && (IsolatedId is null || row.CorrelationId is null),
             _ => false
         };
         var time = (TraceQuery.ByTime)Query;
