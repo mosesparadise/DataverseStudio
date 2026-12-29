@@ -1,0 +1,17 @@
+# Private deployment files belong outside this checkout.
+.env*
+*.env
+*.local.*
+*.json
+*.pfx
+*.pem
+*.crt
+*.cer
+*.key
+*.p12
+*.jks
+certs/
+secrets/
+config/
+data/
+!settings.env.example

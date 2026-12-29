@@ -4,7 +4,9 @@
 
 Use specification-driven development (SDD) to turn the v4 reference into a read-only hosted product. First prove that an approved user can investigate a single correlation safely. Then pilot that path with support engineers before enabling sharing, reusable searches and reporting for a wider audience.
 
-### Proposed sequence
+**[G0 passed](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29.** Phase 1 is in progress. The deployment target is an [external Linux VPS](../specs/001-trace-explorer/phase-1/hosting.md). Sandbox provisioning and G1 verification remain open.
+
+### Planning sequence
 
 The 15 weeks below are a planning scenario. The team advances on evidence. A delayed sandbox, unmet access control or unreliable measurement moves the dependent milestone. Week 1 begins when the product owner assigns the team and an environment owner.
 
@@ -98,13 +100,13 @@ npm run smoke
 
 The final browser step requires the optional Node Playwright setup documented in `v4/server/README.md`. Preserve test names and failure output. The reference run passed 25 domain tests, 15 adapter tests, seven offline browser tests and a separate walkthrough using 66 simulated reads.
 
-**Exit G0.** Product and engineering sign the baseline and prioritize the gaps. The traceability check must find every requirement, task and acceptance example. Sandbox requests can remain pending, but G1 requires actual access. Continue only isolated fixture and contract work while waiting.
+**Exit G0.** Product and engineering sign the baseline and prioritize the gaps. The traceability check must find every requirement, task and acceptance example. Sandbox requests can remain pending, but G1 requires actual access. Until G0 approval, keep work limited to isolated fixtures and contracts. After approval, implement Phase 1 against controlled test inputs while access is arranged. Reserve all live checks for approved environments.
 
 ## 4. Phase 1 verified connections and access
 
 **Weeks 2 to 3 · G1 · ENV-01, ENV-02 and SEC-01**
 
-**Entry.** G0 accepted. The environment owner provides approved organization IDs, Entra registrations, secret references and permitted test identities. Use independent browser profiles for simultaneous principals. Keep the local service private.
+**Entry.** G0 accepted. Before live testing, the environment owner provides approved organization IDs, Entra registrations, secret references and permitted test identities. Use independent browser profiles for simultaneous principals. Keep the local service private.
 
 | Work item | Deliverable and acceptance |
 | --- | --- |
@@ -211,7 +213,7 @@ Use 24 catalog durations. P95 is the 23rd ordered value, 82 ms. The drill-down d
 
 **Weeks 14 to 15 · G6 · All P0 and P1 requirements**
 
-**Entry.** G5 passed. Freeze the client, API, configuration schema and feature flags as one candidate. Record the previous deployable release and cursor compatibility. Never use the unmasked local connector as a production fallback.
+**Entry.** G5 passed. Freeze the client, API, configuration schema and feature flags as one candidate. Record the previous deployable release and cursor compatibility. The deployment slot in T25 is an isolated staging instance of the candidate container on the VPS. Never use the unmasked local connector as a production fallback.
 
 | Work item | Deliverable and acceptance |
 | --- | --- |
@@ -280,7 +282,7 @@ At G6 attach the release decision, rollback exercise and health review. The CSV 
 
 ## 12. Critical dependencies and open decisions
 
-The critical path runs from identity verification through query reconciliation, protected inspection and pilot approval. In parallel, client engineers can build against approved synthetic contracts, QA can automate adverse examples, and operations can prepare deployment slots. These activities reduce waiting time without bypassing gates.
+The critical path runs from identity verification through query reconciliation, protected inspection and pilot approval. In parallel, client engineers can build against approved synthetic contracts, QA can automate adverse examples, and operations can prepare the staging environment. These activities reduce waiting time without bypassing gates.
 
 | Risk | Decision and mitigation | Owner and deadline |
 | --- | --- | --- |
@@ -292,8 +294,8 @@ The critical path runs from identity verification through query reconciliation, 
 | Personal data in views | Decide owner scope, storage, deletion and permissible criteria. Exclude free-text trace bodies and credentials. | Product and privacy by G5 |
 | Test or staffing uncertainty | Reestimate from G0 and G1 throughput. Move dates or revise scope formally. Keep safety criteria intact. | Delivery lead each gate |
 
-### First working session
+### Phase 1 working session
 
-Assign T01 through T04. Reproduce the stock scenario and the ambiguous caller case with a support engineer. Record the difference between observed and inferred relationships. Choose the sandbox owners, agree on the first denied-access example and book the G0 review.
+Name the sandbox and VPS owners, confirm the first denied-access example, and arrange the [T04 access matrix](../specs/001-trace-explorer/phase-0/access-request.md). Reproduce the stock scenario and the ambiguous caller case with a support engineer. Record the difference between observed and inferred relationships.
 
 Longer retention, external telemetry, verified distributed tracing, native desktop packaging and administrative modules require separate product decisions. Revisit them only after the pilot identifies an unmet need.

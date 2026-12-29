@@ -1,0 +1,6 @@
+# Use TLS-ALPN-01 so only TCP 443 needs public access for the challenge.
+tls {
+	issuer acme {
+		disable_http_challenge
+	}
+}

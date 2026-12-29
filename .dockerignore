@@ -1,0 +1,9 @@
+# Only application sources, locked project metadata and shared build settings.
+**
+!hosted/Directory.Build.props
+!hosted/Studio.Web/*.cs
+!hosted/Studio.Catalog/*.cs
+!hosted/Studio.Web/Studio.Web.csproj
+!hosted/Studio.Catalog/Studio.Catalog.csproj
+!hosted/Studio.Web/packages.lock.json
+!hosted/Studio.Catalog/packages.lock.json

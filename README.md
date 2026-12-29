@@ -8,9 +8,13 @@ Open [Dataverse Studio v4](v4/Dataverse-Studio-v4.html) or see the [v4 walkthrou
 
 ## Phase 0 · v4 reference
 
-[Review the G0 record](specs/001-trace-explorer/phase-0/README.md). The review includes the requirement matrix, proposed hosted API, correlation fixtures, architecture decisions, verification logs and sandbox request. Product and engineering approval is pending.
+Product and Engineering [approved G0](specs/001-trace-explorer/phase-0/README.md) on 2026-12-29. The v4 build, all 16 requirements, their priorities and six architecture decisions form the implementation baseline.
 
-The [verification guide](tools/phase0/README.md) describes the isolated test setup. Once the dependencies are installed, run `python3 tools/phase0/verify.py` from the repository root. No tenant credentials are needed.
+## Phase 1 · Verified connections and access
+
+[Phase 1](docs/implementation-plan.md#4-phase-1-verified-connections-and-access) starts with the [environment catalog](hosted/README.md). The approved [external Linux VPS design](specs/001-trace-explorer/phase-1/hosting.md) uses Caddy and Docker Compose. Microsoft Entra and Dataverse continue to enforce delegated access. [Sandbox provisioning](specs/001-trace-explorer/phase-0/access-request.md) and live G1 verification remain open.
+
+The [v4 verification guide](tools/phase0/README.md) describes the isolated test setup. Once the dependencies are installed, run `python3 tools/phase0/verify.py` from the repository root. No tenant credentials are needed.
 
 ## Current documents and implementation plan
 

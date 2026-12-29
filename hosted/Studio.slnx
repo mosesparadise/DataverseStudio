@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Studio.Catalog.Tests/Studio.Catalog.Tests.csproj" />
+  <Project Path="Studio.Catalog/Studio.Catalog.csproj" />
+  <Project Path="Studio.Web.Tests/Studio.Web.Tests.csproj" />
+  <Project Path="Studio.Web/Studio.Web.csproj" />
+</Solution>

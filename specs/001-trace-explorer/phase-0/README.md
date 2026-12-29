@@ -1,19 +1,19 @@
 # Dataverse Studio · Phase 0 review
 
-**G0 decision pending** · v4 Trace Explorer · [Implementation plan](../../../docs/implementation-plan.md#3-phase-0-baseline-and-specifications)
+**G0 passed · 2026-12-29** · v4 Trace Explorer · [Implementation plan](../../../docs/implementation-plan.md#3-phase-0-baseline-and-specifications)
 
-The v4 source reproduced the distributed HTML byte for byte. All 47 original tests and the simulated connection walkthrough passed. **Product and Engineering still need to approve the baseline and the order of the gaps.** No hosted feature, live identity or pilot has been approved. Keep subsequent work limited to isolated fixtures and contracts until the gate is resolved.
+Product and Engineering approved the v4 baseline, all 16 requirements, the priority order and ADR-01 through ADR-06. **ADR-01 uses an external Linux VPS in place of Azure App Service.** The decision authorizes Phase 1 implementation. Live sandbox access, G1 acceptance and pilot release require separate evidence and approvals.
 
-## Review queue
+## Work and disposition
 
-| Work | Evidence ready | Outstanding decision |
+| Work | Evidence | Disposition |
 | --- | --- | --- |
-| T01 · QA | [Run record](evidence/results.json), [33 file hashes](reference.json) and [replay guide](../../../tools/phase0/README.md) | Independent QA review of the reproduced build and failure history. |
-| T02 · Product | [Evidence matrix](requirements.md) covers all 16 requirements. One is demonstrated, 14 are partially demonstrated and one is proposed. | Support validates the examples. Product confirms priority and records disagreements. |
-| T03 · Engineering | [Six proposed decisions](decisions.md), [OpenAPI 3.1 draft](../contracts/hosted-v1.openapi.json), [wire examples](../contracts/README.md) and [domain fixtures](../fixtures/README.md) | Review each decision, including masking, timing uncertainty, read limits and contract versions. |
-| T04 · Platform | [Access request and review windows](access-request.md), [CI workflow](../../../.github/workflows/phase-0.yml) and isolated harness | Name the environment owner, submit the secure request, confirm bookings and run CI in GitHub after publication. |
+| T01 · QA | [Run record](evidence/results.json), [33 file hashes](reference.json) and [replay guide](../../../tools/phase0/README.md) | Accepted at G0. The rebuilt HTML matched the original byte for byte. |
+| T02 · Product | [Evidence matrix](requirements.md) for 11 P0, four P1 and one reference requirement | Accepted at G0. One demonstrated, 14 partially demonstrated and one proposed behavior describe the local prototype. |
+| T03 · Engineering | [Six decisions](decisions.md), [OpenAPI draft 1](../contracts/hosted-v1.openapi.json), [wire examples](../contracts/README.md) and [domain fixtures v1](../fixtures/README.md) | Accepted at G0 with the [VPS hosting decision](../phase-1/hosting.md). |
+| T04 · Platform | [Access request and review windows](access-request.md), [CI workflow](../../../.github/workflows/phase-0.yml) and isolated harness | CI passed. Provisioning, test identities and scheduling remain open. |
 
-T01 precedes T02, which precedes T03. Their evidence is prepared together for sequential review. T04 proceeds independently. The [backlog](../backlog.csv) distinguishes review from acceptance.
+The [backlog](../backlog.csv) records T05 in progress. The [original reference commit](https://github.com/mosesparadise/DataverseStudio/commit/2982a6a7e644973f52dd747a83b16c5069e337dd) preserves the pre-approval files. The review input hashes in the archived run refer to that checkout, before the decision and status updates. Use its checkout line endings, including CRLF for the backlog.
 
 ## T01 · Verification record
 
@@ -37,9 +37,9 @@ T01 precedes T02, which precedes T03. Their evidence is prepared together for se
 
 **Original application ZIP SHA-256** · `ba59cd29d4d85c320bd07ac291ca3dead55682089fb5fd6dd2e41525987763c7`
 
-**Failure history** · The [first installation](evidence/initial-install-failure.txt) failed at registry DNS resolution because the clean environment omitted the workspace proxy. The harness now forwards proxy settings only during locked package installation. The rerun passed, including a replay with freshly installed Python dependencies. The workflow YAML and shell syntax were checked locally. No remote Actions run is claimed.
+**Failure history** · The [first installation](evidence/initial-install-failure.txt) failed at registry DNS resolution because the clean environment omitted the workspace proxy. The harness now forwards proxy settings only during locked package installation. The rerun passed, including a replay with freshly installed Python dependencies. The workflow YAML and shell syntax were checked locally. Both GitHub checks passed before the squash merge. The [main branch verification](https://github.com/mosesparadise/DataverseStudio/actions/runs/52516680607) also passed.
 
-## Proposed gap order
+## Approved gap order
 
 | Order | Risk and disposition | Responsible role and checkpoint |
 | --- | --- | --- |
@@ -51,13 +51,15 @@ T01 precedes T02, which precedes T03. Their evidence is prepared together for se
 
 ## Decision log
 
-| Accountable reviewer | Decision sought | Status and owner |
+The project owner explicitly approved G0 for both Product and Engineering on 2026-12-29. The decision applies to the v4 HTML digest above. The reference merge and automated checks supply evidence. The owner’s approval records the gate decision.
+
+| Role | Decision and scope | Date or remaining action |
 | --- | --- | --- |
-| Support | Confirm the [review prompts](requirements.md#support-review-prompts) and attach any disputed scenario IDs. | Pending · reviewer unassigned |
-| Product | Accept or hold the 16 classifications, pilot scope and proposed gap order. | Pending · owner unassigned |
-| Engineering | Accept or hold the exact build and ADR-01–ADR-06, proposed API draft 1 and fixture v1. | Pending · owner unassigned |
-| Platform and environment owner | Confirm request routing, access window, booking references and rollback contact. | Pending · provisioning may remain open at G0 |
+| Product | Pass · Accept the reference behavior, 16 requirement classifications, pilot and release priorities, and gap order. | 2026-12-29 |
+| Engineering | Pass · Accept the reproduced build, ADR-01 through ADR-06, API draft 1 and fixture v1. Use an external Linux VPS for ADR-01. | 2026-12-29 |
+| Support | A separate support walkthrough has no recorded outcome. | Follow the [review prompts](requirements.md#support-review-prompts) and report disputed scenario IDs. |
+| Platform and environment owner | Sandbox access and scheduling remain open under T04. | Confirm the secure provisioning request, access window and rollback contact. |
 
-For each decision record the reviewer, date, candidate digest, outcome, rationale and evidence reference. Resolve any conflicting example against the [specification](../spec.md) before signing. Use the [gate template](../gate-record.md) for subsequent candidates. No owner or calendar date has been inferred from a connected account.
+Record any disputed behavior against the [specification](../spec.md) and use the [gate template](../gate-record.md) for subsequent candidates.
 
-**Fallback** · No deployment changed. If a digest or behavior differs, preserve the failed output, stop acceptance and reproduce the original ZIP in a new directory. Keep the previous v4 file available offline. Confirm rollback ownership before any live validation. Do not open G1 without approved access to both sandboxes, two permitted identities, one denied identity and a controlled nested operation.
+**Fallback** · No deployment changed at G0. If a digest or behavior differs, preserve the failed output, pause promotion and reproduce the original ZIP in a new directory. Keep the previous v4 file available offline. Confirm rollback ownership before live validation. G1 requires approved access to both sandboxes, two permitted identities, one denied identity and a controlled nested operation.

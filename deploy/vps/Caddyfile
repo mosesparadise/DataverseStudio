@@ -1,0 +1,34 @@
+{
+	admin off
+	persist_config off
+	auto_https disable_redirects
+	https_port 8443
+	skip_install_trust
+	servers {
+		protocols h1 h2
+		strict_sni_host on
+	}
+	# Reverse proxy errors can include the entire request and its query string.
+	log default {
+		exclude http.log.error
+	}
+}
+
+https://{$STUDIO_HOST} {
+	import issuer.caddy
+	header {
+		-Server
+		>Strict-Transport-Security "max-age=31536000"
+	}
+	reverse_proxy web:8080 {
+		# The private Compose hop must never send operator cookies via an external proxy.
+		transport http {
+			network_proxy none
+		}
+		header_up Host {$STUDIO_HOST}
+		header_up -Forwarded
+		header_up -X-Original-*
+		header_up X-Forwarded-Host {$STUDIO_HOST}
+		header_up X-Forwarded-Proto https
+	}
+}

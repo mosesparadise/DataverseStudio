@@ -1,8 +1,8 @@
 # T02 requirement evidence and gap review
 
-**Phase 0 · G0 · Product lead · Support review pending**
+**Phase 0 · Product and Engineering approved G0 on 2026-12-29**
 
-Use this matrix to decide which trace investigations the hosted viewer must preserve and where v4 needs stronger safeguards. It covers all 16 identifiers in the [v4 PRD](../../../docs/product-requirements.md). The classifications describe the local reference only. Product and engineering have not approved the baseline. No real tenant access, pilot result or release approval is claimed.
+This matrix records the trace investigations the hosted viewer must preserve and where v4 needs stronger safeguards. It covers all 16 identifiers in the [v4 PRD](../../../docs/product-requirements.md). The classifications describe the local reference only. The [G0 decision](README.md#decision-log) accepts these classifications and priorities for implementation. No real tenant access, pilot result or release approval is claimed.
 
 ## Review basis
 
@@ -12,7 +12,7 @@ Compare the [original results](../baseline.md) with the [T01 rerun](evidence/res
 - **Partially demonstrated** means some behavior is observable but a material behavior, protection or verification is missing.
 - **Proposed** means the outcome still needs an operational or product implementation. Related local tests cannot establish it.
 
-The proposed priorities retain **11 P0** pilot requirements, **4 P1** general release requirements and **1 Reference** requirement for offline use. The current assessment is **1 Demonstrated**, **14 Partially demonstrated** and **1 Proposed**. A missing access control blocks exposure of the affected feature even when its priority is P1.
+The approved priorities retain **11 P0** pilot requirements, **4 P1** general release requirements and **1 Reference** requirement for offline use. The current assessment is **1 Demonstrated**, **14 Partially demonstrated** and **1 Proposed**. A missing access control blocks exposure of the affected feature even when its priority is P1.
 
 ## Evidence and gaps
 
@@ -99,6 +99,6 @@ Use synthetic examples only. Record each answer with its scenario tag, expected 
 4. **Confidentiality · @H02 @H03 @H09 @H13.** What may remain visible after losing detail permission alone? What must disappear after losing organization access, changing accounts or opening an invalid link? Confirm that exposing raw fields or selecting a substitute record is unacceptable.
 5. **Scope · @H04 @H06 @H15.** Can the reviewer distinguish a local filter from a source query, Retry from Resume and the 24 matched catalog rows from the 25 expanded executions? Which warning or label is missing?
 
-## Pending decisions
+## Follow-up after G0
 
-Support must confirm the handoff and uncertainty examples. Product must confirm priorities, resolve any disputed outcome and assign a follow-up to each open gap in the [backlog](../backlog.csv). Engineering and security must confirm the boundaries for T03, especially session generation, single-field masking and uncalibrated timing. Keep T02 open until the human review is recorded. G0 requires a separate product and engineering decision.
+Support should record the handoff and uncertainty walkthroughs. Track any disagreement by scenario and requirement in the [backlog](../backlog.csv). Product and Engineering accepted T02 and T03 at G0. Security, QA and the environment owner still need to validate the implemented controls at their respective gates.
