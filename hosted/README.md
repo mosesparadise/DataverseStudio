@@ -71,7 +71,7 @@ Choose an environment by tenant, type or label. Confirm the account, organizatio
 
 Each catalog profile needs explicit `operatorIds` for visibility and `investigatorIds` for activation. Only a subset of investigators may have `maskedReaderIds`. Missing optional grants deny the corresponding capability. Migrate the private catalog and restart Studio after any permission change. The delegated user also needs current Dataverse trace access. See the [field, masking and denial report](../specs/001-trace-explorer/phase-1/t08.md).
 
-A browser that returns to the foreground sends its current generation to `GET /api/v1/session`. The server rechecks read access with the delegated one-ID probe. Trace denial revokes that generation across tabs. A detail-only denial preserves authorized summaries. No reveal, registration or export endpoints are enabled. Protected text delivery remains a separate task.
+A browser that returns to the foreground sends its current generation to `GET /api/v1/session`. The server rechecks read access with the delegated one-ID probe. Trace denial revokes that generation across tabs. A detail-only denial preserves authorized summaries. No reveal, registration or export endpoints are enabled. Protected text is available only to eligible readers with a currently authorized investigation.
 
 ## T09 and T10 · Trace search and paging
 
@@ -84,3 +84,11 @@ The single service process keeps up to eight read chains per session and serves 
 ## T11 · Trace Explorer
 
 Open **Trace Explorer** in the connected workspace. Search by UTC creation time or by a typed identifier, then open any matching execution. The hosted client keeps the original matches separate from the broader investigation. [T11](../specs/001-trace-explorer/phase-2/t11.md) documents the controls, interruption behavior and synthetic browser scenarios. Run the same browser suite as T07 above. No live probe is required to run those tests.
+
+## T13–T16 · Investigation and protected inspection
+
+The same-origin worker consumes only the current investigation's summary rows. Hosted callers remain unresolved without verified clock precision. Complete synthetic examples can supply a 1 ms bound in the test harness. The worker never takes a calibration or parent claim from an API request or a trace.
+
+Use **Waterfall**, **Operation tree** and **Executions** to inspect the same selection. Filtering is local and preserves the evidence. **Next match** returns to a search hit. **Next exception** starts with the deepest available exception from an unselected position and cycles through the recorded rows. **Focus** keeps the connected account in view. Press Escape within the investigation to exit focus.
+
+For **Trace messages** or **Exception**, POST to `/api/v1/details` with the current generation, request revision and anti-forgery headers. The body identifies one `investigationRef`, `traceLogId` and `field`. See [T15](../specs/001-trace-explorer/phase-3/t15.md) for the field policy and [G3 review](../specs/001-trace-explorer/phase-3/README.md) for reproduction commands. G1 and G2 remain open. Do not enable trace reads for live users.
