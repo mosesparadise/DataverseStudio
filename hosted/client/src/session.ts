@@ -42,6 +42,7 @@ const messages = new Map([
   ['cancelled', 'Connection cancelled. Choose an environment to try again.'],
   ['capability_denied', 'This account cannot investigate traces here. Ask the environment owner for access.'],
   ['scope_denied', 'Dataverse returned a different organization. Ask your administrator to verify this profile.'],
+  ['trace_reads_disabled', 'Trace reads have been disabled. Refresh to check your connection.'],
   ['trace_access_revoked', 'This account cannot read plug-in traces. Contact your Dataverse administrator.'],
   ['profile_denied', 'The selected account does not have access to this environment.'],
   ['authentication_required', 'Sign-in could not be verified. Please try again.'],

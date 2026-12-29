@@ -38,3 +38,9 @@ Check `GET /healthz` for HTTP 200 over trusted HTTPS and anonymous `GET /api/v1/
 Keep Caddy certificate storage private and persistent across restarts. Monitor HTTPS availability, restarts, expiry and disk pressure. Keep URLs, tokens, cookies, trace bodies and runtime mounts out of logging and backups. Replace credentials and catalog atomically, then recreate the web container. An application restart invalidates sessions. Repeat the access checks after each change.
 
 For a scope or disclosure incident, stop the proxy and application immediately, revoke affected sessions and credentials, and notify the designated incident owner. Restore the previous reviewed image digest and compatible configuration, recreate the containers and verify permitted and denied cases again. If no trusted build is available, keep the service stopped. Never substitute the v4 local connector.
+
+## Incident response and rollback
+
+The [T19 runbook](../../specs/001-trace-explorer/phase-4/t19.md) covers local alert delivery, escalation, shutdown, revocation, least-privilege evidence handling and recovery. Keep `STUDIO_ENABLE_TRACE_READS=false` while approvals are outstanding. Configuration changes take effect on application replacement. Ensure the non-root proxy can read the three public Caddy configuration files. Keep private settings and runtime material restricted as described above.
+
+The smoke test accepts an optional second locally built image tag to verify rollback to a compatible prior build. Without it, the test replaces the containers with a fresh instance of the same image. Both modes leave trace reads disabled and send only synthetic signals to a temporary Unix socket.
