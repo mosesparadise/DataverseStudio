@@ -118,7 +118,7 @@ export function Explorer({ controller, active, canInspect, environments }: {
     {controller.readsDisabled && <div className="ds-notice" role="status">
       <Warning20Regular />Trace reads are disabled on this deployment. You can still manage your connection.
     </div>}
-    <SearchForm disabled={controller.readsDisabled || wait > 0} submit={body => {
+    <SearchForm controller={controller} disabled={controller.readsDisabled || wait > 0} submit={body => {
       resetInvestigation()
       search.start({ operation: 'searches', body })
     }} />

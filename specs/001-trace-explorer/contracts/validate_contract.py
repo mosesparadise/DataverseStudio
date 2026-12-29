@@ -87,7 +87,7 @@ def document_checks():
         Draft202012Validator.check_schema(schema)
     paths = api["paths"]
     check(set(paths) == {"/session", "/connections", "/disconnect", "/searches",
-                         "/investigations", "/pages", "/details"}, "Endpoint set changed")
+                         "/investigations", "/pages", "/details", "/views"}, "Endpoint set changed")
     operations = {}
     for path, methods in paths.items():
         method = "get" if path == "/session" else "post"
@@ -101,7 +101,7 @@ def document_checks():
         if method == "post":
             security["AntiForgery"] = []
             headers = {"Origin", "X-Studio-Generation"}
-            if path not in ("/connections", "/disconnect"):
+            if path not in ("/connections", "/disconnect", "/views"):
                 headers.add("X-Request-Revision")
         check(op["security"] == [security], f"Invalid security on {path}")
         actual = [resolve(p["$ref"]) for p in op.get("parameters", [])]

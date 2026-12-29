@@ -36,6 +36,7 @@ public static partial class StudioHost
         });
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.Services.AddSingleton<OperatorSessions>();
+        builder.Services.AddSingleton<SavedViews>();
         builder.Services.AddSingleton<OperatorLogins>();
         builder.Services.TryAddSingleton<IDelegatedExchange>(_ => new DelegatedExchange(deployment));
         builder.Services.TryAddSingleton(_ => new HttpClient(new SocketsHttpHandler
@@ -188,6 +189,7 @@ public static partial class StudioHost
         app.UseAuthentication();
         app.MapGet("/healthz", () => Results.Ok());
         MapBrowser(app, deployment);
+        app.MapPost("/api/v1/views", Task<IResult> (HttpContext ctx) => ManageViews(ctx, deployment));
         foreach (var route in TraceRoutes)
             app.MapPost(route, Task<IResult> (HttpContext ctx) => ObserveTrace(ctx, deployment, route, log));
         app.MapGet("/auth/login", async Task<IResult> (HttpContext ctx) =>

@@ -55,7 +55,9 @@ internal sealed class TracePlan
             "asynchronous" => "mode eq 1",
             _ => throw new QueryException("invalid_request")
         });
+        if (p.StepId is Guid step) conditions.Add($"pluginstepid eq {step:D}");
         if (p.MinDepth is int depth) conditions.Add("depth ge " + depth.ToString(CultureInfo.InvariantCulture));
+        if (p.MaxDepth is int maximum) conditions.Add("depth le " + maximum.ToString(CultureInfo.InvariantCulture));
         if (p.MinDurationMs is int ms)
             conditions.Add("performanceexecutionduration ge " + ms.ToString(CultureInfo.InvariantCulture));
         bool? exceptionMatch = p.ExceptionPresence switch
@@ -103,7 +105,9 @@ internal sealed class TracePlan
             (p.Message is null || string.Equals(row.Message, p.Message, StringComparison.OrdinalIgnoreCase)) &&
             (p.PrimaryTable is null || string.Equals(row.PrimaryTable, p.PrimaryTable, StringComparison.OrdinalIgnoreCase)) &&
             (p.Mode is null || row.Mode == p.Mode) &&
+            (p.StepId is null || row.PluginStepId == p.StepId) &&
             (p.MinDepth is null || row.Depth >= p.MinDepth) &&
+            (p.MaxDepth is null || row.Depth <= p.MaxDepth) &&
             (p.MinDurationMs is null || row.ExecutionDurationMs >= p.MinDurationMs) &&
             (ExceptionMatch is null || row.HasException == ExceptionMatch);
     }

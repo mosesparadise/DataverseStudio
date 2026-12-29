@@ -128,5 +128,38 @@
       "code": "throttled",
       "diagnosticRef": "example_diag_0001"
     }
+  },
+  {
+    "name": "client cannot set the owner",
+    "schema": "ViewCommand",
+    "payload": {
+      "action": "list",
+      "owner": "fictional"
+    }
+  },
+  {
+    "name": "cannot save diagnostic text",
+    "schema": "ViewCommand",
+    "payload": {
+      "action": "save",
+      "name": "Example",
+      "query": {
+        "kind": "createdOn",
+        "minutes": 60,
+        "predicates": {
+          "stepId": "40000000-0000-4000-8000-000000000004",
+          "minDepth": 2,
+          "maxDepth": 3
+        },
+        "messageBlock": "forbidden"
+      }
+    }
+  },
+  {
+    "name": "negative maximum",
+    "schema": "Predicates",
+    "payload": {
+      "maxDepth": -1
+    }
   }
 ]

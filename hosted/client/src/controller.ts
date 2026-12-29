@@ -1,3 +1,5 @@
+import { parseView, type ViewCommand } from './views.ts'
+export type { ViewCommand } from './views.ts'
 import { parseSession, safeMessage, validContinuation } from './session.ts'
 import type { Profile, StudioProps } from './types.ts'
 import { Workspace, type Investigation } from './workspace.ts'
@@ -7,8 +9,12 @@ export type Search =
   | { kind: 'correlationId' | 'requestId' | 'traceLogId', id: string }
   | { kind: 'createdOn', from: string, to: string, predicates?: {
     classPrefix?: string, message?: string, primaryTable?: string, mode?: 'synchronous' | 'asynchronous',
-    minDepth?: number, minDurationMs?: number, exceptionPresence?: 'present' | 'absent'
+    stepId?: string, minDepth?: number, maxDepth?: number, minDurationMs?: number, exceptionPresence?: 'present' | 'absent'
   } }
+
+export type SearchTemplate = Search | {
+  kind: 'createdOn', minutes: 15 | 60 | 360 | 1440, predicates?: Extract<Search, { kind: 'createdOn' }>['predicates']
+}
 
 export type TraceRequest =
   | { operation: 'searches', body: Search }
@@ -44,7 +50,12 @@ const privateRequest: RequestInit = {
   credentials: 'same-origin', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer'
 }
 
+function features(response: Response) {
+  return new Set((response.headers.get('X-Studio-Features') ?? '').split(',').map(f => f.trim()).filter(Boolean))
+}
+
 export class StudioController {
+  private features = new Set<string>()
   readonly workspace = new Workspace()
   readsDisabled = false
   retryAt = 0
@@ -66,6 +77,7 @@ export class StudioController {
     clearTimeout(this.expiry)
     this.checking = undefined
     this.current = null
+    this.features.clear()
     this.readsDisabled = false
     this.retryAt = 0
     this.revisions = { search: 0, correlation: 0, detail: 0 }
@@ -127,6 +139,8 @@ export class StudioController {
       if (response.status !== 200) throw new Error()
       const { session } = parseSession(await response.json(), response.headers.get('X-CSRF-Token'))
       if (signal.aborted) return
+      const enabled = features(response)
+      if ([...this.features].some(name => !enabled.has(name))) return this.accessLost('stale_generation')
       if (session.generation !== before.session.generation ||
         session.activeScope?.organizationId !== before.session.activeScope?.organizationId ||
         session.activeScope?.profileKey !== before.session.activeScope?.profileKey ||
@@ -136,6 +150,38 @@ export class StudioController {
     } catch {
       if (!signal.aborted) this.accessLost('service_unavailable')
     }
+  }
+
+  hasFeature(name: string) {
+    return !!this.current?.session.activeScope && !this.readsDisabled && this.features.has(name)
+  }
+
+  async manageViews(command: ViewCommand) {
+    const current = this.current
+    const unavailable = new Error('Saved views are unavailable. Refresh to check access.')
+    if (!current || !this.hasFeature('views') || this.retryAt > Date.now()) throw unavailable
+    const signal = this.workspace.signal
+    const response = await this.browser.request('/api/v1/views', {
+      ...privateRequest, method: 'POST', mode: 'same-origin',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+      headers: {
+        'Content-Type': 'application/json', 'X-CSRF-Token': current.csrf,
+        'X-Studio-Generation': current.session.generation
+      },
+      body: JSON.stringify(command)
+    }).catch(() => null)
+    const body = await response?.json().catch(() => null)
+    if (signal.aborted || this.current !== current || !response) throw unavailable
+    if (response.status === 200) {
+      try { return parseView(command.action, body) } catch { throw unavailable }
+    }
+    if (response.status === 404) throw new Error('View unavailable or expired. Reopen Saved views to refresh.')
+    if (response.status === 400) throw new Error('Check the name, time range and criteria.')
+    if (response.status === 409 && body?.code === 'view_conflict')
+      throw new Error('Use a unique name. Each environment holds up to 20 views per account.')
+    if (response.status === 401 || response.status === 403 || response.status === 409)
+      this.accessLost('stale_generation')
+    throw unavailable
   }
 
   // Keep reads in the active workspace. The consumer still validates its projection
@@ -225,6 +271,7 @@ export class StudioController {
       const next = parseSession(await response.json(), response.headers.get('X-CSRF-Token'))
       if (signal.aborted) return
       this.current = next
+      this.features = features(response)
       this.readsDisabled = response.headers.get('X-Studio-Trace-Reads') === 'disabled'
       const { session } = next
       this.workspace.reset(session.activeScope ? session.generation : null)

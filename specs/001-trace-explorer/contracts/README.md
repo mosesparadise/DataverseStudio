@@ -2,6 +2,8 @@
 
 **Draft 1 · Accepted as the [G0 implementation baseline](../phase-0/README.md#decision-log) on 2026-12-29.** This first contract describes the hosted pilot in [technical design section 15](../../../docs/technical-design.md#15-hosted-api-contract). It provides test data for parallel client and service work. It grants no deployment approval. The [v4 local adapter](../../../v4/server/README.md) uses different routes and returns unmasked detail.
 
+**Phase 5 candidate.** Draft 2 extends the approved baseline for synthetic verification only. An active authorized session advertises enabled capabilities in the comma-separated X-Studio-Features response header. An absent header leaves these features off. A service restart resets optional process state and requires a new session.
+
 ## Files and validation
 
 [OpenAPI 3.1 document](hosted-v1.openapi.json) · [Successful exchanges](examples/success.json) · [Error exchanges](examples/negative.json) · [Rejected payloads](examples/invalid.json) · [Offline validator](validate_contract.py)
@@ -23,6 +25,7 @@ Every success and error fixture has a name, operation ID and HTTP status. A requ
 | Session | Authenticate the operator before exposing aliases. GET /session returns a generation and supplies the anti-forgery value in X-CSRF-Token. All POSTs require the session cookie, exact same Origin, anti-forgery value and X-Studio-Generation. | A01–A04, H02 |
 | Switching | POST /connections revokes prior scope before starting a new login. Its 202 response instructs the client to navigate to the fixed same-origin /auth/continue path. Browser redirects and callbacks are outside the JSON contract. Refresh the session after callback. Cancellation leaves the user disconnected. | H02, H11 |
 | Authorization | An investigation permission permits summaries. A separate permission allows only the requested masked text. Recheck current policy, organization and membership at release. A detail-only 403 preserves permitted summaries. A trace revocation clears the session. | H03, H09 |
+| Private views | The views switch enables stepId and maxDepth plus POST /views. Require the same generation, origin, CSRF and active permissions as search. The command has no trace revision. Open returns a template. Other commands return private metadata. | H12 |
 | Search | Combine predicates on a single source row in a positive half-open creation-time interval no longer than 24 hours. An exact ID search bypasses time filters. Return source summaries only. Keep the original hit set immutable during expansion. | H04, H05, H15 |
 | Revision | A tab supplies X-Request-Revision on data POSTs. A replacement query or selection advances the relevant view revision. A page continuation uses its originating read revision. Older responses cannot update a replacement view. | H02, H06, H09 |
 | Evidence | Normalize invalid association IDs to null. Never include caller assignments or configuration in a summary. Retrieve authorized rows across the whole correlation. The separate worker handles H07, including cycles, conflicts and unavailable calibration. | C01–C08, H07 |

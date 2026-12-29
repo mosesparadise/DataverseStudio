@@ -366,12 +366,13 @@ A longer investigation horizon requires an approved telemetry export or collecto
 
 ## 15. Hosted API contract
 
-The hosted API uses HTTPS and a versioned prefix of `/api/v1`. Use [OpenAPI draft 1](../specs/001-trace-explorer/contracts/README.md) as the implementation baseline. Candidate behavior requires separate verification. Keep the v4 local endpoints in section 5 available as a compatibility reference. Require the active cookie, allowed origin and a generation value on every scoped read. Protect all POST operations against cross-site requests.
+The hosted API uses HTTPS and a versioned prefix of `/api/v1`. Use [the hosted OpenAPI contract](../specs/001-trace-explorer/contracts/README.md) as the implementation baseline. Candidate behavior requires separate verification. Keep the v4 local endpoints in section 5 available as a compatibility reference. Require the active cookie, allowed origin and a generation value on every scoped read. Protect all POST operations against cross-site requests.
 
 | Endpoint | Request and result |
 | --- | --- |
 | GET /session | Return verified account label, allowed profile aliases, active scope, generation, capabilities, expiry and observed logging setting. Keep tokens private. |
 | POST /connections | Accept an approved profile key, invalidate the old generation and initiate sign-in. Verify each callback and replace the cookie. |
+| POST /views | Optional private template commands. Authorize the current owner scope on each request and issue a new search on open. |
 | POST /searches | Accept one typed ID or a UTC interval with allowlisted predicates. Return the first page and a search reference scoped to the caller. |
 | POST /investigations | Accept search reference and hit ID. Resolve the correlation within that scope. Start a new query without the original filters, or return the isolated row. |
 | POST /pages | Accept one opaque cursor. Replay the bound continuation and return a new page, progress, warnings and a replacement cursor when appropriate. |

@@ -142,9 +142,9 @@ internal sealed class SyntheticTraceSource(string dataset, string origin) : Http
             var (field, comparison, value) = (parts[0], parts[1], parts[2]);
             switch (field, comparison)
             {
-                case (Id or "correlationid" or "requestid", "eq"):
+                case (Id or "correlationid" or "requestid" or "pluginstepid", "eq"):
                     Assert.True(Guid.TryParseExact(value, "D", out var id) && id != Guid.Empty);
-                    Add("identifier", row => row.GetProperty(field).ValueKind == JsonValueKind.String &&
+                    Add(field == "pluginstepid" ? field : "identifier", row => row.GetProperty(field).ValueKind == JsonValueKind.String &&
                         row.GetProperty(field).GetGuid() == id);
                     break;
                 case ("createdon", "ge" or "lt"):
@@ -166,6 +166,12 @@ internal sealed class SyntheticTraceSource(string dataset, string origin) : Http
                     Assert.True(field != "depth" || minimum > 0);
                     Add(field, row => row.GetProperty(field).ValueKind == JsonValueKind.Number &&
                         row.GetProperty(field).GetInt32() >= minimum);
+                    break;
+                case ("depth", "le"):
+                    Assert.True(int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var maximum));
+                    Assert.True(maximum > 0);
+                    Add("maxDepth", row => row.GetProperty(field).ValueKind == JsonValueKind.Number &&
+                        row.GetProperty(field).GetInt32() <= maximum);
                     break;
                 case ("exceptiondetails", "ne" or "eq"):
                     Assert.Equal("null", value);
