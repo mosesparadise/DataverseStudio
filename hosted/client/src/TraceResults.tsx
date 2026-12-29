@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Investigation } from './Investigation.tsx'
 import { Divider } from './Divider.tsx'
 import {
@@ -54,7 +54,7 @@ function ExceptionMark({ row }: { row: TraceRow }) {
   )
 }
 
-function GroupHeader({ hits }: { hits: TraceRow[] }) {
+const GroupHeader = memo(function GroupHeader({ hits }: { hits: TraceRow[] }) {
   // Search order is descending by creation, then ascending by trace ID.
   const latest = hits[0]
   let depth: number | null = null
@@ -80,9 +80,9 @@ function GroupHeader({ hits }: { hits: TraceRow[] }) {
       </div>
     </header>
   )
-}
+})
 
-function Execution({ row, search = false }: { row: TraceRow, search?: boolean }) {
+const Execution = memo(function Execution({ row, search = false }: { row: TraceRow, search?: boolean }) {
   return (
     <>
       <span className="tr-identity"><strong>{name(row)}</strong>
@@ -95,7 +95,7 @@ function Execution({ row, search = false }: { row: TraceRow, search?: boolean })
       </span>
     </>
   )
-}
+})
 
 function Inspector({ row }: { row: TraceRow }) {
   return (

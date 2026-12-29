@@ -126,3 +126,10 @@
   .wf-bar { forced-color-adjust: none; border-color: CanvasText; background: CanvasText; }
   .wf-row[aria-pressed="true"] .wf-label { border-inline-start: 3px solid Highlight; }
 }
+/* Keep every button in the tab order and accessibility tree. Let the browser
+   defer off-screen layout and remember measured heights as rows scroll past. */
+.wf[data-large="true"] .wf-row {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 76px;
+}
+.wf[data-large="true"][data-stacked="true"] .wf-row { contain-intrinsic-block-size: auto 124px; }

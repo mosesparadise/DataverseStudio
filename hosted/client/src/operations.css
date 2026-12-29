@@ -98,3 +98,16 @@
 @media (forced-colors: active) {
   .ov-trace[aria-pressed="true"] { border-inline-start: 4px solid Highlight; }
 }
+.ov-outline[data-large="true"] > li {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 82px;
+}
+.ov-pages {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  padding: 6px 10px; background: #f1f6fa; font-size: 12px;
+}
+.ov-pages button {
+  padding: 5px 9px; color: var(--teal); font: inherit; cursor: pointer;
+  border-radius: 5px; border: 1px solid #95a9b4; background: white;
+}
+.ov-pages button:disabled { color: var(--muted); cursor: default; }

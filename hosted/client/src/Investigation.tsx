@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@fluentui/react-components'
 import {
   ArrowLeft16Regular, ArrowNext16Regular, ChevronDown16Regular, ChevronUp16Regular,
@@ -109,15 +109,25 @@ export function Investigation({ hits, hit, investigation, close, graph, focus, s
     const selected = area?.querySelector<HTMLElement>('[data-trace-id="' + inspected + '"]')
     if (!area || !selected) return
     // Move only the diagram's own scrollport, never the result list or page.
-    const rect = selected.getBoundingClientRect(), pane = area.getBoundingClientRect()
-    if (rect.top < pane.top + 32 || rect.bottom > pane.bottom)
-      area.scrollTop += rect.top - pane.top - (pane.height - rect.height) / 2
+    function reveal(area: HTMLElement, selected: HTMLElement) {
+      const rect = selected.getBoundingClientRect(), pane = area.getBoundingClientRect()
+      const header = area.querySelector('.wf-head, thead')
+      const inset = header && getComputedStyle(header).position === 'sticky' ? header.getBoundingClientRect().height : 0
+      if (rect.top < pane.top + inset || rect.bottom > pane.bottom)
+        area.scrollTop += rect.top - pane.top - inset - Math.max(0, (pane.height - inset - rect.height) / 2)
+    }
+    reveal(area, selected)
+    // Off-screen rows start at estimated heights. Recheck after layout and on pane resize.
+    const observer = new ResizeObserver(() => reveal(area, selected))
+    observer.observe(area)
+    observer.observe(selected)
+    return () => observer.disconnect()
   }, [inspected, view, graph, needle, height, focus])
 
-  function select(id: string) {
+  const select = useCallback((id: string) => {
     remember(null)
     inspect(id)
-  }
+  }, [])
   function advance(rows: TraceRow[]) {
     const at = rows.findIndex(row => row.traceLogId === inspected)
     setQuery('')

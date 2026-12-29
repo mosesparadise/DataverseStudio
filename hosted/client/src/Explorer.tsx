@@ -79,7 +79,7 @@ export function Explorer({ controller, active, canInspect, environments }: {
   const graph = useAnalysis(controller.workspace, active.organizationId, expansion?.evidence ?? null,
     expansion?.hit?.traceLogId ?? null, expansion?.evidence?.retrievalState === 'complete' &&
       !expansion.cancelled && expansion.status === undefined && !expansion.running &&
-      expansion.evidence.exceptionState === 'complete')
+      expansion.evidence.exceptionState === 'complete', !!expansion?.running)
   const results = search.job?.evidence
   const query = search.job?.request
   const wait = useWait(controller.retryAt)

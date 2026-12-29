@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowDown16Regular, ArrowSort16Regular, ArrowUp16Regular, BranchFork16Regular } from '@fluentui/react-icons'
 import type { TraceRow } from './evidence.ts'
 import type { Operation } from './graph.ts'
@@ -16,18 +16,25 @@ const start = (row: TraceRow) => row.executionStart?.slice(0, -1).replace('T', '
 const duration = (row: TraceRow) => row.executionDurationMs === null ? 'Unknown' : row.executionDurationMs + ' ms'
 const exception = (row: TraceRow) => row.hasException === null ? 'unknown' : row.hasException ? 'yes' : 'no'
 
-function ExecutionButton({ row, view, compact }: { row: TraceRow, view: ViewProps, compact?: boolean }) {
+function rowProps(row: TraceRow, view: ViewProps) {
   const id = row.traceLogId
-  const match = view.matchIds.has(id)
+  return { row, selected: view.selected === id, match: view.matchIds.has(id), pinned: view.pinned.has(id), select: view.select }
+}
+
+type RowProps = ReturnType<typeof rowProps>
+
+const ExecutionButton = memo(function ExecutionButton({ row, selected, match, pinned, select, compact }:
+  RowProps & { compact?: boolean }) {
+  const id = row.traceLogId
   return (
-    <button type="button" className="ov-trace" aria-pressed={view.selected === id} onClick={() => view.select(id)}
+    <button type="button" className="ov-trace" aria-pressed={selected} onClick={() => select(id)}
       data-testid="investigation-row" data-trace-id={id} data-match={match}>
       <span className="ov-identity">
         <strong>{row.typeName ?? 'Unknown class'}</strong>
         <span>{row.message ?? 'Unknown message'} · {row.primaryTable ?? 'Unknown table'}</span>
         <span className="ov-tags">
           <span className="ov-badge">{match ? 'Original match' : 'Context'}</span>
-          {view.pinned.has(id) && <b>Pinned</b>}
+          {pinned && <b>Pinned</b>}
           <code title={id}>{shortId(id)}</code>
         </span>
       </span>
@@ -40,7 +47,7 @@ function ExecutionButton({ row, view, compact }: { row: TraceRow, view: ViewProp
       </span>
     </button>
   )
-}
+})
 
 type Item = { level: number } & ({ op: Operation } | { row: TraceRow })
 
@@ -83,7 +90,7 @@ function outline(rows: TraceRow[], operations: Operation[]) {
   return { items, visible }
 }
 
-function RequestHeader({ op, visible }: { op: Operation, visible: Map<string, TraceRow> }) {
+const RequestHeader = memo(function RequestHeader({ op, visible }: { op: Operation, visible: Map<string, TraceRow> }) {
   const parent = op.parentId && visible.get(op.parentId)
   return (
     <div className="ov-request">
@@ -102,17 +109,17 @@ function RequestHeader({ op, visible }: { op: Operation, visible: Map<string, Tr
       </div>}
     </div>
   )
-}
+})
 
 export function OperationTree(view: ViewProps) {
   const { rows, graph } = view
   const { items, visible } = useMemo(() => outline(rows, graph?.operations ?? []), [rows, graph])
   return (
-    <ol className="ov-outline" role="list" aria-label="Operation tree">
+    <ol className="ov-outline" data-large={rows.length > 100} role="list" aria-label="Operation tree">
       {items.map(item => (
         <li key={'op' in item ? item.op.id : item.row.traceLogId} aria-level={item.level + 1}
           style={{ '--ov-level': Math.min(item.level, 10) } as CSSProperties}>
-          {'op' in item ? <RequestHeader op={item.op} visible={visible} /> : <ExecutionButton row={item.row} view={view} />}
+          {'op' in item ? <RequestHeader op={item.op} visible={visible} /> : <ExecutionButton {...rowProps(item.row, view)} />}
         </li>
       ))}
     </ol>
@@ -145,8 +152,42 @@ export function ExecutionList(view: ViewProps) {
     const order = typeof x === 'string' ? x.localeCompare(String(y), 'en') : Number(x) - Number(y)
     return sort.ascending ? order : -order
   }), [view.rows, sort])
+  // Sort the full snapshot. A page is only a local rendering choice. A new
+  // selection, sort or filter follows the selected ID wherever it now falls.
+  const limit = 50
+  const table = useRef<HTMLDivElement>(null)
+  const [browse, setBrowse] = useState<{ rows: TraceRow[], selected: string, start: number }>()
+  const index = rows.findIndex(row => row.traceLogId === view.selected)
+  const home = Math.floor(Math.max(index, 0) / limit) * limit
+  const offset = browse?.rows === rows && browse.selected === view.selected ? browse.start : home
+  const restore = useRef(false)
+  useLayoutEffect(() => {
+    const tableNode = table.current
+    const area = tableNode?.parentElement
+    const active = tableNode?.querySelector<HTMLButtonElement>('tbody button[aria-pressed=true]')
+    if (!area || !active) return
+    if (restore.current) active.focus({ preventScroll: true })
+    restore.current = false
+    const bounds = area.getBoundingClientRect()
+    const rect = active.getBoundingClientRect()
+    const header = tableNode?.querySelector('thead')
+    const inset = header && getComputedStyle(header).position === 'sticky' ? header.offsetHeight : 0
+    if (rect.top < bounds.top + inset || rect.bottom > bounds.bottom)
+      area.scrollTop += rect.top - bounds.top - inset - Math.max(0, (bounds.height - inset - rect.height) / 2)
+  }, [rows, offset, view.selected])
+  function move(start: number) {
+    const area = table.current?.parentElement
+    if (area) area.scrollTop = 0
+    setBrowse({ rows, selected: view.selected, start })
+  }
   return (
-    <div className="ov-table-wrap">
+    <div className="ov-table-wrap" ref={table}>
+      {rows.length > limit && <nav className="ov-pages" aria-label="Execution pages">
+        <button disabled={!offset} onClick={() => move(offset - limit)}>Previous</button>
+        <span role="status">{offset + 1}–{Math.min(rows.length, offset + limit)} of {rows.length}</span>
+        <button disabled={offset + limit >= rows.length} onClick={() => move(offset + limit)}>Next</button>
+        {index >= 0 && home !== offset && <button onClick={() => { restore.current = true; move(home) }}>Show selection</button>}
+      </nav>}
       <table className="ov-table" aria-label="Executions">
         <thead><tr>{columns.map(column => {
           const active = sort.key === column
@@ -160,17 +201,22 @@ export function ExecutionList(view: ViewProps) {
             </th>
           )
         })}</tr></thead>
-        <tbody>{rows.map(row => (
-          <tr key={row.traceLogId} data-selected={view.selected === row.traceLogId}>
-            <td><ExecutionButton row={row} view={view} compact /></td>
-            <td data-title="Start UTC">{start(row)}</td>
-            <td data-title="Duration">{duration(row)}</td>
-            <td data-title="Depth">{row.depth ?? 'Unknown'}</td>
-            <td data-title="Mode">{mode[row.mode]}</td>
-            <td data-title="Exception" data-exception={exception(row)}>{exception(row)}</td>
-          </tr>
-        ))}</tbody>
+        <tbody>{rows.slice(offset, offset + limit).map(row => <TableRow key={row.traceLogId} {...rowProps(row, view)} />)}</tbody>
       </table>
     </div>
   )
 }
+
+const TableRow = memo(function TableRow(props: RowProps) {
+  const { row } = props
+  return (
+    <tr data-selected={props.selected}>
+      <td><ExecutionButton {...props} compact /></td>
+      <td data-title="Start UTC">{start(row)}</td>
+      <td data-title="Duration">{duration(row)}</td>
+      <td data-title="Depth">{row.depth ?? 'Unknown'}</td>
+      <td data-title="Mode">{mode[row.mode]}</td>
+      <td data-title="Exception" data-exception={exception(row)}>{exception(row)}</td>
+    </tr>
+  )
+})
