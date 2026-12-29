@@ -227,3 +227,16 @@ test('Retry-After survives changing the selection or returning to results in the
   app.suspend()
   assert.equal(app.retryAt, 0)
 })
+
+test('H09 mismatched detail identity terminates the pending read without replacing the selected text', async t => {
+  const { app, state } = await connected(t)
+  let count = 0
+  for (const patch of [{ field: 'exceptionDetails' }, { traceLogId: generation }, { investigationRef: generation },
+    { requestRevision: 0 }]) {
+    state.respond = () => Response.json({ generation, ...detail.body, requestRevision: ++count, ...patch })
+    let status: number | undefined
+    await app.postTrace(detail, unexpected, error => { status = error.status })
+    assert.equal(status, 409)
+    assert.equal(state.screen?.state, 'connected')
+  }
+})

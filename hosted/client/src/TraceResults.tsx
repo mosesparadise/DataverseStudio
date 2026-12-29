@@ -7,9 +7,13 @@ import {
 } from '@fluentui/react-icons'
 import type { Evidence, TraceRow } from './evidence.ts'
 import type { Graph } from './graph.ts'
+import type { StudioController } from './controller.ts'
+import { DetailInspector } from './DetailInspector.tsx'
 import './results.css'
 
 type Props = {
+  controller: StudioController
+  canInspect: boolean
   graph?: Graph | null
   search: Evidence
   investigation: Evidence | null
@@ -116,7 +120,7 @@ function Inspector({ row }: { row: TraceRow }) {
   )
 }
 
-export function TraceResults({ search, investigation, selected, open, close, graph }: Props) {
+export function TraceResults({ controller, canInspect, search, investigation, selected, open, close, graph }: Props) {
   const groups = useMemo(() => group(search.rows, 'correlationId'), [search.rows])
   const hit = selected ? search.rows.find(row => row.traceLogId === selected) : null
   const [focus, setFocus] = useState(false)
@@ -158,6 +162,17 @@ export function TraceResults({ search, investigation, selected, open, close, gra
     last.current = null
   }, [selected])
 
+  function inspector(row: TraceRow) {
+    const member = investigation?.rows.some(candidate => candidate.traceLogId === row.traceLogId)
+    return <>
+      <Inspector row={row} />
+      {!canInspect ? <p className="iv-empty">Your account can view summaries only.</p> :
+        !member || !investigation ? <p className="iv-empty">Details require a retrieved investigation row.</p> :
+          <DetailInspector key={[investigation.generation, investigation.readRef, row.traceLogId].join(':')}
+            controller={controller} investigationRef={investigation.readRef} traceLogId={row.traceLogId} />}
+    </>
+  }
+
   return (
     <div className="tr-stage" ref={stage} data-pane={pane} data-focus={!!hit && focus}>
       {hit && !focus && <div className="iv-mobile iv-modes" role="group" aria-label="Workspace panes">
@@ -198,7 +213,8 @@ export function TraceResults({ search, investigation, selected, open, close, gra
           </div>
         </section>
         {hit && <Divider label="Results width" min={280} max={max} value={size} onChange={setWidth} />}
-        {hit && <Investigation focus={focus} setFocus={setFocus} inspector={row => <Inspector row={row} />} graph={graph} key={hit.traceLogId} hit={hit} investigation={investigation} close={close}
+        {hit && <Investigation focus={focus} setFocus={setFocus} inspector={inspector} graph={graph}
+          key={hit.traceLogId} hit={hit} investigation={investigation} close={close}
           hits={groups.find(([, rows]) => rows.includes(hit))![1]} />}
       </div>
     </div>

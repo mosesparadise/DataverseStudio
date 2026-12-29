@@ -51,7 +51,7 @@ function session(index: number): Session {
   }
 }
 
-type Step = { body: Record<string, unknown>, status?: number, wait?: Promise<void> }
+type Step = { allowDetails?: boolean, body: Record<string, unknown>, status?: number, wait?: Promise<void> }
 type Summary = Omit<typeof hit, 'hasException'> & { hasException: boolean | null }
 function result(rows: Summary[], options: Record<string, unknown> = {}, expanded = false): Step {
   return { body: {
@@ -74,6 +74,7 @@ const items = (page: Page) => investigation(page).getByTestId('investigation-row
 
 async function open(page: Page, baseURL: string, ...steps: Step[]) {
   const calls: { route: string, revision: number, body: Record<string, unknown> }[] = []
+  const allowDetails = steps[0]?.allowDetails === true
   let account = 0
   const origin = new URL(baseURL).origin
   await page.context().route('**/*', async route => {
@@ -81,8 +82,11 @@ async function open(page: Page, baseURL: string, ...steps: Step[]) {
     const url = new URL(request.url())
     if (url.origin !== origin) return route.abort()
     const headers = { 'cache-control': 'no-store' }
-    if (url.pathname === '/api/v1/session')
-      return route.fulfill({ headers: { ...headers, 'x-csrf-token': csrf }, json: session(account) })
+    if (url.pathname === '/api/v1/session') {
+      const data = session(account)
+      data.capabilities.inspectMaskedText = allowDetails && account === 0
+      return route.fulfill({ headers: { ...headers, 'x-csrf-token': csrf }, json: data })
+    }
     if (url.pathname === '/api/v1/connections') {
       expect(request.postDataJSON()).toEqual({ profileKey: 'service-qa' })
       return route.fulfill({ status: 202, headers, json: { continuePath: '/auth/continue', expiresAt } })
@@ -92,7 +96,7 @@ async function open(page: Page, baseURL: string, ...steps: Step[]) {
       return route.fulfill({ status: 303, headers: { ...headers, location: '/' } })
     }
     if (!url.pathname.startsWith('/api/')) return route.continue()
-    expect(url.pathname).toMatch(/^\/api\/v1\/(searches|pages|investigations)$/)
+    expect(url.pathname).toMatch(/^\/api\/v1\/(searches|pages|investigations|details)$/)
     expect(url.search).toBe('')
     expect(request.method()).toBe('POST')
     const sent = await request.allHeaders()
@@ -644,3 +648,36 @@ test('H08 narrow workspace switches Groups and Investigation without fetching or
     await page.screenshot({ path: 'test-results/investigation-mobile.png', fullPage: true })
     expect(calls).toHaveLength(2)
   })
+
+const protectedSearch = () => ({ ...result([hit]), allowDetails: true })
+function fieldResponse(row = hit, field = 'messageBlock', text: string | null = 'Info: [masked]\nError: [masked]'): Step {
+  return { body: {
+    investigationRef: 'opaque_synthetic_investigation_001', traceLogId: row.traceLogId, field,
+    value: { state: text === null ? 'absent' : 'masked', text, truncated: false },
+    constructorStart: '2026-12-29T08:59:59.847Z', constructorDurationMs: 3, diagnosticRef: 'synthetic_diagnostic_001'
+  } }
+}
+
+test('H09 loads one masked field on demand and keeps constructor timing separate from execution', async ({ page, baseURL }) => {
+  const calls = await open(page, baseURL!, protectedSearch(), expansion(correlation), fieldResponse(),
+    fieldResponse(hit, 'exceptionDetails', 'Error: [masked]'))
+  await exact(page)
+  await select(page).click()
+  const details = page.getByRole('region', { name: 'Protected details' })
+  await expect(details).toBeVisible()
+  expect(calls.map(c => c.route)).toEqual(['searches', 'investigations'])
+  await button(page, 'Trace messages').click()
+  const messages = page.getByRole('region', { name: 'Masked trace messages' })
+  await expect(messages).toHaveText('Info: [masked]\nError: [masked]')
+  await expect(details).toContainText('Constructor duration 3 ms')
+  await expect(page.getByRole('region', { name: 'Execution summary' })).toContainText('30 ms')
+  await button(page, 'Exception').click()
+  await expect(messages).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Masked exception' })).toHaveText('Error: [masked]')
+  await button(page, 'Hide details').click()
+  await expect(details).not.toContainText('[masked]')
+  expect(calls.slice(2)).toEqual(['messageBlock', 'exceptionDetails'].map((field, i) => ({
+    route: 'details', revision: i + 1, body: { investigationRef: 'opaque_synthetic_investigation_001',
+      field, traceLogId: hit.traceLogId }
+  })))
+})

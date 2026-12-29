@@ -188,7 +188,7 @@ export class StudioController {
       if (body.requestRevision !== revision) return fail?.({ status: 409 })
       if (request.operation === 'details') {
         if (!current.session.capabilities.inspectMaskedText || body.investigationRef !== request.body.investigationRef ||
-          body.traceLogId !== request.body.traceLogId || body.field !== request.body.field) return
+          body.traceLogId !== request.body.traceLogId || body.field !== request.body.field) return fail?.({ status: 409 })
       } else {
         if (body.readKind !== (view === 'search' ? 'search' : 'investigation')) return fail?.({ status: 409 })
         if (request.operation === 'pages' && body.readRef !== request.readRef) return fail?.({ status: 409 })

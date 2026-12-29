@@ -44,25 +44,25 @@ function check(condition: unknown): asserts condition {
   if (!condition) throw new Error('Invalid trace page')
 }
 
-function closed(value: unknown, keys: readonly string[]) {
+export function closed(value: unknown, keys: readonly string[]) {
   check(value !== null && typeof value === 'object' && !Array.isArray(value)
     && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key)))
 }
 
-const handle = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{16,256}$/.test(value)
-const integer = (value: number, min: number) => Number.isInteger(value) && value >= min && value <= 2147483647
+export const handle = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{16,256}$/.test(value)
+export const integer = (value: number, min: number) => Number.isInteger(value) && value >= min && value <= 2147483647
 const flag = (value: unknown) => value === null || typeof value === 'boolean'
 const label = (value: unknown, max: number) => value === null ||
   (typeof value === 'string' && value.length > 0 && value.length <= max && !/\p{Cc}/u.test(value))
 
-function utc(value: unknown) {
+export function utc(value: unknown) {
   if (typeof value !== 'string' || !/^(?!0000)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,7})?Z$/.test(value)) return false
   // Date.parse can silently roll invalid calendar days into the next month.
   const time = Date.parse(value)
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19)
 }
 
-function guid(value: unknown) {
+export function guid(value: unknown) {
   check(typeof value === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)
     && value !== '00000000-0000-0000-0000-000000000000')
   return value.toLowerCase()
