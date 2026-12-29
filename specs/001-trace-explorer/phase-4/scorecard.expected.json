@@ -1,0 +1,51 @@
+{
+  "mode": "synthetic",
+  "attempts_per_tool": 12,
+  "baseline_completed": 11,
+  "baseline_accurate": 11,
+  "baseline_explained": 10,
+  "studio_completed": 11,
+  "studio_accurate": 12,
+  "studio_explained": 11,
+  "paired": 10,
+  "baseline_median_s": 507,
+  "studio_median_s": 332,
+  "reduction_percent": 34.516765,
+  "failures": [
+    {
+      "pair": 6,
+      "case": "ambiguous",
+      "tool": "studio",
+      "reason": "coached",
+      "seconds_to_stop": 390
+    },
+    {
+      "pair": 10,
+      "case": "missing",
+      "tool": "baseline",
+      "reason": "wrong_target",
+      "seconds_to_stop": 580
+    }
+  ],
+  "disclosures": 0,
+  "incidents": [
+    {
+      "pair": 7,
+      "case": "exceptions",
+      "tool": "studio",
+      "category": "other"
+    }
+  ],
+  "criteria": {
+    "attempts": true,
+    "case_coverage": true,
+    "timing_evidence": true,
+    "uncoached_completion": true,
+    "uncertainty": true,
+    "median_reduction": true,
+    "no_disclosures": true
+  },
+  "thresholds_met": true,
+  "expansion_allowed": false,
+  "decision": "hold_synthetic_only"
+}

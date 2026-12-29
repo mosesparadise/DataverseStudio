@@ -27,6 +27,11 @@ jobs:
           echo "$RUNNER_TEMP/phase0/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/phase0/bin/python" -m pip install -r tools/phase0/requirements.txt
           "$RUNNER_TEMP/phase0/bin/python" -m playwright install --with-deps chromium
+      - name: Validate the synthetic qualification records and pilot scoring
+        working-directory: specs/001-trace-explorer/phase-4
+        run: |
+          python -B -m unittest discover
+          python -B scorecard.py --check
       - name: Verify the locked v4 inputs and synthetic checks
         run: |
           browser="$(python -c 'from playwright.sync_api import sync_playwright

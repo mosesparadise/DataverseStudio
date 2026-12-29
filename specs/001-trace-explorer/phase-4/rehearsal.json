@@ -1,0 +1,65 @@
+{
+  "mode": "synthetic",
+  "pairs": [
+    {
+      "case": "nested", "first": "baseline",
+      "baseline": {"variant": "A", "seconds": 470, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "B", "seconds": 305, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "missing", "first": "studio",
+      "baseline": {"variant": "B", "seconds": 552, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "A", "seconds": 350, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "ambiguous", "first": "baseline",
+      "baseline": {"variant": "A", "seconds": 625, "result": "correct", "coached": false, "explained": false, "incident": "none"},
+      "studio": {"variant": "B", "seconds": 412, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "exceptions", "first": "studio",
+      "baseline": {"variant": "B", "seconds": 420, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "A", "seconds": 290, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "missing", "first": "baseline",
+      "baseline": {"variant": "A", "seconds": 610, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "B", "seconds": 392, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "ambiguous", "first": "studio",
+      "baseline": {"variant": "B", "seconds": 548, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "A", "seconds": 390, "result": "correct", "coached": true, "explained": false, "incident": "none"}
+    },
+    {
+      "case": "exceptions", "first": "baseline",
+      "baseline": {"variant": "A", "seconds": 484, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "B", "seconds": 298, "result": "correct", "coached": false, "explained": true, "incident": "other"}
+    },
+    {
+      "case": "nested", "first": "studio",
+      "baseline": {"variant": "B", "seconds": 518, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "A", "seconds": 360, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "nested", "first": "baseline",
+      "baseline": {"variant": "A", "seconds": 496, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "B", "seconds": 314, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "missing", "first": "studio",
+      "baseline": {"variant": "B", "seconds": 580, "result": "wrong_target", "coached": false, "explained": false, "incident": "none"},
+      "studio": {"variant": "A", "seconds": 369, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "ambiguous", "first": "baseline",
+      "baseline": {"variant": "A", "seconds": 650, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "B", "seconds": 413, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    },
+    {
+      "case": "exceptions", "first": "studio",
+      "baseline": {"variant": "B", "seconds": 432, "result": "correct", "coached": false, "explained": true, "incident": "none"},
+      "studio": {"variant": "A", "seconds": 260, "result": "correct", "coached": false, "explained": true, "incident": "none"}
+    }
+  ]
+}
