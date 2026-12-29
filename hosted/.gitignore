@@ -1,0 +1,15 @@
+bin/
+obj/
+TestResults/
+*.local.json
+appsettings.*.json
+!appsettings.example.json
+*.env*
+secrets.json
+*.pfx
+*.pem
+*.key
+*.cer
+*.p12
+*.crt
+*.jks

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Studio.Catalog/Studio.Catalog.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.7.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
+    <None Update="catalog.fixture.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../specs/001-trace-explorer/contracts/examples/success.json" Link="success.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

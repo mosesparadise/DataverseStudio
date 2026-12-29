@@ -1,0 +1,25 @@
+name: Hosted catalog contract
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore locked dependencies with NuGet auditing
+        run: dotnet restore hosted/Studio.slnx --locked-mode
+      - name: Run synthetic catalog tests
+        run: dotnet test hosted/Studio.slnx --configuration Release --no-restore --logger "console;verbosity=normal"
