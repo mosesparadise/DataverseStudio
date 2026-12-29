@@ -25,8 +25,8 @@ body { margin: 0; }
 .ds-shell p, .ds-secondary { color: var(--muted); }
 .ds-kicker { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--teal); }
 .ds-mono { font: 12px/1.5 'SFMono-Regular', Consolas, 'Liberation Mono', monospace; }
-.ds-skip, .ds-match { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-.ds-skip:focus { z-index: 5; clip-path: none; inset: 8px auto auto 8px; width: auto; height: auto; background: white; color: var(--teal); padding: 8px 12px; }
+.ds-skip, .ds-match, .ds-sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+.ds-skip:focus { z-index: 8; clip-path: none; inset: 8px auto auto 8px; width: auto; height: auto; background: white; color: var(--teal); padding: 8px 12px; }
 
 /* Workspace navigation */
 .ds-side {
@@ -54,6 +54,8 @@ body { margin: 0; }
 .ds-side-note { margin-top: auto; padding: 22px 10px 4px; font-size: 12px; color: #d5e1e5; }
 .ds-side-note p { margin-top: 9px; color: #abc0ca; }
 .ds-workspace, .ds-workspace main { display: flex; flex-direction: column; min-width: 0; }
+.ds-workspace { background: #f5f7f9; }
+.ds-shell .ds-side :is(a, button):focus-visible { outline-color: #94edda; }
 .ds-workspace main { flex: 1; }
 .ds-top, .ds-summary, .ds-account, .ds-readonly, .ds-connected, .ds-tenant, .ds-wait {
   display: flex; align-items: center; gap: 8px;

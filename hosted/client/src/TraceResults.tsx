@@ -29,7 +29,6 @@ const operation = (row: TraceRow) => [row.message, row.primaryTable].filter(Bool
 const duration = (ms: number | null) => ms === null ? 'Unknown' : ms.toLocaleString('en-US') + ' ms'
 const instant = (utc: string) => utc.slice(0, -1).replace('T', ' ') + ' UTC'
 const exception = (row: TraceRow) => row.hasException === null ? 'Unknown' : row.hasException ? 'Yes' : 'No'
-const title = (row: TraceRow) => [name(row), operation(row), instant(row.createdOn), row.traceLogId].join(' · ')
 const shortId = (id: string) => id.slice(0, 4) + '…' + id.slice(-5)
 
 // Preserve source order within each group. Missing association IDs never share a bucket.
@@ -196,15 +195,14 @@ export function TraceResults({ controller, canInspect, search, investigation, se
               <section className="tr-group" key={key}>
                 <GroupHeader hits={rows} />
                 {rows.map(row => (
-                  <button type="button" key={row.traceLogId} className="tr-row" aria-label={title(row)}
-                    aria-description={[mode[row.mode], 'Depth ' + (row.depth ?? 'unknown'),
-                      'Duration ' + duration(row.executionDurationMs), 'Exception ' + exception(row)].join(', ')}
+                  <button type="button" key={row.traceLogId} className="tr-row"
                     aria-pressed={row.traceLogId === (selected ?? previous)} onClick={event => {
                       if (selected !== row.traceLogId && !open(row.traceLogId)) return
                       last.current = { button: event.currentTarget, offset: list.current?.scrollTop ?? 0 }
                       setPane('investigation')
                     }}>
                     <Execution row={row} search />
+                    <span className="ds-sr">Trace log ID {row.traceLogId}</span>
                     <ChevronRight16Regular />
                   </button>
                 ))}

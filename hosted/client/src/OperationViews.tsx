@@ -194,7 +194,7 @@ export function ExecutionList(view: ViewProps) {
           const Icon = !active ? ArrowSort16Regular : sort.ascending ? ArrowUp16Regular : ArrowDown16Regular
           return (
             <th key={column} scope="col" aria-sort={active ? sort.ascending ? 'ascending' : 'descending' : 'none'}>
-              <button type="button" aria-label={'Sort by ' + column}
+              <button type="button" aria-label={'Sort by ' + column + (column === 'Start' ? ' UTC' : '')}
                 onClick={() => setSort({ key: column, ascending: !active || !sort.ascending })}>
                 {column}{column === 'Start' && ' UTC'}<Icon />
               </button>
