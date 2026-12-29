@@ -381,5 +381,63 @@
     "name": "end live session",
     "operation": "disconnect",
     "status": 204
+  },
+  {
+    "name": "save private view",
+    "operation": "manageViews",
+    "status": 200,
+    "request": {
+      "action": "save",
+      "query": {
+        "kind": "createdOn",
+        "minutes": 60,
+        "predicates": {
+          "stepId": "40000000-0000-4000-8000-000000000004",
+          "minDepth": 2,
+          "maxDepth": 3
+        }
+      },
+      "name": "Recent allocation"
+    },
+    "response": {
+      "views": [
+        {
+          "id": "fixture_private_view_01",
+          "name": "Recent allocation"
+        }
+      ]
+    }
+  },
+  {
+    "name": "open an authorized template",
+    "operation": "manageViews",
+    "status": 200,
+    "request": {
+      "action": "open",
+      "id": "fixture_private_view_01"
+    },
+    "response": {
+      "query": {
+        "kind": "createdOn",
+        "minutes": 60,
+        "predicates": {
+          "stepId": "40000000-0000-4000-8000-000000000004",
+          "minDepth": 2,
+          "maxDepth": 3
+        }
+      }
+    }
+  },
+  {
+    "name": "delete a view",
+    "operation": "manageViews",
+    "status": 200,
+    "request": {
+      "action": "delete",
+      "id": "fixture_private_view_01"
+    },
+    "response": {
+      "views": []
+    }
   }
 ]

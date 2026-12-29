@@ -189,5 +189,18 @@
       "code": "read_timeout",
       "diagnosticRef": "example_diag_0001"
     }
+  },
+  {
+    "name": "another owner or deleted view",
+    "operation": "manageViews",
+    "status": 404,
+    "request": {
+      "action": "open",
+      "id": "fixture_private_view_01"
+    },
+    "response": {
+      "code": "view_unavailable",
+      "diagnosticRef": "fixture_missing_view_01"
+    }
   }
 ]

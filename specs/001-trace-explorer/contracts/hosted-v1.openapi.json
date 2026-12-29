@@ -3,8 +3,8 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "Dataverse Studio hosted Trace Explorer API",
-    "version": "1.0.0-draft.1",
-    "description": "T03 proposal for review. No approval, deployed service or live verification is implied. The hosted pilot reads commercial Dataverse Online through one authorized account and organization per browser session. All identifiers, profile aliases and limits require design review. POST operations query data or change Studio session state only. No Dataverse writes, raw reveal, exports, telemetry joins, or persisted views. See the technical design section 15 and the contract review guide.",
+    "version": "1.0.0-draft.2",
+    "description": "T03 proposal for review. No approval, deployed service or live verification is implied. The hosted pilot reads commercial Dataverse Online through one authorized account and organization per browser session. All identifiers, profile aliases and limits require design review. POST operations query data or change Studio state only. Optional private templates expire in server memory. No Dataverse writes, raw reveal, exports, telemetry joins, or durable views. See the technical design section 15 and the contract review guide.",
     "x-review-status": "proposed"
   },
   "servers": [
@@ -58,6 +58,13 @@
               },
               "X-CSRF-Token": {
                 "$ref": "#/components/headers/Csrf"
+              },
+              "X-Studio-Features": {
+                "description": "Comma-separated optional features available in this active scope. Missing disables all optional features.",
+                "schema": {
+                  "type": "string",
+                  "example": "views"
+                }
               }
             },
             "content": {
@@ -226,7 +233,8 @@
           "FND-01",
           "REP-01",
           "NFR-02",
-          "SEC-01"
+          "SEC-01",
+          "FND-02"
         ],
         "security": [
           {
@@ -556,6 +564,80 @@
           },
           "504": {
             "$ref": "#/components/responses/Http504"
+          }
+        }
+      }
+    },
+    "/views": {
+      "post": {
+        "operationId": "manageViews",
+        "tags": [
+          "Traces"
+        ],
+        "summary": "Manage private search templates",
+        "description": "Scope by verified tenant, organization, profile, operator and Dataverse user. Recheck access on each command. Only open returns a template. Recalculate relative windows and issue a separate search.",
+        "x-requirements": [
+          "FND-02",
+          "ENV-02",
+          "SEC-01"
+        ],
+        "security": [
+          {
+            "SessionCookie": [],
+            "AntiForgery": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "$ref": "#/components/parameters/Generation"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViewCommand"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Private list or opened criteria",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Http401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Http409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Http503"
           }
         }
       }
@@ -1091,7 +1173,7 @@
       },
       "Predicates": {
         "type": "object",
-        "description": "Combine with AND on one execution. Push down supported filters. Unknown evidence cannot satisfy an absence predicate. Omit unused criteria. Treat strings as literal data.",
+        "description": "Combine with AND on one execution. Push down supported filters. Unknown evidence cannot satisfy an absence predicate. Omit unused criteria. Treat strings as literal data. Registration step and inclusive upper depth require views. Reject a reversed depth range.",
         "additionalProperties": false,
         "required": [],
         "properties": {
@@ -1133,6 +1215,14 @@
               "present",
               "absent"
             ]
+          },
+          "stepId": {
+            "$ref": "#/components/schemas/Guid"
+          },
+          "maxDepth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
           }
         }
       },
@@ -1934,7 +2024,8 @@
           "code": {
             "type": "string",
             "enum": [
-              "selection_unavailable"
+              "selection_unavailable",
+              "view_unavailable"
             ]
           },
           "diagnosticRef": {
@@ -1944,7 +2035,7 @@
       },
       "Error409": {
         "type": "object",
-        "description": "Generation, revision or read reference is stale. Discard the response and verify scope.",
+        "description": "Generation, revision or read reference is stale. Discard the response and verify scope. A name conflict or view capacity error does not invalidate the session.",
         "additionalProperties": false,
         "required": [
           "code",
@@ -1956,7 +2047,8 @@
             "enum": [
               "stale_generation",
               "stale_revision",
-              "stale_read"
+              "stale_read",
+              "view_conflict"
             ]
           },
           "diagnosticRef": {
@@ -2070,6 +2162,166 @@
             "$ref": "#/components/schemas/Handle"
           }
         }
+      },
+      "SearchTemplate": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SearchRequest"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "minutes"
+            ],
+            "properties": {
+              "kind": {
+                "const": "createdOn"
+              },
+              "minutes": {
+                "enum": [
+                  15,
+                  60,
+                  360,
+                  1440
+                ]
+              },
+              "predicates": {
+                "$ref": "#/components/schemas/Predicates"
+              }
+            }
+          }
+        ]
+      },
+      "ViewCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "const": "list"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "name",
+              "query"
+            ],
+            "properties": {
+              "action": {
+                "const": "save"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F]+$"
+              },
+              "query": {
+                "$ref": "#/components/schemas/SearchTemplate"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "id"
+            ],
+            "properties": {
+              "action": {
+                "enum": [
+                  "open",
+                  "delete"
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/Handle"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "id",
+              "name"
+            ],
+            "properties": {
+              "action": {
+                "const": "rename"
+              },
+              "id": {
+                "$ref": "#/components/schemas/Handle"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60,
+                "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F]+$"
+              }
+            }
+          }
+        ]
+      },
+      "ViewReply": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "views"
+            ],
+            "properties": {
+              "views": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/components/schemas/Handle"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F]+$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "query"
+            ],
+            "properties": {
+              "query": {
+                "$ref": "#/components/schemas/SearchTemplate"
+              }
+            }
+          }
+        ]
       }
     }
   }

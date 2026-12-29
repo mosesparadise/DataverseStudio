@@ -53,6 +53,51 @@ public partial class ConnectionTests
     }
 
     [Fact]
+    public async Task T21_disabled_extended_criteria_cannot_widen_or_disable_existing_searches()
+    {
+        using var identity = new SyntheticServices(Alice);
+        using var source = new SyntheticTraceSource("contoso", SalesOrigin);
+        using var wire = new HttpClient(source, disposeHandler: false);
+        await using var deployment = ReconciliationHost(identity, wire);
+        using var browser = await Connected(await deployment.Start(), identity, Alice, true);
+        foreach (var predicates in new object[] { new { maxDepth = 3 }, new { stepId = SalesId } })
+        {
+            await RejectRead(browser, Searches, new
+            {
+                kind = "createdOn",
+                from = "2026-12-29T09:00:00Z",
+                to = "2026-12-29T10:00:00Z",
+                predicates
+            }, 400, "invalid_request");
+        }
+        Assert.Equal(0, source.Requests);
+        var expected = Case("child");
+        await ComparePages(browser, await ReadPage(browser, Searches, expected.Query), expected);
+    }
+
+    [Fact]
+    public async Task T21_step_and_depth_filter_narrows_the_hit_without_restricting_context()
+    {
+        using var identity = new SyntheticServices(Alice);
+        using var source = new SyntheticTraceSource("contoso", SalesOrigin);
+        using var wire = new HttpClient(source, disposeHandler: false);
+        await using var deployment = ReconciliationHost(identity, wire);
+        deployment.Settings["Studio:EnableSavedViews"] = "true";
+        using var browser = await Connected(await deployment.Start(), identity, Alice, true);
+        var first = await ReadPage(browser, Searches, new
+        {
+            kind = "createdOn",
+            from = "2026-12-29T09:00:00Z",
+            to = "2026-12-29T10:00:00Z",
+            predicates = new { stepId = "40000000-0000-4000-8000-000000000004", minDepth = 3, maxDepth = 3 }
+        });
+        var expected = Case("child");
+        await ComparePages(browser, first, expected);
+        var context = await Expand(browser, first, Assert.Single(expected.Rows));
+        await ComparePages(browser, context, Case("stock"));
+    }
+
+    [Fact]
     public async Task Invalid_queries_are_rejected_before_reading_Dataverse()
     {
         using var upstream = new SyntheticServices(Alice);
@@ -109,6 +154,27 @@ public class TracePlanTests
         Assert.Equal(3, rows.Count(absent.Matches));
         Assert.False(absent.Matches(match with { HasException = null }));
         Assert.Throws<InvalidOperationException>(() => absent.Address(Source, true));
+    }
+
+    [Fact]
+    public void T21_step_and_depth_apply_to_the_same_row_and_both_projections()
+    {
+        var step = Guid.Parse("40000000-0000-4000-8000-000000000004");
+        var plan = Hour(new(StepId: step, MinDepth: 2, MaxDepth: 3));
+        var expected = "createdon ge 2026-12-29T09:00:00Z and createdon lt 2026-12-29T10:00:00Z" +
+            $" and pluginstepid eq {step:D} and depth ge 2 and depth le 3";
+        Assert.Equal(expected, QueryHelpers.ParseQuery(plan.Address(Source).Query)["$filter"]);
+        Assert.Equal(expected + " and exceptiondetails ne null",
+            QueryHelpers.ParseQuery(plan.Address(Source, true).Query)["$filter"]);
+
+        var hit = Assert.Single(Rows(), plan.Matches);
+        Assert.Equal(Allocation, hit.TraceLogId);
+        Assert.True(plan.Matches(hit with { Depth = 2 }));
+        foreach (var depth in new int?[] { null, 1, 4 }) Assert.False(plan.Matches(hit with { Depth = depth }));
+        Assert.False(plan.Matches(hit with { PluginStepId = null }));
+        Assert.False(plan.Matches(hit with { PluginStepId = Allocation }));
+        Assert.Equal(3, Rows().Count(Hour(new(MaxDepth: 1)).Matches));
+        Assert.Equal(4, Rows().Count(TracePlan.Expand(hit).Matches));
     }
 
     [Fact]

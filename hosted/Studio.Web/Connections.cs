@@ -63,6 +63,8 @@ public static partial class StudioHost
         if (Registry(ctx).Get(user.Generation) is null) return Fault(401, "session_expired");
         ctx.Response.Headers["X-CSRF-Token"] = user.Csrf;
         if (!deployment.EnableTraceReads) ctx.Response.Headers["X-Studio-Trace-Reads"] = "disabled";
+        else if (active is not null && deployment.Features().Any())
+            ctx.Response.Headers["X-Studio-Features"] = string.Join(',', deployment.Features());
         return Results.Json(new
         {
             operatorLabel = user.Label,

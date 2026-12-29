@@ -1,0 +1,33 @@
+.sv-chips, .sv-heading, .sv-panel :is(h2, form, li), .sv-open, .sv-chips button {
+  display: flex; align-items: center; gap: 8px;
+}
+.sv-chips, .sv-heading, .sv-panel :is(form, li) { flex-wrap: wrap; }
+.sv-chips { margin-top: 12px; }
+.sv-chips button, .sv-open {
+  color: var(--teal); min-width: 0; cursor: pointer; font: 600 12px/1.5 var(--fontFamilyBase);
+  text-align: left; border: 0; background: none;
+}
+.sv-chips button { padding: 5px 9px; border-radius: 6px; background: var(--wash); }
+.sv-chips button:hover { background: #d1ede6; }
+.sv-chips span, .sv-open span { min-width: 0; overflow-wrap: anywhere; }
+.sv-panel { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.sv-heading { gap: 12px 24px; }
+.sv-heading > div { flex: 2 1 320px; }
+.ds-shell .sv-heading h2 { font-size: 14px; color: #274257; letter-spacing: -.15px; }
+.sv-heading h2 svg { color: var(--teal); }
+.te-form .sv-panel p { margin-top: 4px; }
+.sv-panel form { align-items: end; flex: 1 1 320px; min-width: 0; }
+.sv-panel label { flex: 1 1 168px; }
+.sv-panel strong { margin-right: auto; align-self: center; }
+.sv-panel [role=status]:not(:empty) { margin-top: 8px; font-size: 12px; color: var(--teal); }
+.sv-panel ul { padding: 0; margin: 12px 0 0; list-style: none; }
+.sv-panel li { border-top: 1px solid var(--line); padding: 6px 0; }
+.sv-panel li:last-child { padding-bottom: 0; }
+.sv-panel li .fui-Button { min-width: 0; }
+.sv-open { flex: 1 1 176px; padding: 6px 0; font-size: 13px; }
+.sv-open:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.sv-open:disabled { cursor: default; color: var(--muted); }
+.sv-panel .sv-delete { color: #9f3924; border-color: #b3474a; }
+@media (max-width: 600px) {
+  .sv-panel label, .sv-open { flex-basis: 100%; }
+}

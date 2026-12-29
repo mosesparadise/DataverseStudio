@@ -198,7 +198,9 @@ Require at least 90 percent uncoached Studio completion and at least 90 percent 
 
 **Weeks 11 to 13 · G5 · FND-02, INS-02, WRK-01 and REP-01**
 
-**Entry.** G4 passed. Decide where personal criteria may be stored and for how long. Approve the alias format for links and the policy for session notes. Keep live payload export disabled. Build the four features behind independent switches.
+**Synthetic engineering entry.** The project owner authorized T21–T24 using synthetic fixtures and tests on Phase 4 build `560c668` while provisioning is pending. G1, G2, G3 and G4 stay open. Rehearsal settings and automated checks do not confer live approval.
+
+**Live entry.** Require G4 approval. Product and Privacy must approve the storage, scope, deletion and lifetime of personal criteria, the alias format for links and the policy for session notes. Keep live payload export disabled. Build the four features behind independent switches that default to off.
 
 | Work item | Deliverable and acceptance |
 | --- | --- |

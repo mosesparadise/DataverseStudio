@@ -71,6 +71,7 @@ public class TraceQueryTests
     {
         Reject(JsonSerializer.Serialize(new { kind = "traceLogId", id }));
         Reject(JsonSerializer.Serialize(new { searchRef = Handle, hitId = id }), Expand);
+        Reject(Window(predicates: JsonSerializer.Serialize(new { stepId = id })));
     }
 
     [Fact]
@@ -156,6 +157,15 @@ public class TraceQueryTests
     [InlineData("""{"minDepth":1.5}""")]
     [InlineData("""{"minDepth":"1"}""")]
     [InlineData("""{"minDepth":2147483648}""")]
+    [InlineData("""{"maxDepth":0}""")]
+    [InlineData("""{"maxDepth":null}""")]
+    [InlineData("""{"maxDepth":1.5}""")]
+    [InlineData("""{"maxDepth":"2"}""")]
+    [InlineData("""{"maxDepth":2147483648}""")]
+    [InlineData("""{"minDepth":3,"maxDepth":2}""")]
+    [InlineData("""{"stepId":null}""")]
+    [InlineData("""{"stepId":"private"}""")]
+    [InlineData("""{"stepId":"96415b00-4235-4a9c-92cc-0aac923c9bbd or depth gt 0"}""")]
     [InlineData("""{"minDurationMs":-1}""")]
     [InlineData("""{"minDurationMs":false}""")]
     [InlineData("""{"minDurationMs":null}""")]
@@ -164,6 +174,17 @@ public class TraceQueryTests
     [InlineData("""{"exceptionPresence":"unknown"}""")]
     [InlineData("""{"exceptionPresence":true}""")]
     public void Predicates_are_closed_typed_and_bounded(string criteria) => Reject(Window(predicates: criteria));
+
+    [Fact]
+    public void T21_step_identifier_and_inclusive_depth_range_are_optional_typed_predicates()
+    {
+        var terms = new { stepId = Id.ToUpperInvariant(), minDepth = 3, maxDepth = 3 };
+        var query = Assert.IsType<TraceQuery.ByTime>(Parse(Window(predicates: JsonSerializer.Serialize(terms))));
+        Assert.Equal(new TracePredicates(MinDepth: 3, MaxDepth: 3, StepId: Guid.Parse(Id)), query.Predicates);
+        Assert.DoesNotContain(Id, query.Predicates.ToString());
+        var ceiling = Assert.IsType<TraceQuery.ByTime>(Parse(Window(predicates: """{"maxDepth":1}""")));
+        Assert.Equal(new TracePredicates(MaxDepth: 1), ceiling.Predicates);
+    }
 
     [Theory]
     [InlineData("classPrefix", 256)]

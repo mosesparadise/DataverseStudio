@@ -18,6 +18,11 @@ internal sealed partial class Deployment : IDisposable
     public ProfileCatalog Catalog { get; }
     public X509Certificate2 LoginCertificate => certificates[loginCertificate];
     public bool EnableTraceReads { get; }
+    public bool EnableSavedViews { get; }
+    public IEnumerable<string> Features()
+    {
+        if (EnableSavedViews) yield return "views";
+    }
     public bool Ready => ValidNow(LoginCertificate);
     public X509Certificate2 CertificateFor(ConnectionTarget target) =>
         LoadCertificate(target.TenantId, target.ClientId, target.CredentialRef)
@@ -28,6 +33,7 @@ internal sealed partial class Deployment : IDisposable
     {
         var config = configuration.GetSection("Studio");
         EnableTraceReads = config.GetValue<bool>("EnableTraceReads");
+        EnableSavedViews = EnableTraceReads && config.GetValue<bool>("EnableSavedViews");
         string Require(string key) => config[key] is { Length: > 0 } value
             ? value : throw new CatalogConfigurationException($"Studio configuration requires {key}.");
 

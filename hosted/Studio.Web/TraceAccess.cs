@@ -92,6 +92,10 @@ public static partial class StudioHost
             try { query = await ReadTraceQuery(request, route); }
             catch (QueryException failure) { return Fault(400, failure.Code); }
 
+            if (!deployment.EnableSavedViews && query is TraceQuery.ByTime byTime &&
+                (byTime.Predicates.StepId is not null || byTime.Predicates.MaxDepth is not null))
+                return Fault(400, "invalid_request");
+
             if (!deployment.EnableTraceReads)
             {
                 if (await RecheckAccess(ctx, deployment, user, active) is { } denied) return denied;

@@ -23,6 +23,7 @@ services:
       Studio__Origin: https://${STUDIO_HOST:?Set the approved DNS hostname}
       Studio__TrustedProxy: 172.30.79.2
       Studio__EnableTraceReads: ${STUDIO_ENABLE_TRACE_READS:-false}
+      Studio__EnableSavedViews: ${STUDIO_ENABLE_SAVED_VIEWS:-false}
       Studio__TenantId: ${STUDIO_TENANT:?Set the Entra tenant}
       Studio__ClientId: ${STUDIO_CLIENT:?Set the Entra application}
       Studio__CredentialRef: ${STUDIO_CREDENTIAL_REF:?Set the certificate alias}

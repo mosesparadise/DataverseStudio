@@ -9,7 +9,8 @@ internal sealed class QueryException(string code = "invalid_request") : Exceptio
 }
 
 internal sealed record TracePredicates(string? ClassPrefix = null, string? Message = null, string? PrimaryTable = null,
-    string? Mode = null, int? MinDepth = null, int? MinDurationMs = null, string? ExceptionPresence = null)
+    string? Mode = null, int? MinDepth = null, int? MinDurationMs = null, string? ExceptionPresence = null,
+    Guid? StepId = null, int? MaxDepth = null)
 {
     public override string ToString() => nameof(TracePredicates);
 }
@@ -76,15 +77,18 @@ internal abstract record TraceQuery
 
     private static TracePredicates ParsePredicates(JsonElement body)
     {
-        Only(body, "classPrefix", "message", "primaryTable", "mode", "minDepth", "minDurationMs", "exceptionPresence");
+        Only(body, "classPrefix", "message", "primaryTable", "mode", "stepId",
+            "minDepth", "maxDepth", "minDurationMs", "exceptionPresence");
         var mode = Literal(body, "mode", 12);
         var presence = Literal(body, "exceptionPresence", 7);
-        if (mode is not (null or "synchronous" or "asynchronous") ||
+        var minimum = Integer(body, "minDepth", 1);
+        var maximum = Integer(body, "maxDepth", 1);
+        if (minimum > maximum || mode is not (null or "synchronous" or "asynchronous") ||
             presence is not (null or "present" or "absent"))
             throw new QueryException();
         return new TracePredicates(Literal(body, "classPrefix", 256), Literal(body, "message", 128),
-            Literal(body, "primaryTable", 128), mode, Integer(body, "minDepth", 1),
-            Integer(body, "minDurationMs", 0), presence);
+            Literal(body, "primaryTable", 128), mode, minimum, Integer(body, "minDurationMs", 0),
+            presence, body.TryGetProperty("stepId", out _) ? Identifier(body, "stepId") : null, maximum);
     }
 
     private static void Only(JsonElement body, params ReadOnlySpan<string> allowed)
