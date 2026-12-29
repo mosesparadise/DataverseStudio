@@ -1,0 +1,28 @@
+{
+  "name": "dataverse-studio",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test tests/*.test.ts",
+    "browser": "playwright test",
+    "preview": "vite preview --host 127.0.0.1 --strictPort"
+  },
+  "dependencies": {
+    "@fluentui/react-components": "9.75.3",
+    "@fluentui/react-icons": "2.0.348",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

@@ -72,4 +72,10 @@ import json, pathlib, sys
 reply = json.loads(pathlib.Path(sys.argv[1]).read_text())
 assert set(reply) == {"code", "diagnosticRef"} and reply["code"] == "authentication_required"
 PY
-echo 'HTTPS health, HSTS and anonymous session denial passed with internal test CA.'
+"${request[@]}" --fail --dump-header "$work/shell" --output "$work/index" https://studio.test/
+grep -iq "script-src 'self'" "$work/shell"
+asset=$(grep -oE '/assets/[a-zA-Z0-9_-]+\.js' "$work/index" | head -1)
+test -n "$asset"
+"${request[@]}" --fail --output "$work/client" "https://studio.test$asset"
+test -s "$work/client"
+echo 'HTTPS health, HSTS, compiled client and anonymous session denial passed with internal test CA.'

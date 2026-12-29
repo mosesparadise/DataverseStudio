@@ -7,3 +7,11 @@
 !hosted/Studio.Catalog/Studio.Catalog.csproj
 !hosted/Studio.Web/packages.lock.json
 !hosted/Studio.Catalog/packages.lock.json
+!hosted/client/package.json
+!hosted/client/package-lock.json
+!hosted/client/index.html
+!hosted/client/tsconfig.json
+!hosted/client/src/*.ts
+!hosted/client/src/*.tsx
+!hosted/client/src/*.css
+!hosted/client/vite.config.ts

@@ -1,0 +1,37 @@
+import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
+import { Studio } from './Studio'
+import { StudioController } from './controller.ts'
+import { safeMessage } from './session.ts'
+
+const root = createRoot(document.getElementById('root')!)
+const channel = new BroadcastChannel('studio-session-v1')
+const controller = new StudioController({
+  render: snapshot => {
+    // Remount the entire subtree on rotation, including local filter/input state.
+    flushSync(() => root.render(
+      <Studio key={snapshot.session?.generation ?? snapshot.state} {...snapshot}
+        refresh={() => void controller.refresh()}
+        connect={profile => void controller.change(profile)}
+        disconnect={() => void controller.change(null)} />
+    ))
+  },
+  request: (url, options) => fetch(url, options),
+  navigate: () => location.replace('/auth/continue'),
+  invalidate: () => channel.postMessage('invalidate')
+})
+
+channel.onmessage = event => {
+  if (event.data === 'invalidate') controller.revoke()
+}
+window.addEventListener('pagehide', () => controller.suspend())
+window.addEventListener('pageshow', event => { if (event.persisted) void controller.refresh() })
+window.addEventListener('popstate', () => void controller.refresh())
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void controller.check()
+})
+window.addEventListener('focus', () => void controller.check())
+
+const callback = location.hash.match(/^#connection-([a-z_]+)$/)
+if (location.hash || location.search) history.replaceState(null, '', '/')
+void controller.refresh(callback ? safeMessage(callback[1]) : null)

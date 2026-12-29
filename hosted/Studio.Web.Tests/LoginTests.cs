@@ -123,7 +123,7 @@ public class LoginTests
 
         Assert.Null(remoteFailure);
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/api/v1/session", response.Headers.Location!.OriginalString);
+        Assert.Equal("/", response.Headers.Location!.OriginalString);
         Assert.Contains(response.Headers.GetValues("Set-Cookie"),
             c => c.StartsWith(LoginMarker + ";", StringComparison.Ordinal));
         var cookie = Assert.Single(issued);

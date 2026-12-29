@@ -90,7 +90,7 @@ public class ConnectionTests
         var challenge = await Begin(host, upstream, initial, profile);
         using var callback = await challenge.Submit(host, formPost: initial == Bob);
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
-        Assert.Equal(Session, callback.Headers.Location!.OriginalString);
+        Assert.Equal("/", callback.Headers.Location!.OriginalString);
         Assert.Equal(1, upstream.Exchanges);
         Assert.Equal(3, upstream.Reads);
         Assert.Equal(challenge.CodeChallenge, upstream.RedeemedChallenge);
@@ -162,20 +162,54 @@ public class ConnectionTests
         await AssertDisconnected(host, challenge.Pending);
     }
 
-    [Fact]
-    public async Task Cancellation_leaves_no_active_scope_or_upstream_request()
+    [Theory]
+    [InlineData("application/json", false)]
+    [InlineData("*/*", false)]
+    [InlineData("text/html;q=0,application/json", false)]
+    [InlineData("text/html,application/xhtml+xml,*/*;q=0.8", true)]
+    public async Task Cancellation_leaves_no_active_scope_or_upstream_request(string accept, bool html)
     {
         using var upstream = new SyntheticServices(Alice);
         await using var deployment = upstream.Deployment();
         var host = await deployment.Start();
         var challenge = await Begin(host, upstream, Alice, Sales);
         using var browser = Client(host, challenge.Cookies);
+        browser.DefaultRequestHeaders.Accept.ParseAdd(accept);
         using var cancelled = await browser.GetAsync(QueryHelpers.AddQueryString(
             "/signin-oidc?error=access_denied&error_description=private", "state", challenge.State));
-        await RequireFault(cancelled, 401, "authentication_required");
+        if (html)
+        {
+            Assert.Equal(HttpStatusCode.Redirect, cancelled.StatusCode);
+            Assert.Equal("/#connection-cancelled", cancelled.Headers.Location!.OriginalString);
+            Assert.True(cancelled.Headers.CacheControl?.NoStore);
+            Assert.Empty(await cancelled.Content.ReadAsStringAsync());
+        }
+        else await RequireFault(cancelled, 401, "authentication_required");
         await AssertDisconnected(host, challenge.Pending);
         Assert.Equal(0, upstream.Exchanges);
         Assert.Equal(0, upstream.Reads);
+    }
+
+    [Theory]
+    [InlineData("wrong-organization", "scope_denied")]
+    [InlineData("denied-probe", "trace_access_revoked")]
+    [InlineData("wrong-nonce", "authentication_required")]
+    [InlineData("grant-mismatch", "profile_denied")]
+    public async Task Html_callback_exposes_only_a_fixed_fragment(string scenario, string expected)
+    {
+        using var upstream = new SyntheticServices(Alice, scenario);
+        await using var deployment = upstream.Deployment();
+        var host = await deployment.Start();
+        var challenge = await Begin(host, upstream, Alice, Service);
+        using var browser = Client(host, challenge.Cookies);
+        browser.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+        using var failed = await browser.GetAsync(QueryHelpers.AddQueryString(
+            "/signin-oidc?code=synthetic-code&returnUrl=https://other.example.test", "state", challenge.State));
+        Assert.Equal(HttpStatusCode.Redirect, failed.StatusCode);
+        Assert.Equal("/#connection-" + expected, failed.Headers.Location!.OriginalString);
+        Assert.True(failed.Headers.CacheControl?.NoStore);
+        Assert.Empty(await failed.Content.ReadAsStringAsync());
+        await AssertDisconnected(host, challenge.Pending);
     }
 
     [Fact]

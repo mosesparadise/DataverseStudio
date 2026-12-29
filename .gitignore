@@ -424,3 +424,9 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Generated browser client, browser test artifacts and published application
+/hosted/client/dist/
+/hosted/client/test-results/
+/hosted/client/playwright-report/
+/hosted/Studio.Web/wwwroot/
