@@ -4,7 +4,7 @@
 
 Use specification-driven development (SDD) to turn the v4 reference into a read-only hosted product. First prove that an approved user can investigate a single correlation safely. Then pilot that path with support engineers before enabling sharing, reusable searches and reporting for a wider audience.
 
-**[G0 passed](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29.** Phase 1 is in progress. The deployment target is an [external Linux VPS](../specs/001-trace-explorer/phase-1/hosting.md). Sandbox provisioning and G1 verification remain open.
+**[G0 passed](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29.** Phase 1 engineering is merged. The project owner authorized Phase 2 against synthetic data while provisioning is pending. The deployment target is an [external Linux VPS](../specs/001-trace-explorer/phase-1/hosting.md). Sandbox provisioning and G1 verification remain open.
 
 ### Planning sequence
 
@@ -127,7 +127,9 @@ The final browser step requires the optional Node Playwright setup documented in
 
 **Weeks 4 to 5 · G2 · FND-01, TRC-01 and NFR-02**
 
-**Entry.** G1 passed. The team has an approved summary projection, two stable test datasets and an independent authorized query for comparison. The test engineer fixes the reference interval and records how late arrivals or expired rows will be reconciled.
+**Synthetic engineering entry.** The project owner authorized T09–T12 with two [frozen synthetic datasets](../hosted/Studio.Web.Tests/Fixtures/README.md) while provisioning is pending. Use synthetic identities, local transports and an independent comparison query. This exception leaves G1 open and does not approve a live deployment, live data access or G2.
+
+**Live verification entry.** Require G1, the approved summary projection, two stable test datasets and an independent authorized query for comparison. The test engineer fixes the reference interval and records how late arrivals or expired rows will be reconciled.
 
 | Work item | Deliverable and acceptance |
 | --- | --- |

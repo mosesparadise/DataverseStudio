@@ -95,7 +95,12 @@ public partial class ConnectionTests
         var active = registry.Get(generation)!;
         upstream.LaterProbeStatus = (HttpStatusCode)status;
         using var denied = route == "session" ? await browser.GetAsync(Session)
-            : await browser.PostAsJsonAsync("/api/v1/" + route, new { traceLogId = SalesId });
+            : await browser.PostAsJsonAsync("/api/v1/" + route, route switch
+            {
+                "pages" => (object)new { cursor = Investigation },
+                "investigations" => new { searchRef = Investigation, hitId = SalesId },
+                _ => new { kind = "traceLogId", id = SalesId }
+            });
         await RequireFault(denied, status, status == 401 ? "session_expired" : "trace_access_revoked");
         Assert.DoesNotContain(DiagnosticMarker, await denied.Content.ReadAsStringAsync());
         Assert.True(active.Lifetime.IsCancellationRequested);
@@ -162,7 +167,7 @@ public partial class ConnectionTests
         await using var deployment = upstream.Deployment();
         var host = await deployment.Start();
         using var browser = await Connected(host, upstream, Alice, masked: true);
-        using var result = await browser.PostAsJsonAsync("/api/v1/searches", new { });
+        using var result = await browser.PostAsJsonAsync("/api/v1/searches", new { kind = "traceLogId", id = SalesId });
         await RequireFault(result, 503, "service_unavailable");
         Assert.Equal(4, upstream.Reads);
     }
