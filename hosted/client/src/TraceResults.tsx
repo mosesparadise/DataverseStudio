@@ -9,11 +9,14 @@ import type { Evidence, TraceRow } from './evidence.ts'
 import type { Graph } from './graph.ts'
 import type { StudioController } from './controller.ts'
 import { DetailInspector } from './DetailInspector.tsx'
+import { BookmarkAction, type Bookmark } from './Bookmarks.tsx'
 import { CopyLink } from './TraceLinks.tsx'
 import type { ActiveScope } from './types.ts'
 import './results.css'
 
 type Props = {
+  entries: Bookmark[]
+  update: (next: Bookmark[]) => void
   active: ActiveScope
   controller: StudioController
   canInspect: boolean
@@ -122,7 +125,7 @@ function Inspector({ row }: { row: TraceRow }) {
   )
 }
 
-export function TraceResults({ active, controller, canInspect, search, investigation, selected, open, close, graph }: Props) {
+export function TraceResults({ entries, update, active, controller, canInspect, search, investigation, selected, open, close, graph }: Props) {
   const groups = useMemo(() => group(search.rows, 'correlationId'), [search.rows])
   const hit = selected ? search.rows.find(row => row.traceLogId === selected) : null
   const [focus, setFocus] = useState(false)
@@ -165,13 +168,14 @@ export function TraceResults({ active, controller, canInspect, search, investiga
   }, [selected])
 
   function inspector(row: TraceRow) {
+    const target = { profileKey: active.profileKey, organizationId: active.organizationId,
+      traceLogId: row.traceLogId, correlationId: row.correlationId }
     const member = investigation?.rows.some(candidate => candidate.traceLogId === row.traceLogId)
     return <>
       <Inspector row={row} />
-      {member && controller.hasFeature('links') && <CopyLink target={{
-        profileKey: active.profileKey, organizationId: active.organizationId,
-        traceLogId: row.traceLogId, correlationId: row.correlationId
-      }} />}
+      {member && controller.hasFeature('bookmarks') && <BookmarkAction key={row.traceLogId} entries={entries}
+        update={update} target={target} label={row.typeName ?? 'Unknown plug-in'} />}
+      {member && controller.hasFeature('links') && <CopyLink target={target} />}
       {!canInspect ? <p className="iv-empty">Your account can view summaries only.</p> :
         !member || !investigation ? <p className="iv-empty">Details require a retrieved investigation row.</p> :
           <DetailInspector key={[investigation.generation, investigation.readRef, row.traceLogId].join(':')}
