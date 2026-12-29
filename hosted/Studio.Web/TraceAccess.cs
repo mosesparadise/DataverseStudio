@@ -31,6 +31,9 @@ public static partial class StudioHost
     private static async Task<IResult?> RecheckAccess(HttpContext ctx, Deployment deployment,
         Operator user, ConnectedScope active)
     {
+        // Parsing a streamed body may outlive the authenticated generation.
+        if (user.ExpiresAt <= DateTimeOffset.UtcNow || Registry(ctx).Get(user.Generation) != user.State)
+            return Fault(401, "session_expired");
         var lifetime = user.State.Lifetime.Token;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, lifetime);
         try
@@ -82,6 +85,13 @@ public static partial class StudioHost
             // membership before fetching a protected field, even for a masked reader.
             return Fault(409, "stale_read");
         }
+
+        try
+        {
+            var query = await ReadTraceQuery(request, route);
+            if (query is TraceQuery.ById or TraceQuery.ByTime) _ = TracePlan.Search(query);
+        }
+        catch (QueryException failure) { return Fault(400, failure.Code); }
 
         if (await RecheckAccess(ctx, deployment, user, active) is { } denied) return denied;
         // A privilege probe is never a summary result. T09–T10 supply authorized

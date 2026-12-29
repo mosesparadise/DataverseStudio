@@ -1,0 +1,34 @@
+[
+  {
+    "plugintracelogid": "7419320f-d382-46ce-af89-01b6cfd94b21",
+    "correlationid": "c87dd1f8-2da3-4a71-a276-da5d1151a640",
+    "requestid": "30000000-0000-4000-8000-000000000006",
+    "createdon": "2026-12-29T09:05:00Z",
+    "depth": 1,
+    "mode": 0,
+    "operationtype": 1,
+    "typename": "Wingtip.CheckBooking",
+    "pluginstepid": "40000000-0000-4000-8000-000000000009",
+    "messagename": "Create",
+    "primaryentity": "new_booking",
+    "performanceexecutionstarttime": "2026-12-29T09:04:59.920Z",
+    "performanceexecutionduration": 70,
+    "exceptiondetails": null
+  },
+  {
+    "plugintracelogid": "f60d32c2-d769-4d2e-ac57-9d37f1157d0d",
+    "correlationid": "c87dd1f8-2da3-4a71-a276-da5d1151a640",
+    "requestid": "30000000-0000-4000-8000-000000000007",
+    "createdon": "2026-12-29T09:10:00Z",
+    "depth": 1,
+    "mode": 1,
+    "operationtype": 1,
+    "typename": "Wingtip.IssueTicket",
+    "pluginstepid": "40000000-0000-4000-8000-000000000010",
+    "messagename": "Update",
+    "primaryentity": "new_booking",
+    "performanceexecutionstarttime": "2026-12-29T09:09:59.960Z",
+    "performanceexecutionduration": 30,
+    "exceptiondetails": null
+  }
+]
