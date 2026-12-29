@@ -10,6 +10,7 @@ namespace Studio.Web;
 internal sealed class ConnectedScope(ConnectionTarget target, Guid subject, VerifiedOrganization organization,
     string accessToken, IDataProtectionProvider protection)
 {
+    internal TraceLedger Reads { get; } = new(TimeProvider.System, protection);
     internal ConnectionTarget Target { get; } = target;
     internal Guid OperatorId { get; } = subject;
     internal VerifiedOrganization Organization { get; } = organization;
