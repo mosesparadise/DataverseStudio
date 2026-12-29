@@ -10,6 +10,7 @@ export function startAnalysis(workspace: Workspace, input: Omit<AnalysisInput, '
   apply: (result: Graph | null) => void, factory: () => Port = create) {
   const version = workspace.nextAnalysis(input.generation)
   if (version === null) return () => {}
+  const start = performance.now()
   let stopped = false
   let timer: ReturnType<typeof setTimeout>
   let port: Port
@@ -22,6 +23,8 @@ export function startAnalysis(workspace: Workspace, input: Omit<AnalysisInput, '
   function finish(result: Graph | null) {
     if (stopped) return
     terminate()
+    performance.clearMeasures('studio.analysis')
+    performance.measure('studio.analysis', { start })
     apply(result)
   }
   try {

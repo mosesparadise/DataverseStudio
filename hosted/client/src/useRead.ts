@@ -37,7 +37,10 @@ export function useRead(controller: StudioController, view: 'search' | 'correlat
         revision: evidence.requestRevision, readRef: evidence.readRef
       } : request
       const result: { body?: unknown, fault?: ReadFault } = {}
+      const requestStart = performance.now()
       await controller.postTrace(next, body => { result.body = body }, fault => { result.fault = fault })
+      performance.clearMeasures('studio.read')
+      performance.measure('studio.read', { start: requestStart })
       if (turn !== epoch.current || controller.workspace.signal.aborted) return
       if (result.fault) {
         const { status, retryAfterSeconds } = result.fault
@@ -46,7 +49,10 @@ export function useRead(controller: StudioController, view: 'search' | 'correlat
         return
       }
       try {
+        const start = performance.now()
         evidence = mergeEvidence(evidence, result.body, hit)
+        performance.clearMeasures('studio.normalize')
+        performance.measure('studio.normalize', { start })
       } catch {
         setJob({ request, hit, evidence, running: false, status: 422 })
         return

@@ -175,7 +175,9 @@ Introduce an equally plausible caller, hide that competitor in the UI and check 
 
 **Weeks 8 to 10 · G4 · NFR-01, OPS-01 and all P0 requirements**
 
-**Entry.** G3 passed. Freeze a candidate build. Week 8 is reserved for technical qualification. Invite pilot users only after the product owner, security reviewer and service owner record a pass for all P0 controls. Allow weeks 9 and 10 for supervised cases and remediation.
+**Synthetic engineering entry.** The project owner authorized T17–T20 on synthetic datasets while provisioning is pending. Start from Phase 3 commit `272b171`. Identify each measured client build, record changes and rerun affected checks. G1, G2 and G3 remain open. Rehearse the study using fictional attempts. No real participants, tenant data or production operations are authorized by this exception.
+
+**Live entry.** G3 must pass. Freeze a candidate build. Week 8 is reserved for technical qualification. Invite pilot users only after the product owner, security reviewer and service owner record a pass for all P0 controls. Allow weeks 9 and 10 for supervised cases and remediation.
 
 | Work item | Deliverable and acceptance |
 | --- | --- |

@@ -113,7 +113,9 @@ async function open(page: Page, baseURL: string, ...steps: Step[]) {
     return route.fulfill({ status: step.status ?? 200, json,
       headers: step.status === 429 ? { ...headers, 'retry-after': '120' } : headers })
   })
-  await page.clock.setFixedTime(new Date(now))
+  // The benchmark needs the native high-resolution performance clock.
+  if (process.env.STUDIO_PERF === '1') await page.addInitScript(time => { Date.now = () => time }, Date.parse(now))
+  else await page.clock.setFixedTime(new Date(now))
   await page.goto('/')
   await button(page, 'Trace Explorer').click()
   return calls

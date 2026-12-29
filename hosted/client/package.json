@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "test": "node reference-build.mjs && node --test tests/*.test.ts",
+    "benchmark": "npm run build && STUDIO_PERF=1 playwright test performance.spec.ts",
     "browser": "playwright test",
     "preview": "vite preview --host 127.0.0.1 --strictPort"
   },

@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Divider } from './Divider.tsx'
 import type { ViewProps } from './view.ts'
 import './waterfall.css'
 
 const mode = { synchronous: 'Synchronous', asynchronous: 'Asynchronous', unknown: 'Unknown mode' }
-const milliseconds = (time: number) => time.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ms'
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const milliseconds = (time: number) => number.format(time) + ' ms'
 const prettyUtc = (value: string) => value.slice(0, -1).replace('T', ' ') + ' UTC'
 
 export function Waterfall({ rows, graph, matchIds, pinned, selected, select, zoom }: ViewProps & { zoom: number }) {
@@ -39,7 +40,7 @@ export function Waterfall({ rows, graph, matchIds, pinned, selected, select, zoo
   const origin = start === null ? null : new Date(start).toISOString()
 
   return (
-    <div className="wf" ref={container} data-stacked={stacked} data-zoom={zoom}>
+    <div className="wf" ref={container} data-stacked={stacked} data-large={rows.length > 100} data-zoom={zoom}>
       <div className="wf-canvas" style={style}>
         <div className="wf-head">
           <div className="wf-heading">
@@ -56,52 +57,64 @@ export function Waterfall({ rows, graph, matchIds, pinned, selected, select, zoo
           </div>
           <span className="wf-duration">Duration</span>
         </div>
-        {rows.map(row => {
-          const id = row.traceLogId
-          const match = matchIds.has(id)
-          const pending = pinned.has(id)
-          const name = row.typeName ?? 'Unknown class'
-          const context = [row.message, row.primaryTable].filter(Boolean).join(' · ') || 'Unknown operation'
-          const exception = row.hasException === null ? 'unknown' : row.hasException ? 'yes' : 'no'
-          const depth = 'Depth ' + (row.depth ?? 'unknown')
-          const duration = row.executionDurationMs
-          const durationLabel = duration === null ? 'Unknown' : milliseconds(duration)
-          const offset = start !== null && row.executionStart && !pending ? Date.parse(row.executionStart) - start : null
-          const timed = offset !== null && duration !== null && span !== null && offset >= 0 && offset + duration <= span
-          const unavailable = pending ? 'Pinned' : !row.executionStart ? 'Start unknown' : duration === null ?
-            'Duration unknown' : graph === undefined ? 'Awaiting timing' : 'Timing unavailable'
-          const description = [name, context, match ? 'Original match' : 'Context', pending ? 'Pinned' : null,
-            mode[row.mode], depth, 'Exception ' + exception, row.executionStart ? prettyUtc(row.executionStart) : 'Start unknown',
-            timed ? 'Start +' + milliseconds(offset) : null, 'Duration ' + durationLabel, id].filter(Boolean).join(' · ')
-
-          return (
-            <button key={id} type="button" className="wf-row" data-testid="investigation-row" data-trace-id={id}
-              aria-label={description} title={description} aria-pressed={selected === id} onClick={() => select(id)}
-              data-match={match} data-exception={exception} data-mode={row.mode}>
-              <span className="wf-label">
-                <strong>{name}</strong>
-                <span>{context} · {depth}</span>
-                <span className="wf-meta">
-                  <span className="wf-match">{match ? 'Original match' : 'Context'}</span>
-                  <span>{mode[row.mode]}</span>
-                  <span className="wf-exception">Exception {exception}</span>
-                </span>
-              </span>
-              <span className="wf-track">
-                {timed ? <>
-                  <span className="wf-bar" data-point={duration === 0} style={{
-                    left: (span ? offset / span * 100 : 0) + '%',
-                    width: (span ? duration / span * 100 : 0) + '%'
-                  }} />
-                  <span className="wf-offset" style={{ left: (span ? offset / span * 100 : 0) + '%' }}
-                    data-end={span > 0 && offset > span / 2}>+{milliseconds(offset)}</span>
-                </> : <span className="wf-empty">{unavailable}</span>}
-              </span>
-              <strong className="wf-duration">{durationLabel}</strong>
-            </button>
-          )
-        })}
+        {rows.map(row => <WaterfallRow key={row.traceLogId} row={row} start={start} span={span}
+          match={matchIds.has(row.traceLogId)} pending={pinned.has(row.traceLogId)} waiting={graph === undefined}
+          selected={selected === row.traceLogId} select={select} />)}
       </div>
     </div>
   )
 }
+
+// Selection and zoom must not reformat every label in a large correlation.
+const WaterfallRow = memo(function WaterfallRow({ row, match, pending, waiting, selected, select, start, span }: {
+  row: ViewProps['rows'][number]
+  match: boolean
+  pending: boolean
+  waiting: boolean
+  selected: boolean
+  select: ViewProps['select']
+  start: number | null
+  span: number | null
+}) {
+  const id = row.traceLogId
+  const name = row.typeName ?? 'Unknown class'
+  const context = [row.message, row.primaryTable].filter(Boolean).join(' · ') || 'Unknown operation'
+  const exception = row.hasException === null ? 'unknown' : row.hasException ? 'yes' : 'no'
+  const depth = 'Depth ' + (row.depth ?? 'unknown')
+  const duration = row.executionDurationMs
+  const durationLabel = duration === null ? 'Unknown' : milliseconds(duration)
+  const offset = start !== null && row.executionStart && !pending ? Date.parse(row.executionStart) - start : null
+  const timed = offset !== null && duration !== null && span !== null && offset >= 0 && offset + duration <= span
+  const unavailable = pending ? 'Pinned' : !row.executionStart ? 'Start unknown' : duration === null ?
+    'Duration unknown' : waiting ? 'Awaiting timing' : 'Timing unavailable'
+  const description = [name, context, match ? 'Original match' : 'Context', pending ? 'Pinned' : null,
+    mode[row.mode], depth, 'Exception ' + exception, row.executionStart ? prettyUtc(row.executionStart) : 'Start unknown',
+    timed ? 'Start +' + milliseconds(offset) : null, 'Duration ' + durationLabel, id].filter(Boolean).join(' · ')
+
+  return (
+    <button type="button" className="wf-row" data-testid="investigation-row" data-trace-id={id}
+      aria-label={description} title={description} aria-pressed={selected} onClick={() => select(id)}
+      data-match={match} data-exception={exception} data-mode={row.mode}>
+      <span className="wf-label">
+        <strong>{name}</strong>
+        <span>{context} · {depth}</span>
+        <span className="wf-meta">
+          <span className="wf-match">{match ? 'Original match' : 'Context'}</span>
+          <span>{mode[row.mode]}</span>
+          <span className="wf-exception">Exception {exception}</span>
+        </span>
+      </span>
+      <span className="wf-track">
+        {timed ? <>
+          <span className="wf-bar" data-point={duration === 0} style={{
+            left: (span ? offset / span * 100 : 0) + '%',
+            width: (span ? duration / span * 100 : 0) + '%'
+          }} />
+          <span className="wf-offset" style={{ left: (span ? offset / span * 100 : 0) + '%' }}
+            data-end={span > 0 && offset > span / 2}>+{milliseconds(offset)}</span>
+        </> : <span className="wf-empty">{unavailable}</span>}
+      </span>
+      <strong className="wf-duration">{durationLabel}</strong>
+    </button>
+  )
+})
