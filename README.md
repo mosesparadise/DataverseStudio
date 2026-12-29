@@ -24,6 +24,10 @@ Open **Trace Explorer** after connecting. Search one UTC interval or one typed i
 
 Follow one execution through the waterfall, operation tree and sortable list. Caller explanations, original matches and the selected inspector stay together across views. Eligible readers can request one masked field at a time. [Review the Phase 3 synthetic walkthrough](specs/001-trace-explorer/phase-3/README.md) for the v4 comparison, interaction recording, limits of the current mask and gate decisions. Hosted clock precision is unverified, so inferred links are disabled there. G3 approval is pending.
 
+## Phase 4 · Qualification and pilot rehearsal
+
+The [Phase 4 review](specs/001-trace-explorer/phase-4/README.md) includes synthetic response times, the accessible keyboard walkthrough, an isolated [emergency stop and rollback drill](specs/001-trace-explorer/phase-4/t19.md) and a fictional [pilot scorecard](specs/001-trace-explorer/phase-4/t20.md). G1, G2 and G3 are open. G4 has no live pilot or sign-off. Keep hosted trace reads disabled.
+
 ## Current documents and implementation plan
 
 | File | Purpose |
