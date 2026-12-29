@@ -185,8 +185,9 @@ public static partial class StudioHost
             if (failure.Status == 429)
             {
                 var seconds = Math.Max(1, failure.RetryAfterSeconds ?? 1);
+                active.DeferProbes(DateTimeOffset.UtcNow.AddSeconds(seconds));
                 ctx.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
-                return Results.Json(new { code = "throttled", diagnosticRef = NewHandle(), retryAfterSeconds = seconds },
+                return Results.Json(new FaultReply("throttled", NewHandle(), seconds),
                     statusCode: 429);
             }
             return Fault(failure.Status, failure.Code);

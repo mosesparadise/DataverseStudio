@@ -137,6 +137,7 @@ public static partial class StudioHost
 
         var app = builder.Build();
         app.Lifetime.ApplicationStopped.Register(deployment.Dispose);
+        app.Lifetime.ApplicationStopping.Register(app.Services.GetRequiredService<OperatorSessions>().Stop);
         var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Studio.Operations");
         app.Use(async (ctx, next) =>
         {
@@ -188,7 +189,7 @@ public static partial class StudioHost
         app.MapGet("/healthz", () => Results.Ok());
         MapBrowser(app, deployment);
         foreach (var route in TraceRoutes)
-            app.MapPost(route, Task<IResult> (HttpContext ctx) => AuthorizeTraceRequest(ctx, deployment, route));
+            app.MapPost(route, Task<IResult> (HttpContext ctx) => ObserveTrace(ctx, deployment, route, log));
         app.MapGet("/auth/login", async Task<IResult> (HttpContext ctx) =>
         {
             var current = await OperatorFor(ctx, deployment);
@@ -293,5 +294,5 @@ public static partial class StudioHost
 
     private static string NewHandle() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
     private static IResult Fault(int status, string code, string? reference = null) =>
-        Results.Json(new { code, diagnosticRef = reference ?? NewHandle() }, statusCode: status);
+        Results.Json(new FaultReply(code, reference ?? NewHandle()), statusCode: status);
 }

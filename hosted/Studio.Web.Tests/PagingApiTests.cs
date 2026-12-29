@@ -298,6 +298,13 @@ public partial class ConnectionTests
         Assert.Equal("throttled", fault.GetProperty("code").GetString());
         Assert.Equal(120, fault.GetProperty("retryAfterSeconds").GetInt32());
         Assert.Equal(["code", "diagnosticRef", "retryAfterSeconds"], fault.EnumerateObject().Select(p => p.Name).Order());
+        // Periodic and foreground session checks must not re-query Dataverse
+        // during a throttle or discard the previously acknowledged cursor.
+        var reads = upstream.Reads;
+        upstream.LaterProbeStatus = HttpStatusCode.TooManyRequests;
+        using var heartbeat = await browser.GetAsync(Session);
+        Assert.Equal(HttpStatusCode.OK, heartbeat.StatusCode);
+        Assert.Equal(reads, upstream.Reads);
         var retry = await ReadPage(browser, Pages, next);
         Assert.Equal("complete", retry.GetProperty("exceptionState").GetString());
         Assert.Equal(source.Addresses[1], source.Addresses[2]);

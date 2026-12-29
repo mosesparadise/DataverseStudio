@@ -5,6 +5,7 @@ umask 077
 cd "$(dirname "$0")"
 export STUDIO_IMAGE="${1:?Pass the locally built Studio image tag}"
 export STUDIO_HOST=studio.test
+export STUDIO_ENABLE_TRACE_READS=false
 export STUDIO_TENANT=11111111-1111-4111-8111-111111111111
 export STUDIO_CLIENT=22222222-2222-4222-8222-222222222222
 export STUDIO_CREDENTIAL_REF=pilot-certificate
@@ -78,4 +79,45 @@ asset=$(grep -oE '/assets/[a-zA-Z0-9_-]+\.js' "$work/index" | head -1)
 test -n "$asset"
 "${request[@]}" --fail --output "$work/client" "https://studio.test$asset"
 test -s "$work/client"
-echo 'HTTPS health, HSTS, compiled client and anonymous session denial passed with internal test CA.'
+
+# Exercise the real web console formatter without enabling trace access.
+"${request[@]}" --dump-header "$work/denied" --output /dev/null -X POST \
+  -H 'X-Request-ID: synthetic-private-marker' https://studio.test/api/v1/searches
+grep -Eq '^HTTP/[^ ]+ 401' "$work/denied"
+grep -Eiq '^x-studio-trace-reads: disabled' "$work/denied"
+web=$("${stack[@]}" ps -q web)
+for attempt in {1..20}; do
+  docker logs "$web" >"$work/operations" 2>&1
+  if grep -q 'STUDIO_READ v1 search denied' "$work/operations"; then break; fi
+  sleep 0.2
+done
+if grep -q 'synthetic-private-marker' "$work/operations"; then exit 1; fi
+python3 -B - "$work/operations" <<'PY'
+import sys
+from test_alerts import Recovery
+with open(sys.argv[1], "rb") as lines:
+    result, received = Recovery().run_receiver(lines, 1)
+if result.returncode or received != [b"studio.read.denied\n"]:
+    sys.exit("Expected an acknowledged denial signal.")
+PY
+
+# Stop the entire isolated site. Default to a cold restart of the same reviewed
+# image. A second locally built, compatible image permits a binary rollback drill.
+"${stack[@]}" stop proxy web
+test -z "$("${stack[@]}" ps --status running -q)"
+export STUDIO_IMAGE="${2:-$STUDIO_IMAGE}"
+restore=$(docker image inspect "$STUDIO_IMAGE" --format '{{.Id}}')
+"${stack[@]}" up --detach --no-build --pull never --force-recreate
+newweb=$("${stack[@]}" ps -q web)
+test "$web" != "$newweb"
+test "$(docker inspect "$newweb" --format '{{.Image}}')" = "$restore"
+port=$("${stack[@]}" port proxy 8443)
+[[ "$port" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+after=(curl --silent --show-error --max-time 5 --noproxy studio.test
+  --connect-to "studio.test:443:$port" --cacert "$work/ca.crt")
+"${after[@]}" --retry 10 --retry-delay 1 --retry-connrefused --fail \
+  --output /dev/null https://studio.test/healthz
+"${after[@]}" --dump-header "$work/restored" --output /dev/null https://studio.test/api/v1/session
+grep -Eq '^HTTP/[^ ]+ 401' "$work/restored"
+grep -Eiq '^cache-control: .*no-store' "$work/restored"
+echo 'Passed HTTPS health, HSTS, client, denied session and read, local alert, service stop and cold recovery.'

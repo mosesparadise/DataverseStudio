@@ -54,7 +54,7 @@ public static partial class StudioHost
             if (!access.Investigate) return RevokeAccess(ctx, user);
             // Foreground checks revalidate the delegated privilege. Cold bootstrap only
             // supplies workspace metadata. A trace read has its own independent checks.
-            if (ctx.Request.Headers.ContainsKey("X-Studio-Generation") &&
+            if (ctx.Request.Headers.ContainsKey("X-Studio-Generation") && active.CanProbe(DateTimeOffset.UtcNow) &&
                 await RecheckAccess(ctx, deployment, user, active) is { } error)
                 return error;
         }

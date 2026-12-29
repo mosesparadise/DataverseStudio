@@ -50,6 +50,7 @@ export class StudioController {
   retryAt = 0
   private browser: Browser
   private current: ReturnType<typeof parseSession> | null = null
+  private checking: Promise<void> | undefined
   private expiry: ReturnType<typeof setTimeout> | undefined
   private revisions = { search: 0, correlation: 0, detail: 0 }
 
@@ -63,6 +64,7 @@ export class StudioController {
 
   private clear() {
     clearTimeout(this.expiry)
+    this.checking = undefined
     this.current = null
     this.readsDisabled = false
     this.retryAt = 0
@@ -100,9 +102,17 @@ export class StudioController {
 
   // Check that the shared cookie still denotes this tab's generation. Never
   // adopt another account implicitly while restoring a previously active tab.
-  async check() {
-    const before = this.current
-    if (!before) return
+  check(trigger: 'foreground' | 'periodic' = 'foreground'): Promise<void> {
+    if (!this.current || (trigger === 'periodic' && !this.revisions.search)) return Promise.resolve()
+    if (this.checking) return this.checking
+    const pending = this.verify(this.current).finally(() => {
+      if (this.checking === pending) this.checking = undefined
+    })
+    this.checking = pending
+    return pending
+  }
+
+  private async verify(before: ReturnType<typeof parseSession>) {
     const signal = this.workspace.signal
     try {
       const response = await this.browser.request('/api/v1/session', {
@@ -110,6 +120,8 @@ export class StudioController {
         signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)])
       })
       if (signal.aborted) return
+      if (!this.readsDisabled && response.headers.get('X-Studio-Trace-Reads') === 'disabled')
+        return this.accessLost('trace_reads_disabled')
       if (response.status === 401) return this.accessLost('authentication_required')
       if (response.status === 403) return this.accessLost('trace_access_revoked')
       if (response.status !== 200) throw new Error()
@@ -118,11 +130,11 @@ export class StudioController {
       if (session.generation !== before.session.generation ||
         session.activeScope?.organizationId !== before.session.activeScope?.organizationId ||
         session.activeScope?.profileKey !== before.session.activeScope?.profileKey ||
-        session.activeScope?.accountLabel !== before.session.activeScope?.accountLabel) return this.revoke()
+        session.activeScope?.accountLabel !== before.session.activeScope?.accountLabel) return this.accessLost('stale_generation')
       // Only a fresh session read can grant access. A foreground check can reduce it.
       if (!session.capabilities.inspectMaskedText) this.denyDetail()
     } catch {
-      if (!signal.aborted) this.revoke()
+      if (!signal.aborted) this.accessLost('service_unavailable')
     }
   }
 
@@ -132,7 +144,7 @@ export class StudioController {
                   fail?: (fault: ReadFault) => void) {
     const current = this.current
     const view = traceView(request)
-    if (!view || !current?.session.activeScope || !current.session.capabilities.investigate) return
+    if (!view || this.readsDisabled || !current?.session.activeScope || !current.session.capabilities.investigate) return
     if (request.operation === 'details') {
       if (!current.session.capabilities.inspectMaskedText) return this.denyDetail()
       this.workspace.clearDetail()
@@ -156,6 +168,7 @@ export class StudioController {
           body: JSON.stringify(request.body)
         })
         status = response.status
+        if (response.headers.get('X-Studio-Trace-Reads') === 'disabled') return { status, disabled: true }
         if (signal.aborted || status === 401 || (status === 403 && view !== 'detail')) return { status }
         if (status === 429) {
           const header = Number(response.headers.get('Retry-After'))
@@ -170,7 +183,8 @@ export class StudioController {
         // An interrupted success body can be recovered via the last acknowledged cursor.
         return { status: status === 200 ? 502 : status }
       }
-    }, ({ status, body, retryAfterSeconds }, data) => {
+    }, ({ status, body, retryAfterSeconds, disabled }, data) => {
+      if (disabled) return this.accessLost('trace_reads_disabled')
       if (status === 401) return this.accessLost('authentication_required')
       if (status === 403 && request.operation === 'details' && body?.code === 'capability_denied')
         return this.denyDetail()

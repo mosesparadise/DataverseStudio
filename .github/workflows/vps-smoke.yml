@@ -19,5 +19,7 @@ jobs:
           persist-credentials: false
       - name: Build locked .NET 10 image
         run: docker build --pull --tag studio:smoke .
+      - name: Rehearse local alert acknowledgement and failure
+        run: python3 -B deploy/vps/test_alerts.py
       - name: Verify isolated Caddy and application with temporary certificates
         run: bash deploy/vps/smoke.sh studio:smoke

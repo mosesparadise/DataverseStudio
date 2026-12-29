@@ -32,6 +32,11 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) void controller.check()
 })
 window.addEventListener('focus', () => void controller.check())
+// Recheck visible investigations even if the operator never moves focus.
+// The controller skips untouched sessions and shares overlapping checks.
+window.setInterval(() => {
+  if (!document.hidden) void controller.check('periodic')
+}, 30_000)
 
 const callback = location.hash.match(/^#connection-([a-z_]+)$/)
 if (location.hash || location.search) history.replaceState(null, '', '/')

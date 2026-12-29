@@ -240,3 +240,39 @@ test('H09 mismatched detail identity terminates the pending read without replaci
     assert.equal(state.screen?.state, 'connected')
   }
 })
+
+test('H11 a healthy investigation shares overlapping checks and preserves diagnostics', async t => {
+  const { app, state, data } = await connected(t)
+  await app.check('periodic')
+  assert.equal(state.calls.length, 0)
+  state.respond = () => Response.json({ generation, requestRevision: 1, readKind: 'search' })
+  await app.postTrace(search, () => {})
+  const healthy = Promise.withResolvers<Response>()
+  state.respond = () => healthy.promise
+  const pending = [app.check('periodic'), app.check(), app.check()]
+  assert.equal(state.calls.length, 2)
+  healthy.resolve(session(true))
+  await Promise.all(pending)
+  assert.equal(state.invalidations, 0)
+  assert.equal(data.detail, 'masked text')
+  assert.equal(data.selection, traceLogId)
+  assert.equal(data.notes.size, 1)
+  assert.equal(state.terminated, false)
+})
+
+test('H11 an already disabled deployment allows connection controls but no trace requests', async t => {
+  const { app, state } = await connected(t)
+  state.respond = () => {
+    const response = session(true)
+    response.headers.set('X-Studio-Trace-Reads', 'disabled')
+    return response
+  }
+  await app.refresh()
+  await app.check()
+  await app.postTrace(search, unexpected)
+  await app.postTrace(detail, unexpected)
+  await app.check('periodic')
+  assert.deepEqual(state.calls.map(c => c.url), ['/api/v1/session', '/api/v1/session'])
+  assert.equal(app.readsDisabled, true)
+  assert.equal(state.screen?.state, 'connected')
+})
