@@ -93,7 +93,7 @@ public static partial class StudioHost
 
     private static readonly HashSet<string> TraceRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "/api/v1/searches", "/api/v1/investigations", "/api/v1/pages", "/api/v1/details"
+        "/api/v1/searches", "/api/v1/resolve", "/api/v1/investigations", "/api/v1/pages", "/api/v1/details"
     };
 
     private static IResult? CheckPost(HttpRequest request, Deployment deployment, Operator user)

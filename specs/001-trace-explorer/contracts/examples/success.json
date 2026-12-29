@@ -378,6 +378,148 @@
     }
   },
   {
+    "name": "resolve grouped target under the current account",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000003",
+      "correlationId": "10000000-0000-4000-8000-000000000010"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 7,
+      "readRef": "example_link_search_001",
+      "readKind": "search",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000003",
+          "correlationId": "10000000-0000-4000-8000-000000000010",
+          "requestId": "10000000-0000-4000-8000-000000000012",
+          "createdOn": "2026-12-29T09:59:59Z",
+          "depth": 3,
+          "mode": "synchronous",
+          "operationType": "plugin",
+          "typeName": "Warehouse.ValidateAllocation",
+          "pluginStepId": "10000000-0000-4000-8000-000000000033",
+          "message": "Create",
+          "primaryTable": "new_allocation",
+          "executionStart": "2026-12-29T09:59:58.100Z",
+          "executionDurationMs": 30,
+          "hasException": null
+        }
+      ],
+      "exceptionUpdates": [],
+      "retrievedCount": 1,
+      "retrievalState": "complete",
+      "exceptionState": "pending",
+      "captureCoverage": "unknown",
+      "nextCursor": "example_link_cursor_001",
+      "warnings": []
+    }
+  },
+  {
+    "name": "classify grouped target",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_link_cursor_001"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 7,
+      "readRef": "example_link_search_001",
+      "readKind": "search",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [],
+      "exceptionUpdates": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000003",
+          "hasException": true
+        }
+      ],
+      "retrievedCount": 1,
+      "retrievalState": "complete",
+      "exceptionState": "complete",
+      "captureCoverage": "unknown",
+      "nextCursor": null,
+      "warnings": []
+    }
+  },
+  {
+    "name": "resolve isolated target under the current account",
+    "operation": "resolveTrace",
+    "request": {
+      "profileKey": "sales-uat",
+      "organizationId": "10000000-0000-4000-8000-000000000020",
+      "traceLogId": "10000000-0000-4000-8000-000000000077",
+      "correlationId": null
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 8,
+      "readRef": "example_link_search_002",
+      "readKind": "search",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000077",
+          "correlationId": null,
+          "requestId": null,
+          "createdOn": "2026-12-29T09:59:59Z",
+          "depth": 1,
+          "mode": "synchronous",
+          "operationType": "plugin",
+          "typeName": "Orders.Import",
+          "pluginStepId": null,
+          "message": "Update",
+          "primaryTable": "salesorder",
+          "executionStart": null,
+          "executionDurationMs": null,
+          "hasException": null
+        }
+      ],
+      "exceptionUpdates": [],
+      "retrievedCount": 1,
+      "retrievalState": "complete",
+      "exceptionState": "pending",
+      "captureCoverage": "unknown",
+      "nextCursor": "example_link_cursor_002",
+      "warnings": []
+    }
+  },
+  {
+    "name": "classify isolated target",
+    "operation": "readPage",
+    "request": {
+      "cursor": "example_link_cursor_002"
+    },
+    "status": 200,
+    "response": {
+      "generation": "example_generation_002",
+      "requestRevision": 8,
+      "readRef": "example_link_search_002",
+      "readKind": "search",
+      "observedAt": "2026-12-29T10:00:00Z",
+      "rows": [],
+      "exceptionUpdates": [
+        {
+          "traceLogId": "10000000-0000-4000-8000-000000000077",
+          "hasException": false
+        }
+      ],
+      "retrievedCount": 1,
+      "retrievalState": "complete",
+      "exceptionState": "complete",
+      "captureCoverage": "unknown",
+      "nextCursor": null,
+      "warnings": []
+    }
+  },
+  {
     "name": "end live session",
     "operation": "disconnect",
     "status": 204

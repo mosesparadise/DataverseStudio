@@ -262,9 +262,11 @@ function Picker({ session: { profiles, activeScope }, connect }: PickerProps) {
   )
 }
 
-export function Studio(props: StudioProps & { controller: StudioController }) {
-  const [exploring, setExploring] = useState(false)
+export function Studio(props: StudioProps & { controller: StudioController, initialLink?: import('./links.ts').TraceTarget | null }) {
+  const [launch, setLaunch] = useState(props.initialLink)
+  const [exploring, setExploring] = useState(props.state === 'connected' && launch !== undefined)
   function navigate(explore: boolean, target = 'environments') {
+    setLaunch(undefined)
     setExploring(explore)
     requestAnimationFrame(() => {
       const section = document.getElementById(target)
@@ -296,8 +298,11 @@ export function Studio(props: StudioProps & { controller: StudioController }) {
           )}
         </header>
         <main id="environments" tabIndex={-1}>
+          {launch !== undefined && !active && <p role="alert" className="ds-notice">
+            Trace unavailable. Verify your account and environment, then open the link again.
+          </p>}
           {session && active && exploring ?
-            <Explorer canInspect={session.capabilities.inspectMaskedText} controller={props.controller} active={active} environments={() => navigate(false)} /> :
+            <Explorer initialLink={launch} canInspect={session.capabilities.inspectMaskedText} controller={props.controller} active={active} environments={() => navigate(false)} /> :
             session ? (
             <div className="ds-content">
               <div className="ds-heading">

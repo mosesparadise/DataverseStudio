@@ -17,6 +17,7 @@ export type SearchTemplate = Search | {
 }
 
 export type TraceRequest =
+  | { operation: 'resolve', body: import('./links.ts').TraceTarget }
   | { operation: 'searches', body: Search }
   | { operation: 'investigations', body: { searchRef: string, hitId: string } }
   | { operation: 'pages', view: 'search' | 'correlation', revision: number, readRef: string, body: { cursor: string } }
@@ -27,6 +28,7 @@ export type TraceRequest =
 // Treat requests from future UI components as untrusted. No URL or projection override.
 function traceView(request: TraceRequest) {
   switch (request.operation) {
+    case 'resolve':
     case 'searches': return 'search'
     case 'investigations': return 'correlation'
     case 'pages': return request.view === 'search' || request.view === 'correlation' ? request.view : null
@@ -189,6 +191,7 @@ export class StudioController {
   async postTrace(request: TraceRequest, apply: (body: unknown, data: Investigation) => void,
                   fail?: (fault: ReadFault) => void) {
     const current = this.current
+    if (request.operation === 'resolve' && !this.hasFeature('links')) return
     const view = traceView(request)
     if (!view || this.readsDisabled || !current?.session.activeScope || !current.session.capabilities.investigate) return
     if (request.operation === 'details') {

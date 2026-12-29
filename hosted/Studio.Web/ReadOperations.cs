@@ -15,7 +15,7 @@ public static partial class StudioHost
         if (!deployment.EnableTraceReads) ctx.Response.Headers["X-Studio-Trace-Reads"] = "disabled";
         var action = route switch
         {
-            "/api/v1/searches" => "search",
+            "/api/v1/searches" or "/api/v1/resolve" => "search",
             "/api/v1/investigations" => "expand",
             "/api/v1/pages" => "page",
             "/api/v1/details" => "detail",

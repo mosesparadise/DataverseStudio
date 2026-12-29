@@ -71,6 +71,7 @@ public static partial class StudioHost
         var access = Permissions(user, deployment);
         if (!access.Investigate) return RevokeAccess(ctx, user);
 
+        if (route == "/api/v1/resolve" && !deployment.EnableTraceLinks) return Fault(403, "capability_denied");
         var detail = route == "/api/v1/details";
         if (detail && !access.InspectMaskedText) return Fault(403, "capability_denied");
         var revision = request.Headers["X-Request-Revision"].ToString();
@@ -91,6 +92,16 @@ public static partial class StudioHost
         {
             try { query = await ReadTraceQuery(request, route); }
             catch (QueryException failure) { return Fault(400, failure.Code); }
+
+            if (query is TraceQuery.Link link)
+            {
+                // Link identifiers constrain the request. Only the recipient's current
+                // verified connection determines destination, token and permissions.
+                if (!ValidAlias().IsMatch(link.ProfileKey)) return Fault(400, "invalid_request");
+                if (link.ProfileKey != active.Target.Profile.ProfileKey ||
+                    link.OrganizationId != active.Organization.OrganizationId)
+                    return Fault(404, "selection_unavailable");
+            }
 
             if (!deployment.EnableSavedViews && query is TraceQuery.ByTime byTime &&
                 (byTime.Predicates.StepId is not null || byTime.Predicates.MaxDepth is not null))

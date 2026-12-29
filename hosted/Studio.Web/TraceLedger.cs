@@ -54,6 +54,7 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
     {
         internal string Reference { get; } = Handle();
         internal TracePlan Plan { get; } = plan;
+        internal TracePlan? LinkedTarget { get; init; }
         internal string Generation { get; } = generation;
         internal int Revision { get; } = revision;
         internal Guid? Hit { get; } = hit;
@@ -89,7 +90,10 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
                     c.Reference == expand.SearchRef) ?? throw new TraceFailure(409, "stale_read");
                 if (!search.State.Rows.TryGetValue(expand.HitId, out var hit))
                     throw new TraceFailure(404, "selection_unavailable");
-                return new Chain(TracePlan.Expand(hit), generation, revision, hit.TraceLogId, now.AddMinutes(10));
+                return new Chain(TracePlan.Expand(hit), generation, revision, hit.TraceLogId, now.AddMinutes(10))
+                {
+                    LinkedTarget = search.Plan.Query is TraceQuery.Link ? search.Plan : null
+                };
             }
             return new Chain(TracePlan.Search(query), generation, revision, null, now.AddMinutes(10));
         }
@@ -171,6 +175,15 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
         finally { slots.Release(); }
     }
 
+    // An exact link can never yield multiple summary pages. Validate membership
+    // before publishing a search reference or admitting any row to its ledger.
+    private static void RequireLinkedTarget(TracePlan target, SourceBatch batch)
+    {
+        if (batch.Next is not null || batch.ExceptionIds.Length != 0 ||
+            batch.Rows is not [var row] || !target.Matches(row))
+            throw new TraceFailure(404, "selection_unavailable");
+    }
+
     private async Task<(Snapshot, TracePage)> Advance(Chain chain, FetchPage fetch, CancellationToken token)
     {
         var before = chain.State;
@@ -187,11 +200,20 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
             SourceBatch batch;
             try
             {
+                // A saved search reference may outlive the linked execution. Before
+                // expanding, confirm it still belongs to the requested correlation.
+                // An isolated expansion is already a fresh, exact lookup.
+                if (!ids && before.Pages == 0 && chain.LinkedTarget is { } target && chain.Plan.IsolatedId is null)
+                    RequireLinkedTarget(target, await fetch(target, null, false, token));
                 var continuation = state.ProtectedNext is null ? null :
                     new Uri(links.Unprotect(state.ProtectedNext), UriKind.Absolute);
                 batch = await fetch(chain.Plan, continuation, ids, token);
+                if (!ids && chain.Plan.Query is TraceQuery.Link) RequireLinkedTarget(chain.Plan, batch);
+                if (!ids && chain.Plan.IsolatedId.HasValue && chain.LinkedTarget is { } isolated)
+                    RequireLinkedTarget(isolated, batch);
             }
-            catch (TraceFailure failure) when (failure.Status == 404 && !ids && chain.Hit is null)
+            catch (TraceFailure failure) when (failure.Status == 404 && !ids && chain.Hit is null &&
+                chain.Plan.Query is not TraceQuery.Link)
             {
                 throw new TraceFailure(502, "source_failure");
             }
@@ -225,7 +247,9 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
                 foreach (var source in batch.Rows.Take(remaining))
                 {
                     var row = source with { HasException = chain.Plan.ExceptionMatch };
-                    if (!chain.Plan.Matches(row)) throw new TraceFailure(502, "source_failure");
+                    if (!chain.Plan.Matches(row))
+                        throw chain.LinkedTarget is null ? new TraceFailure(502, "source_failure")
+                            : new TraceFailure(404, "selection_unavailable");
                     if (state.Rows.TryGetValue(row.TraceLogId, out var prior))
                     {
                         if (prior != row) state = state with { Changed = true };
@@ -234,7 +258,11 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
                     state = state with { Rows = state.Rows.Add(row.TraceLogId, row) };
                     delivered.Add(row);
                 }
-                if (chain.Hit is Guid hit && !state.Rows.ContainsKey(hit)) warnings.Add("pinned_hit");
+                if (chain.Hit is Guid hit && !state.Rows.ContainsKey(hit))
+                {
+                    if (hard && chain.LinkedTarget is not null) throw new TraceFailure(404, "selection_unavailable");
+                    warnings.Add("pinned_hit");
+                }
                 if (state.Changed) warnings.Add("source_changed");
                 if (hard || pause) warnings.Add("limit_reached");
                 if (repeated && !state.Changed) warnings.Add("source_changed");

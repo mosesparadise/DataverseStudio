@@ -9,9 +9,12 @@ import type { Evidence, TraceRow } from './evidence.ts'
 import type { Graph } from './graph.ts'
 import type { StudioController } from './controller.ts'
 import { DetailInspector } from './DetailInspector.tsx'
+import { CopyLink } from './TraceLinks.tsx'
+import type { ActiveScope } from './types.ts'
 import './results.css'
 
 type Props = {
+  active: ActiveScope
   controller: StudioController
   canInspect: boolean
   graph?: Graph | null
@@ -119,7 +122,7 @@ function Inspector({ row }: { row: TraceRow }) {
   )
 }
 
-export function TraceResults({ controller, canInspect, search, investigation, selected, open, close, graph }: Props) {
+export function TraceResults({ active, controller, canInspect, search, investigation, selected, open, close, graph }: Props) {
   const groups = useMemo(() => group(search.rows, 'correlationId'), [search.rows])
   const hit = selected ? search.rows.find(row => row.traceLogId === selected) : null
   const [focus, setFocus] = useState(false)
@@ -165,6 +168,10 @@ export function TraceResults({ controller, canInspect, search, investigation, se
     const member = investigation?.rows.some(candidate => candidate.traceLogId === row.traceLogId)
     return <>
       <Inspector row={row} />
+      {member && controller.hasFeature('links') && <CopyLink target={{
+        profileKey: active.profileKey, organizationId: active.organizationId,
+        traceLogId: row.traceLogId, correlationId: row.correlationId
+      }} />}
       {!canInspect ? <p className="iv-empty">Your account can view summaries only.</p> :
         !member || !investigation ? <p className="iv-empty">Details require a retrieved investigation row.</p> :
           <DetailInspector key={[investigation.generation, investigation.readRef, row.traceLogId].join(':')}

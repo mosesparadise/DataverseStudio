@@ -1,0 +1,32 @@
+.ds-heading .tl-trigger { margin-left: auto; }
+.ds-heading .tl-trigger[aria-expanded="true"] { color: var(--teal); background: var(--wash); border-color: #89c6bc; }
+.tl-open, .tl-copy, .tl-manual { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; min-width: 0; }
+.tl-open {
+  flex-basis: 100%; order: 1; padding: 12px 16px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+}
+.tl-open label, .tl-manual label {
+  flex: 1 1 260px; min-width: 0; display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: #405568;
+}
+.tl-open input, .tl-manual input {
+  width: 100%; min-width: 0; height: 34px; border: 1px solid #647d8c; border-radius: 6px;
+  color: #192e3b; padding: 0 10px; font: 400 13px var(--fontFamilyBase);
+}
+.tl-open input:focus-visible, .tl-manual input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.tl-open p { flex-basis: 100%; font-size: 12px; }
+.tl-copy { align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); }
+.tl-copy .fui-Button { min-height: 30px; font-size: 12px; }
+.tl-note { display: flex; gap: 5px; color: var(--muted); align-items: start; font-size: 11px; flex: 1 1 210px; }
+.tl-note svg, .tl-feedback { color: var(--teal); }
+.tl-feedback { font-weight: 600; }
+.tl-feedback:empty { position: absolute; }
+.tl-manual { flex-basis: 100%; }
+.tl-manual input { height: 30px; font: 12px 'Liberation Mono', Consolas, monospace; }
+@media (max-width: 540px) {
+  .ds-heading .tl-trigger { margin-left: 0; }
+  .tl-open label { flex-basis: 100%; }
+}
+@container (max-width: 470px) {
+  .tl-copy { padding-inline: 12px; }
+  .tl-manual label { flex-basis: 100%; }
+}

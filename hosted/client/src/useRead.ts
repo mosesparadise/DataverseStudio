@@ -65,6 +65,10 @@ export function useRead(controller: StudioController, view: 'search' | 'correlat
 
   return {
     job,
+    restore(request: Start, evidence: Evidence, hit?: TraceRow) {
+      stop()
+      setJob({ request, evidence, hit, running: false })
+    },
     start(request: Start, hit?: TraceRow) { void run({ request, hit, running: true, evidence: null }) },
     cancel() {
       stop()
