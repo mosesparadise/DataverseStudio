@@ -35,9 +35,16 @@ function useWait(until?: number) {
   return Math.max(0, Math.ceil(((until ?? 0) - Math.max(now, Date.now())) / 1000))
 }
 
+// Keep keyboard focus local when the last transient progress action goes away.
+function progressAction(node: HTMLSpanElement | null) {
+  if (node) return () => {
+    if (node.contains(document.activeElement)) node.closest('section')?.focus()
+  }
+}
+
 function Progress({ title, read, search, wait }: { title: string, read: Read, search: Read, wait: number }) {
   const { job, resume, restart, cancel } = read
-  if (!job) return null
+  if (!job) return <section className="ds-sr"><div role="status" aria-atomic="true" /></section>
   const { evidence, running, cancelled, status } = job
   const warnings = evidence?.warnings ?? []
   const partial = cancelled || status !== undefined || evidence?.retrievalState === 'partial' ||
@@ -46,27 +53,29 @@ function Progress({ title, read, search, wait }: { title: string, read: Read, se
   const canResume = !!evidence?.nextCursor && ![409, 410, 422].includes(status ?? 0)
   const label = running ? pending && evidence.retrievalState === 'complete' ? 'Checking exceptions' : 'Reading' :
     partial ? 'Partial' : evidence?.retrievalState === 'empty' ? 'Empty' : 'Complete'
-  return <section className={'te-progress' + (partial ? ' te-partial' : '')} aria-label={title + ' progress'}>
-    <div role="status">
+  return <section tabIndex={-1} className={'te-progress' + (partial ? ' te-partial' : '')} aria-label={title + ' progress'}>
+    <div role="status" aria-atomic="true">
       {running ? <Spinner size="tiny" /> : partial ? <Warning20Regular /> : <CheckmarkCircle20Regular />}
       <strong>{title} · {label}</strong>
       {evidence && <>
-        <span>{evidence.retrievedCount.toLocaleString()} distinct {evidence.retrievedCount === 1 ? 'row' : 'rows'}</span>
-        <span>Exceptions {evidence.exceptionState}</span>
-        <span>Updated {evidence.observedAt.slice(11, 19)} UTC</span>
+        <span>&nbsp;{evidence.retrievedCount.toLocaleString()} distinct {evidence.retrievedCount === 1 ? 'row' : 'rows'}</span>
+        <span>&nbsp;Exceptions {evidence.exceptionState}</span>
+        <span>&nbsp;Updated {evidence.observedAt.slice(11, 19)} UTC</span>
       </>}
-      {cancelled && <span>Cancelled</span>}
-      {warnings.includes('limit_reached') && <span>Read limit reached</span>}
-      {warnings.includes('source_changed') && <span>Source changed during the read</span>}
-      {warnings.includes('classification_incomplete') && <span>Unconfirmed exceptions remain unknown</span>}
-      {status !== undefined && <span>{faults[status] ?? 'Could not finish the read.'}</span>}
-      {wait > 0 && job.retryAt && <span>Try again in {wait} s</span>}
+      {cancelled && <span>&nbsp;Cancelled</span>}
+      {warnings.includes('limit_reached') && <span>&nbsp;Read limit reached</span>}
+      {warnings.includes('source_changed') && <span>&nbsp;Source changed during the read</span>}
+      {warnings.includes('classification_incomplete') && <span>&nbsp;Unconfirmed exceptions remain unknown</span>}
+      {status !== undefined && <span>&nbsp;{faults[status] ?? 'Could not finish the read.'}</span>}
     </div>
-    {running || (status === 429 && wait > 0) ?
-      <Button size="small" onClick={cancel}>Cancel</Button> :
-      partial && <Button size="small" disabled={wait > 0}
-        onClick={status === 409 ? search.restart : canResume ? resume : restart}>
-        {canResume ? 'Resume' : 'Restart'}</Button>}
+    {wait > 0 && job.retryAt && <span role="timer">Try again in {wait} s</span>}
+    {(running || partial) && <span ref={progressAction}>
+      {running || (status === 429 && wait > 0) ?
+        <Button size="small" onClick={cancel}>Cancel</Button> :
+        <Button size="small" disabled={wait > 0}
+          onClick={status === 409 ? search.restart : canResume ? resume : restart}>
+          {canResume ? 'Resume' : 'Restart'}</Button>}
+    </span>}
   </section>
 }
 
@@ -115,7 +124,7 @@ export function Explorer({ controller, active, canInspect, environments }: {
     }} />
     {query?.operation === 'searches' && <p className="te-scope">{scopeLabel(query.body)}</p>}
     {wait > 0 && !search.job?.retryAt && !investigation.job?.retryAt &&
-      <p role="status">Dataverse is throttling reads. Try again in {wait} s</p>}
+      <p role="status">Dataverse is throttling reads. <span role="timer">Try again in {wait} s</span></p>}
     <div className="te-status">
       <Progress title="Search" read={original} search={original} wait={wait} />
       <Progress title="Investigation" read={investigation} search={original} wait={wait} />

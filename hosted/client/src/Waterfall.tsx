@@ -93,7 +93,8 @@ const WaterfallRow = memo(function WaterfallRow({ row, match, pending, waiting, 
 
   return (
     <button type="button" className="wf-row" data-testid="investigation-row" data-trace-id={id}
-      aria-label={description} title={description} aria-pressed={selected} onClick={() => select(id)}
+      aria-description={[row.executionStart ? prettyUtc(row.executionStart) : 'Start unknown', id].join(' · ')}
+      title={description} aria-pressed={selected} onClick={() => select(id)}
       data-match={match} data-exception={exception} data-mode={row.mode}>
       <span className="wf-label">
         <strong>{name}</strong>
@@ -111,10 +112,10 @@ const WaterfallRow = memo(function WaterfallRow({ row, match, pending, waiting, 
             width: (span ? duration / span * 100 : 0) + '%'
           }} />
           <span className="wf-offset" style={{ left: (span ? offset / span * 100 : 0) + '%' }}
-            data-end={span > 0 && offset > span / 2}>+{milliseconds(offset)}</span>
+            data-end={span > 0 && offset > span / 2}><span className="ds-sr">Start </span>+{milliseconds(offset)}</span>
         </> : <span className="wf-empty">{unavailable}</span>}
       </span>
-      <strong className="wf-duration">{durationLabel}</strong>
+      <strong className="wf-duration"><span className="ds-sr">Duration </span>{durationLabel}</strong>
     </button>
   )
 })
