@@ -1,0 +1,8 @@
+.sr-bar, .sr-bar > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.sr-bar {
+  justify-content: space-between; color: #3b5369; font-size: 12px; font-variant-numeric: tabular-nums;
+  margin: 10px 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+}
+.sr-bar strong { color: #153648; font-size: 13px; }
+.sr-bar button { color: #075d55; font-size: 13px; }
+.sr-pivot { font-size: 13px; color: #214e50; margin: 10px 0; overflow-wrap: anywhere; }

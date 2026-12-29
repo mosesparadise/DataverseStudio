@@ -306,7 +306,7 @@ export function Studio(props: StudioProps & { controller: StudioController, init
             Trace unavailable. Verify your account and environment, then open the link again.
           </p>}
           {session && active && exploring ?
-            <Explorer initialLink={launch} entries={bookmarks} update={setBookmarks}
+            <Explorer environment={current?.label ?? active.profileKey} initialLink={launch} entries={bookmarks} update={setBookmarks}
               canInspect={session.capabilities.inspectMaskedText} controller={props.controller} active={active} environments={() => navigate(false)} /> :
             session ? (
             <div className="ds-content">

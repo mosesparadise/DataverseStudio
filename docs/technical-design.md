@@ -264,6 +264,8 @@ Never derive transaction success rates from missing text or an exception-only ca
 
 Explorer KPIs use matching rows. Analytics uses all loaded rows for the current demo environment or the last connected query. Correlation expansion remains independent. For the hosted product, carry a snapshot reference and original predicate into a report drill-down. Label local refinement separately. Compare only groups in one authorized scope and indicate incomplete sides.
 
+The [hosted report and independent reference](../specs/001-trace-explorer/phase-5/t24.md) keep the submitted query and search snapshot separate from the expansion. Opening matches selects a local subset of the original hits. Returning restores the interval, measure, sort and focus. A new search replaces the report. The independent `Studio:EnableAnalytics` switch does not grant any extra data access.
+
 Trend lines use 16 equal UTC buckets based on execution start with creation as fallback. Count distinct known IDs within each bucket. A group can occur in several buckets. Compute the period total directly. For stock, merge complete overlapping intervals to obtain 220 ms of covered time. Subtract from the 225 ms window to obtain 5 ms uncovered.
 
 ### Filter lifecycle

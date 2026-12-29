@@ -21,6 +21,7 @@ type Props = {
   controller: StudioController
   canInspect: boolean
   graph?: Graph | null
+  matches?: TraceRow[]
   search: Evidence
   investigation: Evidence | null
   selected: string | null
@@ -125,9 +126,9 @@ function Inspector({ row }: { row: TraceRow }) {
   )
 }
 
-export function TraceResults({ entries, update, active, controller, canInspect, search, investigation, selected, open, close, graph }: Props) {
-  const groups = useMemo(() => group(search.rows, 'correlationId'), [search.rows])
-  const hit = selected ? search.rows.find(row => row.traceLogId === selected) : null
+export function TraceResults({ entries, update, active, controller, canInspect, search, matches = search.rows, investigation, selected, open, close, graph }: Props) {
+  const groups = useMemo(() => group(matches, 'correlationId'), [matches])
+  const hit = selected ? matches.find(row => row.traceLogId === selected) : null
   const [focus, setFocus] = useState(false)
   const [pane, setPane] = useState('investigation')
   const [width, setWidth] = useState(318)
