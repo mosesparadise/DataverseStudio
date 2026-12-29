@@ -28,6 +28,14 @@ public class OperatorSessionTests
         using var client = Client(host);
         using var challenge = await client.GetAsync("/auth/login");
         Assert.Equal(HttpStatusCode.Redirect, challenge.StatusCode);
+        var login = Assert.Single(challenge.Headers.GetValues("Set-Cookie"),
+            h => h.StartsWith("__Host-dvstudio-login=", StringComparison.Ordinal));
+        Assert.Contains("; secure", login, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; httponly", login, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; samesite=lax", login, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; path=/", login, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; max-age=300", login, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("; domain=", login, StringComparison.OrdinalIgnoreCase);
         var redirect = Assert.IsType<Uri>(challenge.Headers.Location);
         Assert.Equal(LoginUrl, redirect.GetLeftPart(UriPartial.Path));
         var query = QueryHelpers.ParseQuery(redirect.Query);
