@@ -1,8 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@fluentui/react-components'
+import { Investigation } from './Investigation.tsx'
+import { Divider } from './Divider.tsx'
 import {
-  ArrowLeft16Regular, ArrowNext16Regular, CheckmarkCircle16Regular, ChevronRight16Regular,
-  DismissCircle16Regular, Layer20Regular, Pin16Regular, QuestionCircle16Regular, Search24Regular,
+  CheckmarkCircle16Regular, ChevronRight16Regular,
+  DismissCircle16Regular, Layer20Regular, QuestionCircle16Regular, Search24Regular,
 } from '@fluentui/react-icons'
 import type { Evidence, TraceRow } from './evidence.ts'
 import type { Graph } from './graph.ts'
@@ -98,6 +99,8 @@ function Inspector({ row }: { row: TraceRow }) {
       <div className="tr-line"><span className="ds-kicker">Execution summary</span><ExceptionMark row={row} /></div>
       <h3>{name(row)}</h3>
       <dl>
+        <div className="tr-wide"><dt>Request ID</dt><dd><code>{row.requestId ?? 'Unknown'}</code></dd></div>
+        <div className="tr-wide"><dt>Correlation ID</dt><dd><code>{row.correlationId ?? 'Isolated'}</code></dd></div>
         <div><dt>Message</dt><dd>{row.message ?? 'Unknown'}</dd></div>
         <div><dt>Primary table</dt><dd>{row.primaryTable ?? 'Unknown'}</dd></div>
         <div><dt>Operation type</dt><dd>{kind[row.operationType]}</dd></div>
@@ -113,96 +116,21 @@ function Inspector({ row }: { row: TraceRow }) {
   )
 }
 
-function Investigation({ hits, hit, investigation, close, graph }: {
-  graph?: Graph | null
-  hits: TraceRow[], hit: TraceRow, investigation: Evidence | null, close: Props['close']
-}) {
-  const [inspected, inspect] = useState(hit.traceLogId)
-  const buttons = useRef(new Map<string, HTMLButtonElement>())
-  const panel = useRef<HTMLElement>(null)
-  const { matchIds, pinned, groups, byId, matches } = useMemo(() => {
-    const matchIds = new Set(hits.map(row => row.traceLogId))
-    const rows = investigation?.rows ?? []
-    const byId = new Map(rows.map(row => [row.traceLogId, row]))
-    const pinned = hits.filter(row => !byId.has(row.traceLogId))
-    for (const row of pinned) byId.set(row.traceLogId, row)
-    const groups = group([...pinned, ...rows], 'requestId')
-    const matches = groups.flatMap(([, rows]) => rows.filter(row => matchIds.has(row.traceLogId)))
-    return { matchIds, pinned: new Set(pinned.map(row => row.traceLogId)), groups, byId, matches }
-  }, [hits, investigation])
-  const current = byId.get(inspected)
-  useLayoutEffect(() => {
-    panel.current?.focus({ preventScroll: true })
-    panel.current?.scrollIntoView({ block: 'nearest' })
-    buttons.current.get(hit.traceLogId)?.scrollIntoView({ block: 'nearest' })
-  }, [hit.traceLogId])
-
-  function nextMatch() {
-    const index = matches.findIndex(row => row.traceLogId === inspected)
-    const next = matches[(index + 1) % matches.length]
-    inspect(next.traceLogId)
-    buttons.current.get(next.traceLogId)?.scrollIntoView({ block: 'nearest' })
-  }
-
-  return (
-    <section className="tr-panel tr-investigation" data-testid="investigation" aria-label="Investigation" tabIndex={-1}
-      ref={panel} onKeyDown={event => { if (event.key === 'Escape') close() }}>
-      <header className="tr-invest-head">
-        <div className="tr-line">
-          <Button appearance="subtle" icon={<ArrowLeft16Regular />} onClick={close}>Back to results</Button>
-          <Button size="small" icon={<ArrowNext16Regular />} onClick={nextMatch}
-            disabled={matches.length === 1 && inspected === hit.traceLogId}>Next match</Button>
-        </div>
-        <h2>{hit.correlationId ? 'Correlation investigation' : 'Isolated trace'}</h2>
-        {hit.correlationId ? <code>{hit.correlationId}</code> : <p>No usable correlation ID was recorded.</p>}
-        <div className="tr-meta">
-          <span><b>{matchIds.size}</b> original {matchIds.size === 1 ? 'match' : 'matches'}</span>
-          <span><b>{byId.size - matchIds.size}</b> context rows</span>
-          <span><b>{groups.filter(([, rows]) => rows[0].requestId !== null).length}</b> request IDs</span>
-        </div>
-        {graph && <div className="tr-meta" role="status">
-          <span>Observed span <b>{duration(graph.metrics.spanMs)}</b></span>
-          <span>Covered <b>{duration(graph.coveredMs)}</b></span>
-          <span>Uncovered <b>{duration(graph.gapMs)}</b></span>
-          <span>Summed durations <b>{duration(graph.sumMs)}</b></span>
-        </div>}
-        {graph === null && <p role="status">Timing analysis unavailable. Trace summaries are still accessible.</p>}
-        {pinned.size > 0 && <p className="tr-pin-note">
-          <Pin16Regular />Pinned matches come from the search and are missing from the investigation so far.
-        </p>}
-      </header>
-      <div className="tr-executions" role="region" aria-label="Executions by request" tabIndex={0}>
-        {groups.map(([key, rows]) => (
-          <section key={key}>
-            <h3 className="tr-request">Request ID <code>{rows[0].requestId ?? 'Unknown'}</code></h3>
-            {rows.map(row => {
-              const id = row.traceLogId
-              const match = matchIds.has(id)
-              return (
-                <button type="button" key={id} className="tr-row" data-testid="investigation-row"
-                  data-match={match} aria-pressed={inspected === id}
-                  ref={node => { if (node) buttons.current.set(id, node); else buttons.current.delete(id) }}
-                  onClick={() => inspect(id)}>
-                  <span className="tr-tags">
-                    <span className="tr-badge">{match ? 'Original match' : 'Context'}</span>
-                    {pinned.has(id) && <span className="tr-pin">Pinned</span>}
-                    <code title={id}>{shortId(id)}</code>
-                  </span>
-                  <Execution row={row} />
-                </button>
-              )
-            })}
-          </section>
-        ))}
-      </div>
-      {current && <Inspector row={current} />}
-    </section>
-  )
-}
-
 export function TraceResults({ search, investigation, selected, open, close, graph }: Props) {
   const groups = useMemo(() => group(search.rows, 'correlationId'), [search.rows])
   const hit = selected ? search.rows.find(row => row.traceLogId === selected) : null
+  const [focus, setFocus] = useState(false)
+  const [pane, setPane] = useState('investigation')
+  const [width, setWidth] = useState(318)
+  const [available, setAvailable] = useState(1024)
+  const stage = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setAvailable(Math.floor(entry.contentRect.width)))
+    observer.observe(stage.current!)
+    return () => observer.disconnect()
+  }, [])
+  const max = Math.max(280, Math.min(650, available - 530))
+  const size = Math.min(width, max)
   const list = useRef<HTMLDivElement>(null)
   const last = useRef<{ button: HTMLButtonElement, offset: number } | null>(null)
   const [previous, setPrevious] = useState<string | null>(null)
@@ -218,6 +146,8 @@ export function TraceResults({ search, investigation, selected, open, close, gra
       }
       return
     }
+    setFocus(false)
+    setPane('investigation')
     if (!last.current || !list.current) return
     const { button, offset } = last.current
     if (button.isConnected) {
@@ -229,8 +159,13 @@ export function TraceResults({ search, investigation, selected, open, close, gra
   }, [selected])
 
   return (
-    <div className="tr-stage">
-      <div className="tr-split" data-open={!!hit}>
+    <div className="tr-stage" ref={stage} data-pane={pane} data-focus={!!hit && focus}>
+      {hit && !focus && <div className="iv-mobile iv-modes" role="group" aria-label="Workspace panes">
+        <button aria-pressed={pane === 'groups'} onClick={() => setPane('groups')}>Groups</button>
+        <button aria-pressed={pane === 'investigation'} onClick={() => setPane('investigation')}>Investigation</button>
+      </div>}
+      <div className="tr-split" data-open={!!hit}
+        style={{ '--iv-list': size + 'px' } as React.CSSProperties}>
         <section className="tr-panel tr-search" aria-label="Trace results">
           <header className="tr-line tr-search-head">
             <Layer20Regular /><h2>Trace results</h2>
@@ -251,7 +186,8 @@ export function TraceResults({ search, investigation, selected, open, close, gra
                       'Duration ' + duration(row.executionDurationMs), 'Exception ' + exception(row)].join(', ')}
                     aria-pressed={row.traceLogId === (selected ?? previous)} onClick={event => {
                       last.current = { button: event.currentTarget, offset: list.current?.scrollTop ?? 0 }
-                      open(row.traceLogId)
+                      setPane('investigation')
+                      if (selected !== row.traceLogId) open(row.traceLogId)
                     }}>
                     <Execution row={row} search />
                     <ChevronRight16Regular />
@@ -261,7 +197,8 @@ export function TraceResults({ search, investigation, selected, open, close, gra
             ))}
           </div>
         </section>
-        {hit && <Investigation graph={graph} key={hit.traceLogId} hit={hit} investigation={investigation} close={close}
+        {hit && <Divider label="Results width" min={280} max={max} value={size} onChange={setWidth} />}
+        {hit && <Investigation focus={focus} setFocus={setFocus} inspector={row => <Inspector row={row} />} graph={graph} key={hit.traceLogId} hit={hit} investigation={investigation} close={close}
           hits={groups.find(([, rows]) => rows.includes(hit))![1]} />}
       </div>
     </div>

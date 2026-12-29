@@ -1,0 +1,128 @@
+/* The investigation scrollport contains both axes. Keep the header and labels
+   readable when panning the elapsed-time axis. */
+.wf {
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.wf-head, .wf-row {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: var(--wf-labels) minmax(0, 1fr) 78px;
+  background: var(--wf-bg);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  padding: 0;
+}
+.wf-head {
+  --wf-bg: #f4f7fa;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  min-height: 36px;
+}
+.wf-heading, .wf-label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--wf-bg);
+  text-align: left;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+}
+.wf-heading, .wf-heading > span, .wf-meta { display: flex; align-items: center; }
+.wf-heading { justify-content: space-between; padding-left: 12px; }
+.wf-heading > span { flex-wrap: wrap; gap: 1px 8px; padding: 5px 0; }
+.wf-heading strong, .wf-duration { color: #394d63; font-weight: 600; }
+.wf .iv-divider { align-self: stretch; min-height: 28px; margin-right: -5px; }
+.wf-axis, .wf-track { position: relative; margin: 0 6px 0 12px; }
+.wf-axis span {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 10.5px;
+}
+.wf-axis span:last-child { transform: translate(-100%, -50%); }
+.wf-axis span:first-child { transform: translateY(-50%); }
+.wf-duration { align-self: center; padding-right: 12px; text-align: right; }
+.wf-row {
+  --wf-bg: var(--surface);
+  --wf-fill: #a7ded1;
+  --wf-stroke: #3b9686;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-margin-top: 60px;
+}
+.wf-row:hover { --wf-bg: #f4faf9; }
+.wf-row[aria-pressed="true"] { --wf-bg: #e8f6f3; }
+.wf-row[aria-pressed="true"] .wf-label { box-shadow: inset 3px 0 #087f70; }
+.ds-shell .wf-row:focus-visible { outline: 2px solid #3577d4; outline-offset: -2px; }
+.wf-row:focus-visible .wf-label { outline: 2px solid #3577d4; outline-offset: -2px; }
+.wf-label { padding: 8px 10px 8px 12px; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.wf-label strong {
+  color: #23303f;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.wf-meta { flex-wrap: wrap; gap: 3px 7px; font-size: 10.5px; }
+.wf-match {
+  color: #445972;
+  background: #edf2f7;
+  padding: 1px 5px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.wf-row[data-match="true"] .wf-match { background: #c7eee5; color: #065e51; }
+.wf-row[data-exception="yes"] { --wf-fill: #f3ada8; --wf-stroke: #cd6466; }
+.wf-row[data-exception="yes"] .wf-exception { color: #a52a37; font-weight: 600; }
+.wf-row[data-exception="unknown"] { --wf-fill: #c5d5df; --wf-stroke: #7893a6; }
+.wf-track {
+  background-image: linear-gradient(90deg, #dbe5ec 1px, transparent 1px);
+  background-size: var(--wf-grid) 100%;
+  box-shadow: inset -1px 0 #dbe5ec;
+}
+.wf-bar {
+  position: absolute;
+  top: calc(50% - 14px);
+  height: 14px;
+  min-width: 2px;
+  border: 1px solid var(--wf-stroke);
+  border-radius: 4px;
+  background: var(--wf-fill);
+}
+.wf-row[data-mode="asynchronous"] .wf-bar {
+  background-image: repeating-linear-gradient(130deg, transparent 0 5px, #ffffff85 5px 8px);
+  border-style: dashed;
+}
+.wf-bar[data-point="true"] { min-width: 4px; transform: translateX(-50%); }
+.wf-offset, .wf-empty {
+  position: absolute;
+  top: calc(50% + 4px);
+  background: var(--wf-bg);
+  color: #425b70;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.wf-offset[data-end="true"] { transform: translateX(-100%); }
+.wf-empty { top: 50%; transform: translateY(-50%); }
+.wf[data-stacked="true"] :is(.wf-head, .wf-row) { grid-template-columns: minmax(0, 1fr) 78px; }
+.wf[data-stacked="true"] :is(.wf-heading, .wf-label) {
+  grid-column: 1 / -1;
+  width: var(--wf-labels);
+  border: 0;
+  padding-bottom: 2px;
+}
+.wf[data-stacked="true"] .wf-axis { min-height: 26px; }
+.wf[data-stacked="true"] .wf-track { min-height: 46px; }
+@media (forced-colors: active) {
+  .wf-bar { forced-color-adjust: none; border-color: CanvasText; background: CanvasText; }
+  .wf-row[aria-pressed="true"] .wf-label { border-inline-start: 3px solid Highlight; }
+}
