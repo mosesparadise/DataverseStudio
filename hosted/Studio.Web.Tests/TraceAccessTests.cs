@@ -18,14 +18,15 @@ public partial class ConnectionTests
     private const string Investigation = "synthetic-example-read-01";
 
     private static async Task<HttpClient> Connected(WebApplication host, SyntheticServices upstream,
-        string account, bool masked)
+        string account, bool masked, string profile = Sales)
     {
-        var challenge = await Begin(host, upstream, account, Sales);
+        var challenge = await Begin(host, upstream, account, profile);
         using var callback = await challenge.Submit(host);
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
         var browser = Client(host, IssuedCookie(callback));
         using var session = await browser.GetAsync(Session);
         using var json = JsonDocument.Parse(await session.Content.ReadAsStringAsync());
+        Assert.Equal(profile, json.RootElement.GetProperty("activeScope").GetProperty("profileKey").GetString());
         var caps = json.RootElement.GetProperty("capabilities");
         Assert.True(caps.GetProperty("investigate").GetBoolean());
         Assert.Equal(masked, caps.GetProperty("inspectMaskedText").GetBoolean());

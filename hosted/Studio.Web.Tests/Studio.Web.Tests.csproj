@@ -11,6 +11,7 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <None Include="../Studio.Catalog.Tests/catalog.fixture.json" Link="catalog.fixture.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../specs/001-trace-explorer/phase-2/reference.json" Link="reference.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

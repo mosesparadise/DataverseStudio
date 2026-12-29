@@ -380,3 +380,101 @@ test('invalid exact IDs stay local and a valid ID bypasses the time window and p
     await expect(select(page, order)).toBeVisible()
     expect(calls.map(call => call.body)).toEqual([{ kind: 'traceLogId', id: order.traceLogId }])
   })
+
+test('C08 interrupted exception classification keeps three confirmations and one unknown',
+  async ({ page, baseURL }) => {
+    const nextCursor = 'opaque_classification_002'
+    const calls = await open(page, baseURL!,
+      result(correlation.map(row => ({ ...row, hasException: null })), {
+        exceptionState: 'pending', nextCursor: cursor,
+      }),
+      result([], {
+        retrievedCount: 4, exceptionState: 'pending', nextCursor,
+        exceptionUpdates: [hit, stock, availability].map(({ traceLogId }) => ({ traceLogId, hasException: true })),
+      }),
+      result([], { retrievedCount: 4, exceptionState: 'partial', warnings: ['classification_incomplete'] }))
+    await exact(page, 'correlationId')
+    const progress = page.getByRole('region', { name: 'Search progress' })
+    await expect(progress).toContainText('Search · Partial')
+    await expect(progress).toContainText('4 distinct rows')
+    await expect(progress).toContainText('Unconfirmed exceptions remain unknown')
+    for (const row of [hit, stock, availability]) await expect(select(page, row)).toContainText('Exception yes')
+    await expect(select(page, order)).toContainText('Exception unknown')
+    await expect(matches(page)).not.toContainText('Exception no')
+    expect(calls.slice(1)).toEqual([cursor, nextCursor].map(value =>
+      ({ route: 'pages', revision: calls[0].revision, body: { cursor: value } })))
+    await page.screenshot({ path: 'test-results/trace-partial.png', fullPage: true })
+  })
+
+test('H05 a late context row appears only on a fresh expansion and never changes the two request hits',
+  async ({ page, baseURL }) => {
+    const late = {
+      ...availability, traceLogId: '60000000-0000-4000-8000-000000000005',
+      requestId: '60000000-0000-4000-8000-000000000006', typeName: 'Warehouse.NotifyPlanner',
+      createdOn: '2026-12-29T10:00:20Z', executionStart: '2026-12-29T10:00:19Z',
+      mode: 'asynchronous', hasException: false,
+    }
+    const observedAt = '2026-12-29T10:01:00Z'
+    const calls = await open(page, baseURL!, result([hit, notice]), expansion(correlation),
+      expansion([late, ...correlation], { readRef: 'opaque_synthetic_investigation_002', observedAt }))
+    await exact(page, 'requestId')
+    await select(page).click()
+    await expect(items(page)).toHaveCount(4)
+    await page.clock.setFixedTime(new Date(observedAt))
+    await expect(investigation(page)).not.toContainText(late.typeName)
+    expect(calls).toHaveLength(2)
+    await button(page, 'Back to results').click()
+    await select(page).click()
+    await expect(items(page)).toHaveCount(5)
+    const arrival = items(page).filter({ hasText: late.typeName })
+    await expect(arrival).toContainText('Context')
+    await arrival.click()
+    await expect(page.getByRole('region', { name: 'Execution summary' })).toContainText(late.traceLogId)
+    await expect(items(page).filter({ hasText: 'Original match' })).toHaveCount(1)
+    await expect(items(page).filter({ hasText: hit.typeName })).toContainText('Original match')
+    await button(page, 'Back to results').click()
+    await expect(matches(page).getByRole('button')).toHaveCount(2)
+    for (const row of [hit, notice]) await expect(matches(page).getByRole('button', { name: row.traceLogId })).toHaveCount(1)
+    expect(calls.map(c => c.route)).toEqual(['searches', 'investigations', 'investigations'])
+    expect(calls[2].body).toEqual(calls[1].body)
+    expect(calls[2].revision).toBeGreaterThan(calls[1].revision)
+  })
+
+test('H06 a 120 second throttle then a missing hit requires explicit restart and never substitutes a sibling',
+  async ({ page, baseURL }) => {
+    await page.clock.install({ time: new Date(now) })
+    const calls = await open(page, baseURL!, result([hit, notice]),
+      expansion([stock], { retrievalState: 'loading', nextCursor: cursor }),
+      fault(429, 'throttled'), fault(404, 'selection_unavailable'),
+      expansion(correlation, { readRef: 'opaque_synthetic_investigation_002', observedAt: '2026-12-29T10:02:00Z' }))
+    await exact(page, 'requestId')
+    await select(page).click()
+    const progress = page.getByRole('region', { name: 'Investigation progress' })
+    await expect(progress).toContainText('Try again in 120 s')
+    await expect(items(page).filter({ hasText: stock.typeName })).toContainText('Context')
+    // open() pins Date to the fixture window. Advance Date and dispatch the due interval together.
+    await page.clock.setFixedTime(new Date(Date.parse(now) + 119_000))
+    await page.clock.fastForward(119_000)
+    await expect(progress).toContainText('Try again in 1 s')
+    await expect(button(page, 'Search')).toBeDisabled()
+    await expect(button(page, 'Resume')).toHaveCount(0)
+    expect(calls).toHaveLength(3)
+    await page.clock.setFixedTime(new Date(Date.parse(now) + 120_000))
+    await page.clock.fastForward(1000)
+    await button(page, 'Resume').click()
+    await expect(progress).toContainText('Selected trace unavailable')
+    await expect(items(page)).toHaveCount(1)
+    await expect(items(page)).toContainText('Pinned')
+    await expect(items(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('region', { name: 'Execution summary' })).toContainText(hit.traceLogId)
+    expect(calls[3]).toEqual({ route: 'pages', body: { cursor }, revision: calls[1].revision })
+    expect(calls[3]).toEqual(calls[2])
+    await button(page, 'Restart').click()
+    await expect(progress).toContainText('Investigation · Complete')
+    await expect(items(page)).toHaveCount(4)
+    await expect(items(page).filter({ hasText: hit.typeName })).not.toContainText('Pinned')
+    await expect(investigation(page)).not.toContainText(notice.typeName)
+    expect(calls[4].body).toEqual({ searchRef: readRef, hitId: hit.traceLogId })
+    expect(calls[4].revision).toBeGreaterThan(calls[1].revision)
+    expect(calls).toHaveLength(5)
+  })

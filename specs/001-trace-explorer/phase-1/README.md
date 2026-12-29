@@ -1,6 +1,6 @@
 # Dataverse Studio · G1 review packet
 
-**Decision pending.** [G0](../phase-0/README.md) approved the v4 baseline and an external Linux VPS. The project owner authorized synthetic testing while infrastructure is pending. The hosted application supports connection management. The [v4 prototype](../../../v4/README.md) remains the correlation reference. No live test results or release approval are recorded here.
+**Decision pending.** [G0](../phase-0/README.md) approved the v4 baseline and an external Linux VPS. The project owner authorized synthetic testing while infrastructure is pending. Phase 1 delivered hosted connection management. The [v4 prototype](../../../v4/README.md) remains the correlation reference. No live test results or release approval are recorded here.
 
 ## What is ready for review
 
@@ -26,4 +26,4 @@ Reproduce the [service and client suites](../../../hosted/README.md). The Phase 
 | Security reviewer | Reviewer, date, denial and sanitized network references, approved field list, masking and retention decisions |
 | G1 | Pass or hold, review date, unresolved risks and conditions |
 
-**Next phase.** [Phase 2](../../../docs/implementation-plan.md#5-phase-2-search-and-complete-correlation-reads) requires G1, the approved summary projection, two stable datasets and an independent comparison query. Record the reference interval and treatment of late or expired rows before T09.
+**Next phase.** The owner authorized [Phase 2 synthetic engineering](../phase-2/README.md) while provisioning is pending. Live Phase 2 verification requires G1, the approved summary projection, two stable datasets and an independent comparison query. Record the reference interval and treatment of late or expired rows before testing live.
