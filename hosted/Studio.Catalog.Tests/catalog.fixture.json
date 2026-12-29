@@ -13,6 +13,13 @@
       "operatorIds": [
         "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "investigatorIds": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "maskedReaderIds": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
       ]
     },
     {
@@ -26,6 +33,9 @@
       "clientId": "22222222-2222-4222-8222-222222222222",
       "credentialRef": "pilot-certificate",
       "operatorIds": [
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+      ],
+      "investigatorIds": [
         "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
       ]
     }

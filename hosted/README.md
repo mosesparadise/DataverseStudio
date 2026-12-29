@@ -66,3 +66,9 @@ npm run browser
 The tests run a private Vite preview on loopback port 4173. Set `CHROMIUM_PATH` to an installed Chromium executable to use it instead of Playwright's downloaded browser. Vite preview serves static files only. A test route supplies each synthetic session. Use the [VPS container](../deploy/vps/README.md) to run the complete service. For a local .NET publish, copy the contents of `hosted/client/dist` into the published `wwwroot` directory before starting the application.
 
 Choose an environment by tenant, type or label. Confirm the account, organization, production designation and current tracing setting on the connection panel. A different Microsoft account requires a fresh selection. Disconnect ends Studio access in all tabs of this browser profile. Use different browser profiles for concurrent identities. Trace search and inspection have separate delivery gates.
+
+## T08 · Server permissions
+
+Each catalog profile needs explicit `operatorIds` for visibility and `investigatorIds` for activation. Only a subset of investigators may have `maskedReaderIds`. Missing optional grants deny the corresponding capability. Migrate the private catalog and restart Studio after any permission change. The delegated user also needs current Dataverse trace access. See the [field, masking and denial report](../specs/001-trace-explorer/phase-1/t08.md).
+
+A browser that returns to the foreground sends its current generation to `GET /api/v1/session`. The server rechecks read access with the delegated one-ID probe. Trace denial revokes that generation across tabs. A detail-only denial preserves authorized summaries. No reveal, registration or export endpoints are enabled. Until the [G1 review](../specs/001-trace-explorer/phase-1/README.md) and subsequent delivery tasks, the hosted service cannot issue trace pages or deliver protected fields.

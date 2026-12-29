@@ -18,11 +18,12 @@ const controller = new StudioController({
   },
   request: (url, options) => fetch(url, options),
   navigate: () => location.replace('/auth/continue'),
-  invalidate: () => channel.postMessage('invalidate')
+  invalidate: generation => channel.postMessage(generation ? { expired: generation } : 'invalidate')
 })
 
 channel.onmessage = event => {
   if (event.data === 'invalidate') controller.revoke()
+  else if (typeof event.data?.expired === 'string') controller.invalidateGeneration(event.data.expired)
 }
 window.addEventListener('pagehide', () => controller.suspend())
 window.addEventListener('pageshow', event => { if (event.persisted) void controller.refresh() })

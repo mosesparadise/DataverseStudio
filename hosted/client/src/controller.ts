@@ -1,11 +1,41 @@
 import { parseSession, safeMessage, validContinuation } from './session.ts'
 import type { Profile, StudioProps } from './types.ts'
-import { Workspace } from './workspace.ts'
+import { Workspace, type Investigation } from './workspace.ts'
+
+type Search =
+  | { kind: 'correlationId' | 'requestId' | 'traceLogId', id: string }
+  | { kind: 'createdOn', from: string, to: string, predicates?: {
+    classPrefix?: string, message?: string, primaryTable?: string, mode?: 'synchronous' | 'asynchronous',
+    minDepth?: number, minDurationMs?: number, exceptionPresence?: 'present' | 'absent'
+  } }
+
+export type TraceRequest =
+  | { operation: 'searches', body: Search }
+  | { operation: 'investigations', body: { searchRef: string, hitId: string } }
+  | { operation: 'pages', view: 'search' | 'correlation', revision: number, readRef: string, body: { cursor: string } }
+  | { operation: 'details', body: {
+    investigationRef: string, traceLogId: string, field: 'messageBlock' | 'exceptionDetails'
+  } }
+
+// Treat requests from future UI components as untrusted. No URL or projection override.
+function traceView(request: TraceRequest) {
+  switch (request.operation) {
+    case 'searches': return 'search'
+    case 'investigations': return 'correlation'
+    case 'pages': return request.view === 'search' || request.view === 'correlation' ? request.view : null
+    case 'details': {
+      const { field, investigationRef, traceLogId } = request.body
+      return Object.keys(request.body).length === 3 && typeof investigationRef === 'string' &&
+        typeof traceLogId === 'string' && (field === 'messageBlock' || field === 'exceptionDetails') ? 'detail' : null
+    }
+    default: return null
+  }
+}
 
 type Snapshot = Omit<StudioProps, 'connect' | 'disconnect' | 'refresh'>
 type Browser = {
   render: (snapshot: Snapshot) => void
-  invalidate: () => void
+  invalidate: (generation?: string) => void
   navigate: () => void
   request: typeof fetch
 }
@@ -18,6 +48,7 @@ export class StudioController {
   private browser: Browser
   private current: ReturnType<typeof parseSession> | null = null
   private expiry: ReturnType<typeof setTimeout> | undefined
+  private revisions = { search: 0, correlation: 0, detail: 0 }
 
   constructor(browser: Browser) {
     this.browser = browser
@@ -30,6 +61,7 @@ export class StudioController {
   private clear() {
     clearTimeout(this.expiry)
     this.current = null
+    this.revisions = { search: 0, correlation: 0, detail: 0 }
     this.workspace.reset()
   }
 
@@ -41,6 +73,24 @@ export class StudioController {
   revoke(message = safeMessage('stale_generation')) {
     this.clear()
     this.show('revoked', message)
+  }
+
+  invalidateGeneration(generation: string) {
+    if (this.current?.session.generation === generation) this.revoke()
+  }
+
+  private accessLost(code: string) {
+    const generation = this.current?.session.generation
+    this.revoke(safeMessage(code))
+    if (generation) this.browser.invalidate(generation)
+  }
+
+  private denyDetail() {
+    this.workspace.clearDetail()
+    if (!this.current?.session.capabilities.inspectMaskedText) return
+    const { session } = this.current
+    this.current.session = { ...session, capabilities: { ...session.capabilities, inspectMaskedText: false } }
+    this.show('connected', 'Masked text is unavailable for this account. You can still review trace summaries.')
   }
 
   // Check that the shared cookie still denotes this tab's generation. Never
@@ -55,17 +105,77 @@ export class StudioController {
         signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)])
       })
       if (signal.aborted) return
+      if (response.status === 401) return this.accessLost('authentication_required')
+      if (response.status === 403) return this.accessLost('trace_access_revoked')
       if (response.status !== 200) throw new Error()
       const { session } = parseSession(await response.json(), response.headers.get('X-CSRF-Token'))
       if (signal.aborted) return
       if (session.generation !== before.session.generation ||
         session.activeScope?.organizationId !== before.session.activeScope?.organizationId ||
         session.activeScope?.profileKey !== before.session.activeScope?.profileKey ||
-        session.activeScope?.accountLabel !== before.session.activeScope?.accountLabel ||
-        session.capabilities.inspectMaskedText !== before.session.capabilities.inspectMaskedText) this.revoke()
+        session.activeScope?.accountLabel !== before.session.activeScope?.accountLabel) return this.revoke()
+      // Only a fresh session read can grant access. A foreground check can reduce it.
+      if (!session.capabilities.inspectMaskedText) this.denyDetail()
     } catch {
       if (!signal.aborted) this.revoke()
     }
+  }
+
+  // Keep reads in the active workspace. The consumer still validates its projection
+  // before use. Never forward a service fault body or a transport exception to the UI.
+  async postTrace(request: TraceRequest, apply: (body: unknown, data: Investigation) => void) {
+    const current = this.current
+    const view = traceView(request)
+    if (!view || !current?.session.activeScope || !current.session.capabilities.investigate) return
+    if (request.operation === 'details') {
+      if (!current.session.capabilities.inspectMaskedText) return this.denyDetail()
+      this.workspace.clearDetail()
+    }
+    const revision = request.operation === 'pages' ? request.revision : ++this.revisions[view]
+    if (revision < 1 || revision !== this.revisions[view]) return
+
+    await this.workspace.run(view, async (signal, generation) => {
+      if (current.session.generation !== generation) return { status: 409 }
+      let status = 0
+      try {
+        const response = await this.browser.request('/api/v1/' + request.operation, {
+          ...privateRequest, method: 'POST', mode: 'same-origin',
+          signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+          headers: {
+            'Content-Type': 'application/json', 'X-CSRF-Token': current.csrf,
+            'X-Studio-Generation': generation, 'X-Request-Revision': String(revision)
+          },
+          body: JSON.stringify(request.body)
+        })
+        status = response.status
+        if (signal.aborted || status === 401 || (status === 403 && view !== 'detail')) return { status }
+        const body = await response.json()
+        return { status, body }
+      } catch {
+        return { status }
+      }
+    }, ({ status, body }, data) => {
+      if (status === 401) return this.accessLost('authentication_required')
+      if (status === 403 && request.operation === 'details' && body?.code === 'capability_denied')
+        return this.denyDetail()
+      if (status === 403) return this.accessLost('trace_access_revoked')
+      if (status === 409 && (body?.code === 'stale_revision' || body?.code === 'stale_read')) {
+        void this.check()
+        return
+      }
+      if (status === 409 || (status === 200 && body?.generation !== current.session.generation))
+        return this.accessLost('stale_generation')
+      if (status !== 200) return this.show('connected', safeMessage('service_unavailable'))
+      if (body.requestRevision !== revision) return
+      if (request.operation === 'details') {
+        if (!current.session.capabilities.inspectMaskedText || body.investigationRef !== request.body.investigationRef ||
+          body.traceLogId !== request.body.traceLogId || body.field !== request.body.field) return
+      } else {
+        if (body.readKind !== (view === 'search' ? 'search' : 'investigation')) return
+        if (request.operation === 'pages' && body.readRef !== request.readRef) return
+      }
+      apply(body, data)
+    })
   }
 
   async refresh(message: string | null = null) {
@@ -77,6 +187,7 @@ export class StudioController {
       })
       if (signal.aborted) return
       if (response.status === 401) return this.show('anonymous', message)
+      if (response.status === 403) return this.accessLost('trace_access_revoked')
       if (response.status !== 200) throw new Error()
       const next = parseSession(await response.json(), response.headers.get('X-CSRF-Token'))
       if (signal.aborted) return
@@ -85,7 +196,7 @@ export class StudioController {
       this.workspace.reset(session.activeScope ? session.generation : null)
       this.expiry = setTimeout(() => {
         this.revoke('Your Studio session expired. Refresh to sign in again.')
-        this.browser.invalidate()
+        this.browser.invalidate(session.generation)
       }, Math.max(0, Date.parse(session.expiresAt) - Date.now()))
       this.show(session.activeScope ? 'connected' : 'disconnected', message)
     } catch {

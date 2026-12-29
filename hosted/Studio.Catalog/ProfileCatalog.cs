@@ -10,6 +10,8 @@ public sealed class CatalogConfigurationException(string reason) : Exception(rea
 // This is the only catalog projection for the browser. The API uses JSON web defaults.
 public sealed record Profile(string ProfileKey, string Label, string TenantLabel, string EnvironmentType);
 
+public sealed record TracePermissions(bool Investigate, bool InspectMaskedText);
+
 // Server-side connection settings. A credential reference never contains key material.
 public sealed class ConnectionTarget
 {
@@ -43,8 +45,15 @@ public sealed partial class ProfileCatalog
     private sealed record Document(Entry[] Profiles);
     private sealed record Entry(string ProfileKey, string Label, string TenantLabel,
         string EnvironmentType, string Origin, Guid OrganizationId, Guid TenantId,
-        Guid ClientId, string CredentialRef, Guid[] OperatorIds);
-    private sealed record Grant(ConnectionTarget Target, HashSet<Guid> Operators);
+        Guid ClientId, string CredentialRef, Guid[] OperatorIds)
+    {
+        // Only omitted fields receive defaults. An explicit null fails schema validation.
+        public Guid[] InvestigatorIds { get; init; } = [];
+        public Guid[] MaskedReaderIds { get; init; } = [];
+    }
+
+    private sealed record Grant(ConnectionTarget Target, HashSet<Guid> Operators,
+        HashSet<Guid> Investigators, HashSet<Guid> MaskedReaders);
 
     private readonly Grant[] grants;
     private readonly CertificateAvailable certificateAvailable;
@@ -107,14 +116,16 @@ public sealed partial class ProfileCatalog
             if (!Reference().IsMatch(entry.CredentialRef))
                 throw new CatalogConfigurationException("Invalid certificate reference.");
 
-            HashSet<Guid> operators = new(entry.OperatorIds);
-            if (operators.Contains(Guid.Empty) || operators.Count != entry.OperatorIds.Length)
-                throw new CatalogConfigurationException("Invalid operator grant.");
+            var operators = ValidateIds(entry.OperatorIds);
+            var investigators = ValidateIds(entry.InvestigatorIds);
+            var maskedReaders = ValidateIds(entry.MaskedReaderIds);
+            if (!investigators.IsSubsetOf(operators) || !maskedReaders.IsSubsetOf(investigators))
+                throw new CatalogConfigurationException("Trace grants require matching profile access.");
 
             var profile = new Profile(entry.ProfileKey, entry.Label, entry.TenantLabel, entry.EnvironmentType);
             var target = new ConnectionTarget(profile, new Uri(entry.Origin), entry.TenantId,
                 entry.ClientId, entry.OrganizationId, entry.CredentialRef);
-            validated.Add(new Grant(target, operators));
+            validated.Add(new Grant(target, operators, investigators, maskedReaders));
         }
 
         var catalog = new ProfileCatalog([.. validated], certificateAvailable);
@@ -123,13 +134,29 @@ public sealed partial class ProfileCatalog
         return catalog;
     }
 
+    private static HashSet<Guid> ValidateIds(Guid[] ids)
+    {
+        HashSet<Guid> unique = new(ids);
+        if (unique.Contains(Guid.Empty) || unique.Count != ids.Length)
+            throw new CatalogConfigurationException("Invalid or duplicate profile grant.");
+        return unique;
+    }
+
     public IReadOnlyList<Profile> VisibleTo(ClaimsPrincipal principal) =>
-        Authorized(principal).Select(t => t.Profile).ToArray();
+        Authorized(principal).Select(a => a.Grant.Target.Profile).ToArray();
 
     public ConnectionTarget? Resolve(ClaimsPrincipal principal, string key) =>
-        string.IsNullOrEmpty(key) ? null : Authorized(principal, key).SingleOrDefault();
+        string.IsNullOrEmpty(key) ? null : Authorized(principal, key).Select(a => a.Grant.Target).SingleOrDefault();
 
-    private IEnumerable<ConnectionTarget> Authorized(ClaimsPrincipal principal, string? selectedKey = null)
+    public TracePermissions PermissionsFor(ClaimsPrincipal principal, string key)
+    {
+        if (string.IsNullOrEmpty(key)) return new(false, false);
+        foreach (var (grant, subject) in Authorized(principal, key))
+            return new(grant.Investigators.Contains(subject), grant.MaskedReaders.Contains(subject));
+        return new(false, false);
+    }
+
+    private IEnumerable<(Grant Grant, Guid Subject)> Authorized(ClaimsPrincipal principal, string? selectedKey = null)
     {
         var identities = principal.Identities.Take(2).ToArray();
         if (identities is not [{ IsAuthenticated: true } identity] ||
@@ -142,7 +169,7 @@ public sealed partial class ProfileCatalog
             if (selectedKey is not null && selectedKey != target.Profile.ProfileKey)
                 continue;
             if (target.TenantId == tenant && grant.Operators.Contains(subject) && IsProvisioned(target))
-                yield return target;
+                yield return (grant, subject);
         }
     }
 
@@ -163,7 +190,8 @@ public sealed partial class ProfileCatalog
     {
         id = Guid.Empty;
         var matches = identity.FindAll(type).Take(2).ToArray();
-        return matches.Length == 1 && Guid.TryParseExact(matches[0].Value, "D", out id) && id != Guid.Empty;
+        return matches.Length == 1 && Guid.TryParseExact(matches[0].Value, "D", out id) &&
+            id != Guid.Empty && matches[0].Value.Equals(id.ToString("D"), StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool ValidLabel(string label) =>

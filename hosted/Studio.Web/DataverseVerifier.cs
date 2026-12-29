@@ -34,21 +34,15 @@ public sealed class DataverseVerifier(HttpClient client)
         budget.CancelAfter(TimeSpan.FromSeconds(45));
         try
         {
-            using var identity = await ReadAsync("WhoAmI");
+            using var identity = await ReadAsync(target, accessToken, budget.Token, "WhoAmI");
             var organization = Id(identity!.RootElement, "OrganizationId");
             var user = Id(identity.RootElement, "UserId");
             if (organization != target.OrganizationId)
                 throw new VerificationException("organization_mismatch");
 
-            using var probe = await ReadAsync("plugintracelogs?$select=plugintracelogid&$top=1");
-            if (!probe!.RootElement.TryGetProperty("value", out var rows) ||
-                rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() > 1)
-                throw Unavailable();
-            // An empty successful query proves access even in a newly provisioned sandbox.
-            if (rows.GetArrayLength() == 1)
-                _ = Id(rows[0], "plugintracelogid");
+            await ProbeAsync(target, accessToken, budget.Token);
 
-            using var settings = await ReadAsync($"organizations({organization:D})?$select=plugintracelogsetting",
+            using var settings = await ReadAsync(target, accessToken, budget.Token, $"organizations({organization:D})?$select=plugintracelogsetting",
                 optionalSetting: true);
             budget.Token.ThrowIfCancellationRequested();
             if (settings is null)
@@ -70,38 +64,66 @@ public sealed class DataverseVerifier(HttpClient client)
             throw Unavailable();
         }
 
-        async Task<JsonDocument?> ReadAsync(string path, bool optionalSetting = false)
+    }
+
+    internal async Task ProbeAsync(ConnectionTarget target, string accessToken, CancellationToken token)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        budget.CancelAfter(TimeSpan.FromSeconds(15));
+        try
         {
+            using var probe = await ReadAsync(target, accessToken, budget.Token, "plugintracelogs?$select=plugintracelogid&$top=1");
+            if (!probe!.RootElement.TryGetProperty("value", out var rows) ||
+                rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() > 1)
+                throw Unavailable();
+            // An empty successful query proves access even in a newly provisioned sandbox.
+            if (rows.GetArrayLength() == 1)
+                _ = Id(rows[0], "plugintracelogid");
             budget.Token.ThrowIfCancellationRequested();
-            var address = new Uri(target.Origin, Api + path);
-            using var request = new HttpRequestMessage(HttpMethod.Get, address);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            request.Headers.Add("OData-Version", "4.0");
-            request.Headers.Add("OData-MaxVersion", "4.0");
-            request.Headers.TryAddWithoutValidation("If-None-Match", "null");
-
-            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token);
-            if (response.RequestMessage?.RequestUri is { } final && final != address)
-                throw Unavailable();
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
-                throw new VerificationException("authentication_required");
-            if (response.StatusCode == HttpStatusCode.Forbidden)
-            {
-                if (optionalSetting) return null;
-                throw new VerificationException("trace_access_denied");
-            }
-            if (response.StatusCode != HttpStatusCode.OK ||
-                response.Content.Headers.ContentLength is > MaximumProbeBytes ||
-                !string.Equals(response.Content.Headers.ContentType?.MediaType, "application/json",
-                    StringComparison.OrdinalIgnoreCase))
-                throw Unavailable();
-
-            // Also enforce the cap for chunked or decoded bodies without a declared length.
-            await response.Content.LoadIntoBufferAsync(MaximumProbeBytes, budget.Token);
-            var bytes = await response.Content.ReadAsByteArrayAsync(budget.Token);
-            return JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 16 });
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or IOException
+            or JsonException or FormatException or InvalidOperationException)
+        {
+            throw Unavailable();
+        }
+    }
+
+    private async Task<JsonDocument?> ReadAsync(ConnectionTarget target, string accessToken, CancellationToken token,
+        string path, bool optionalSetting = false)
+    {
+        token.ThrowIfCancellationRequested();
+        var address = new Uri(target.Origin, Api + path);
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Add("OData-Version", "4.0");
+        request.Headers.Add("OData-MaxVersion", "4.0");
+        request.Headers.TryAddWithoutValidation("If-None-Match", "null");
+
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        if (response.RequestMessage?.RequestUri is { } final && final != address)
+            throw Unavailable();
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            throw new VerificationException("authentication_required");
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+        {
+            if (optionalSetting) return null;
+            throw new VerificationException("trace_access_denied");
+        }
+        if (response.StatusCode != HttpStatusCode.OK ||
+            response.Content.Headers.ContentLength is > MaximumProbeBytes ||
+            !string.Equals(response.Content.Headers.ContentType?.MediaType, "application/json",
+                StringComparison.OrdinalIgnoreCase))
+            throw Unavailable();
+
+        // Also enforce the cap for chunked or decoded bodies without a declared length.
+        await response.Content.LoadIntoBufferAsync(MaximumProbeBytes, token);
+        var bytes = await response.Content.ReadAsByteArrayAsync(token);
+        return JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 16 });
     }
 
     private static Guid Id(JsonElement row, string field)

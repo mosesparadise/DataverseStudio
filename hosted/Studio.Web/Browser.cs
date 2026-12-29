@@ -68,7 +68,7 @@ public static partial class StudioHost
         // Do not propagate provider error descriptions, callback URLs or request data.
         var reason = code switch
         {
-            "scope_denied" or "profile_denied" or "trace_access_revoked" or
+            "scope_denied" or "capability_denied" or "profile_denied" or "trace_access_revoked" or
             "service_unavailable" or "stale_generation" => code,
             _ => "authentication_required"
         };

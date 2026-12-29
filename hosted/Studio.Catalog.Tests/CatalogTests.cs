@@ -49,6 +49,36 @@ public class CatalogTests
     }
 
     [Fact]
+    public void Trace_permissions_are_scoped_to_both_operator_and_profile()
+    {
+        var catalog = Load();
+        Assert.Equal(new TracePermissions(true, true), catalog.PermissionsFor(User(), "sales-uat"));
+        Assert.Equal(new TracePermissions(true, false), catalog.PermissionsFor(User(Bob), "sales-uat"));
+        Assert.Equal(new TracePermissions(true, false), catalog.PermissionsFor(User(), "service-qa"));
+        Assert.Equal(new TracePermissions(false, false), catalog.PermissionsFor(User(Bob), "service-qa"));
+        foreach (var key in new[] { "", "SALES-UAT", First, "unknown" })
+            Assert.Equal(new TracePermissions(false, false), catalog.PermissionsFor(User(), key));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Missing_or_empty_trace_grants_preserve_operator_access_only(bool omit)
+    {
+        var root = JsonNode.Parse(Config)!;
+        var sales = root["profiles"]![0]!.AsObject();
+        foreach (var field in new[] { "investigatorIds", "maskedReaderIds" })
+        {
+            if (omit) sales.Remove(field);
+            else sales[field] = new JsonArray();
+        }
+        var catalog = ProfileCatalog.Load(root.ToJsonString(), Allowed, Ready);
+        Assert.NotNull(catalog.Resolve(User(), "sales-uat"));
+        Assert.Equal(new TracePermissions(false, false), catalog.PermissionsFor(User(), "sales-uat"));
+        Assert.Equal(new TracePermissions(true, false), catalog.PermissionsFor(User(), "service-qa"));
+    }
+
+    [Fact]
     public void Browser_projection_matches_the_closed_draft_profile_example()
     {
         var actual = JsonSerializer.SerializeToNode(Load().VisibleTo(User(Bob)), JsonSerializerOptions.Web);
@@ -66,10 +96,11 @@ public class CatalogTests
         mixed.AddIdentity((ClaimsIdentity)User(Bob).Identity!);
         var catalog = Load();
         foreach (var principal in new[] { new ClaimsPrincipal(), User(scheme: null), User(tid: Client),
-                     User(oid: Client), User(oid: "invalid"), User(tid: ""), duplicate, mixed })
+                     User(oid: Client), User(oid: "invalid"), User(oid: Alice + " "), User(tid: ""), duplicate, mixed })
         {
             Assert.Empty(catalog.VisibleTo(principal));
             Assert.Null(catalog.Resolve(principal, "sales-uat"));
+            Assert.Equal(new TracePermissions(false, false), catalog.PermissionsFor(principal, "sales-uat"));
         }
     }
 
@@ -78,7 +109,9 @@ public class CatalogTests
     {
         bool found = true;
         var catalog = ProfileCatalog.Load(Config, Allowed, (t, c, r) => found && Ready(t, c, r));
+        Assert.Equal(new TracePermissions(true, true), catalog.PermissionsFor(User(), "sales-uat"));
         found = false;
+        Assert.Equal(new TracePermissions(false, false), catalog.PermissionsFor(User(), "sales-uat"));
         Assert.Null(catalog.Resolve(User(), "sales-uat"));
         Assert.Empty(catalog.VisibleTo(User()));
         Assert.Throws<CatalogConfigurationException>(() =>
@@ -125,23 +158,47 @@ public class CatalogTests
     public void Reject_bad_or_unknown_profile_fields(string property, string value) =>
         Reject(p => p[property] = value);
 
-    [Fact]
-    public void Reject_invalid_operator_grants()
+    [Theory]
+    [InlineData("operatorIds")]
+    [InlineData("investigatorIds")]
+    [InlineData("maskedReaderIds")]
+    public void Reject_malformed_or_duplicate_grants(string field)
     {
-        Reject(p => p["operatorIds"] = new JsonArray(Alice, Alice));
-        Reject(p => p["operatorIds"] = new JsonArray(Guid.Empty.ToString()));
-        Reject(p => p["operatorIds"] = null);
+        Reject(p => p[field]!.AsArray().Add(Alice.ToUpperInvariant()));
+        Reject(p => p[field]!.AsArray().Add(Guid.Empty.ToString()));
+        Reject(p => p[field] = new JsonArray(Alice.Replace("-", "")));
+        Reject(p => p[field] = new JsonArray(Alice + " "));
+        Reject(p => p[field] = new JsonArray("sensitive-value"));
+        Reject(p => p[field] = new JsonArray(123));
+        Reject(p => p[field] = Alice);
+        Reject(p => p[field] = null);
+        var duplicate = Config.Replace($"\"{field}\":", $"\"{field}\": [], \"{field}\":");
+        Assert.Throws<CatalogConfigurationException>(() => ProfileCatalog.Load(duplicate, Allowed, Ready));
+    }
+
+    [Fact]
+    public void Trace_grants_must_be_nested_under_their_prerequisites()
+    {
         Reject(p => p.Remove("operatorIds"));
+        Reject(p => p["operatorIds"] = new JsonArray(Alice));
+        Reject(p => p["investigatorIds"] = new JsonArray(Bob));
+        Reject(p => p.Remove("investigatorIds"));
+        Reject(p => p["investigatorIds"] = new JsonArray());
+        Reject(p => p["maskedReaderIds"] = new JsonArray(Client));
     }
 
     [Fact]
     public void Empty_grant_list_never_means_everyone()
     {
         var root = JsonNode.Parse(Config)!;
-        root["profiles"]![0]!["operatorIds"] = new JsonArray();
+        var sales = root["profiles"]![0]!.AsObject();
+        sales["operatorIds"] = new JsonArray();
+        sales.Remove("investigatorIds");
+        sales.Remove("maskedReaderIds");
         var catalog = ProfileCatalog.Load(root.ToJsonString(), Allowed, Ready);
         Assert.Empty(catalog.VisibleTo(User(Bob)));
         Assert.Null(catalog.Resolve(User(), "sales-uat"));
+        Assert.Equal(new TracePermissions(false, false), catalog.PermissionsFor(User(), "sales-uat"));
     }
 
     [Fact]
@@ -168,6 +225,9 @@ public class CatalogTests
         broken = true;
         Assert.Null(catalog.Resolve(User(), "unknown"));
         Assert.Null(catalog.Resolve(User(Bob), "service-qa"));
+        Assert.Equal(new TracePermissions(false, false), catalog.PermissionsFor(User(Bob), "service-qa"));
+        var denied = Assert.Throws<CatalogConfigurationException>(() => catalog.PermissionsFor(User(), "sales-uat"));
+        Assert.DoesNotContain("sensitive-value", denied.ToString());
         var failure = Assert.Throws<CatalogConfigurationException>(() => catalog.Resolve(User(), "sales-uat"));
         Assert.DoesNotContain("sensitive-value", failure.ToString());
     }
@@ -184,6 +244,8 @@ public class CatalogTests
         static bool ThrowFailure() => throw new IOException("second certificate lookup failed");
         secondAvailable = false;
         Assert.Equal(new Uri(First), catalog.Resolve(User(), "sales-uat")?.Origin);
+        Assert.Equal(new TracePermissions(true, true), catalog.PermissionsFor(User(), "sales-uat"));
+        Assert.Throws<CatalogConfigurationException>(() => catalog.PermissionsFor(User(), "service-qa"));
         Assert.Throws<CatalogConfigurationException>(() => catalog.Resolve(User(), "service-qa"));
     }
 

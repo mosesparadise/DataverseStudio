@@ -273,3 +273,27 @@ test('a tab opened during delayed disconnect is invalidated again on acknowledgm
     await expect(late.locator('body')).not.toContainText(first)
     await expect(button(late, 'Refresh')).toBeVisible()
   })
+
+for (const status of [401, 403]) {
+  test('A04 foreground ' + status + ' clears only tabs sharing the revoked generation',
+    async ({ page, context, baseURL }) => {
+      const server = await simulate(context, baseURL!, session(1, sales))
+      await page.goto('/')
+      await expect(active(page)).toContainText(first)
+      const other = await context.newPage()
+      await other.goto('/')
+      await expect(active(other)).toContainText(first)
+      server.current = session(2, sales, second)
+      const replacement = await context.newPage()
+      await replacement.goto('/')
+      await expect(active(replacement)).toContainText(second)
+      await page.route('**/api/v1/session', route => route.fulfill({
+        status, json: { code: status === 401 ? 'session_expired' : 'trace_access_revoked' }
+      }))
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await expect(active(page)).toHaveCount(0)
+      await expect(active(other)).toHaveCount(0)
+      await expect(other.locator('body')).not.toContainText(first)
+      await expect(active(replacement)).toContainText(second)
+    })
+}

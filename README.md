@@ -12,7 +12,7 @@ Product and Engineering [approved G0](specs/001-trace-explorer/phase-0/README.md
 
 ## Phase 1 · Verified connections and access
 
-[Phase 1](docs/implementation-plan.md#4-phase-1-verified-connections-and-access) starts with the [environment catalog](hosted/README.md). The approved [external Linux VPS design](specs/001-trace-explorer/phase-1/hosting.md) uses Caddy and Docker Compose. Microsoft Entra and Dataverse continue to enforce delegated access. [Sandbox provisioning](specs/001-trace-explorer/phase-0/access-request.md) and live G1 verification remain open.
+[Phase 1](docs/implementation-plan.md#4-phase-1-verified-connections-and-access) delivers the [hosted workspace](hosted/README.md), delegated verification and permission controls. See the [G1 evidence record](specs/001-trace-explorer/phase-1/README.md). The hosted client currently supports connection management. Search, correlation and inspection remain available in the v4 prototype only. The approved [external Linux VPS design](specs/001-trace-explorer/phase-1/hosting.md) uses Caddy and Docker Compose. Microsoft Entra and Dataverse continue to enforce delegated access. [Sandbox provisioning](specs/001-trace-explorer/phase-0/access-request.md) and live G1 verification remain open.
 
 The [v4 verification guide](tools/phase0/README.md) describes the isolated test setup. Once the dependencies are installed, run `python3 tools/phase0/verify.py` from the repository root. No tenant credentials are needed.
 

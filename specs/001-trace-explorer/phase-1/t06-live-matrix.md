@@ -8,7 +8,7 @@ Blank record for two approved sandboxes. [T05 checks](t05.md) and synthetic test
 
 - Confirm the [authorized window, identities](../phase-0/access-request.md), rollback owner, previous image and configuration. Use the [private HTTPS deployment](../../../deploy/vps/README.md), one Entra tenant, one Web registration, the exact Studio `/signin-oidc` callback, valid certificate and delegated Dynamics CRM `user_impersonation` consent.
 - Privately confirm each expected Dataverse `OrganizationId` and `UserId` with the owner. Distinguish these from Power Platform environment and Entra object IDs. Arrange an empty sandbox without deleting traces.
-- Use separate browser profiles for Reader A (A and B), Reader B (A only, settings withheld) and Denied (A sign-in and selection allowed, trace read denied). Check effective team grants. Use synthetic records only.
+- Use separate browser profiles for Reader A (A and B), Reader B (A only, settings withheld) and Denied (A sign-in and selection allowed, trace read denied). For each authorized test alias, add both readers to the appropriate Studio operator and investigator lists. Give the denied Dataverse user Studio investigation permission on A to isolate the Dataverse denial. Separately test an operator excluded from the investigator list. Check effective team grants. Use synthetic records only.
 
 ## Run each case
 
