@@ -201,3 +201,29 @@ test('reads send scope and revision in headers and only reuse a revision for its
     assert.deepEqual(JSON.parse(String(init.body)), index === 1 ? page.body : search.body)
   }
 })
+
+test('a truncated page is a recoverable read failure without session invalidation', async t => {
+  const { app, state, data } = await connected(t)
+  state.respond = () => new Response('{"generation":', { status: 200 })
+  let status = 0
+  await app.postTrace(search, unexpected, fault => { status = fault.status })
+  assert.equal(status, 502)
+  assert.equal(state.invalidations, 0)
+  assert.equal(data.cursor, 'opaque')
+  assert.equal(state.screen?.state, 'connected')
+})
+
+test('Retry-After survives changing the selection or returning to results in the same generation', async t => {
+  const { app, state } = await connected(t)
+  state.respond = () => Response.json({ retryAfterSeconds: 3, private: 'secret' },
+    { status: 429, headers: { 'retry-after': '120' } })
+  const faults: unknown[] = []
+  await app.postTrace(search, unexpected, fault => faults.push(fault))
+  app.workspace.cancel('search')
+  await app.postTrace({ operation: 'investigations', body: { searchRef: 'opaque_original_read', hitId: traceLogId } },
+    unexpected, fault => faults.push(fault))
+  assert.equal(state.calls.length, 1)
+  assert.deepEqual(faults, Array(2).fill({ status: 429, retryAfterSeconds: 120 }))
+  app.suspend()
+  assert.equal(app.retryAt, 0)
+})

@@ -49,6 +49,13 @@
               "Cache-Control": {
                 "$ref": "#/components/headers/NoStore"
               },
+              "X-Studio-Trace-Reads": {
+                "description": "Present with value disabled when trace reads are unavailable on this deployment. The server enforces the feature switch independently of the UI.",
+                "schema": {
+                  "type": "string",
+                  "const": "disabled"
+                }
+              },
               "X-CSRF-Token": {
                 "$ref": "#/components/headers/Csrf"
               }

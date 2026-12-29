@@ -10,7 +10,7 @@ const controller = new StudioController({
   render: snapshot => {
     // Remount the entire subtree on rotation, including local filter/input state.
     flushSync(() => root.render(
-      <Studio key={snapshot.session?.generation ?? snapshot.state} {...snapshot}
+      <Studio controller={controller} key={snapshot.session?.generation ?? snapshot.state} {...snapshot}
         refresh={() => void controller.refresh()}
         connect={profile => void controller.change(profile)}
         disconnect={() => void controller.change(null)} />

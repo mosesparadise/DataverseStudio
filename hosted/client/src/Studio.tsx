@@ -7,7 +7,9 @@ import {
   Search20Regular, ShieldCheckmark20Regular, SignOut20Regular, Warning20Regular,
 } from '@fluentui/react-icons'
 import type { ActiveScope, Profile, Session, StudioProps } from './types'
+import type { StudioController } from './controller.ts'
 import './studio.css'
+import { Explorer } from './Explorer.tsx'
 
 const theme = {
   ...webLightTheme,
@@ -47,15 +49,23 @@ function jumpToSection(event: MouseEvent<HTMLAnchorElement>) {
   section.scrollIntoView({ block: 'start' })
 }
 
-function Sidebar({ active }: { active: boolean }) {
+function Sidebar({ active, exploring, navigate }: {
+  active: boolean, exploring: boolean, navigate: (explore: boolean, target?: string) => void
+}) {
   return (
     <aside className="ds-side">
       <Brand />
-      <div className="ds-module"><Pulse20Regular /><span>Trace Explorer</span></div>
+      {active ? <button className="ds-module" aria-current={exploring ? 'page' : undefined}
+        onClick={() => navigate(true)}><Pulse20Regular />Trace Explorer</button> :
+        <div className="ds-module"><Pulse20Regular /><span>Trace Explorer</span></div>}
       <nav aria-label="Workspace">
         <div className="ds-kicker">Workspace</div>
-        <a href="#environments" onClick={jumpToSection} aria-current="page"><Database20Regular />Environments</a>
-        {active && <a href="#connection" onClick={jumpToSection}><ShieldCheckmark20Regular />Active connection</a>}
+        <a href="#environments" onClick={e => { e.preventDefault(); navigate(false) }}
+          aria-current={exploring ? undefined : 'page'}><Database20Regular />Environments</a>
+        {active && <a href="#connection" onClick={e => {
+          e.preventDefault()
+          navigate(false, 'connection')
+        }}><ShieldCheckmark20Regular />Active connection</a>}
       </nav>
       <div className="ds-side-note">
         <strong><ShieldCheckmark20Regular />Read-only access</strong>
@@ -252,7 +262,17 @@ function Picker({ session: { profiles, activeScope }, connect }: PickerProps) {
   )
 }
 
-export function Studio(props: StudioProps) {
+export function Studio(props: StudioProps & { controller: StudioController }) {
+  const [exploring, setExploring] = useState(false)
+  function navigate(explore: boolean, target = 'environments') {
+    setExploring(explore)
+    requestAnimationFrame(() => {
+      const section = document.getElementById(target)
+      section?.focus({ preventScroll: true })
+      if (target === 'connection') section?.scrollIntoView()
+      else window.scrollTo(0, 0)
+    })
+  }
   const { state, message, connect, disconnect, refresh } = props
   const session = state === 'connected' || state === 'disconnected' ? props.session : null
   const active = state === 'connected' ? session?.activeScope : null
@@ -262,10 +282,10 @@ export function Studio(props: StudioProps) {
   return (
     <FluentProvider theme={theme} className="ds-shell" data-state={state}>
       <a className="ds-skip" href="#environments" onClick={jumpToSection}>Skip to workspace</a>
-      <Sidebar active={!!current} />
+      <Sidebar active={!!current} exploring={exploring} navigate={navigate} />
       <div className="ds-workspace">
         <header className="ds-top">
-          <span className="ds-location">Environments</span>
+          <span className="ds-location">{exploring ? 'Trace Explorer' : 'Environments'}</span>
           {current && <div className="ds-summary"><Database20Regular /><strong>{current.label}</strong><EnvironmentType profile={current} /></div>}
           {account && <div className="ds-account"><Person20Regular /><div><small>Account</small><strong>{account}</strong></div></div>}
           <span className="ds-readonly"><LockClosed20Regular />Read only</span>
@@ -276,7 +296,9 @@ export function Studio(props: StudioProps) {
           )}
         </header>
         <main id="environments" tabIndex={-1}>
-          {session ? (
+          {session && active && exploring ?
+            <Explorer controller={props.controller} active={active} environments={() => navigate(false)} /> :
+            session ? (
             <div className="ds-content">
               <div className="ds-heading">
                 <div><div className="ds-kicker">Workspace</div><h1>Environments</h1></div>
