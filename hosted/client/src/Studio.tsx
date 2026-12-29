@@ -9,6 +9,7 @@ import {
 import type { ActiveScope, Profile, Session, StudioProps } from './types'
 import type { StudioController } from './controller.ts'
 import './studio.css'
+import type { Bookmark } from './Bookmarks.tsx'
 import { Explorer } from './Explorer.tsx'
 
 const theme = {
@@ -263,6 +264,9 @@ function Picker({ session: { profiles, activeScope }, connect }: PickerProps) {
 }
 
 export function Studio(props: StudioProps & { controller: StudioController, initialLink?: import('./links.ts').TraceTarget | null }) {
+  // Studio is keyed by the session generation. Only same-session navigation
+  // between Explorer and Environments retains the tab's private references.
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
   const [launch, setLaunch] = useState(props.initialLink)
   const [exploring, setExploring] = useState(props.state === 'connected' && launch !== undefined)
   function navigate(explore: boolean, target = 'environments') {
@@ -302,7 +306,8 @@ export function Studio(props: StudioProps & { controller: StudioController, init
             Trace unavailable. Verify your account and environment, then open the link again.
           </p>}
           {session && active && exploring ?
-            <Explorer initialLink={launch} canInspect={session.capabilities.inspectMaskedText} controller={props.controller} active={active} environments={() => navigate(false)} /> :
+            <Explorer initialLink={launch} entries={bookmarks} update={setBookmarks}
+              canInspect={session.capabilities.inspectMaskedText} controller={props.controller} active={active} environments={() => navigate(false)} /> :
             session ? (
             <div className="ds-content">
               <div className="ds-heading">

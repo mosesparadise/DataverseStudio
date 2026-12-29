@@ -48,3 +48,8 @@ export function parseLink(origin: string, input: string): TraceTarget | null {
     return null
   }
 }
+
+export function distinctGroups(a: TraceTarget, b: TraceTarget) {
+  return a.profileKey === b.profileKey && a.organizationId === b.organizationId && a.traceLogId !== b.traceLogId &&
+    (a.correlationId === null || a.correlationId !== b.correlationId)
+}

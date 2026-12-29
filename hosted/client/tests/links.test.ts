@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseLink, traceLink, type TraceTarget } from '../src/links.ts'
+import { distinctGroups, parseLink, traceLink, type TraceTarget } from '../src/links.ts'
 
 const origin = 'https://studio.example.test'
 const target: TraceTarget = {
@@ -90,4 +90,15 @@ test('H13 rejects malformed or zero GUIDs in every position and refuses to seria
     { ...target, correlationId: undefined }, { ...target, traceLogId: undefined }, null]) {
     assert.throws(() => traceLink(origin, invalid as TraceTarget), { message: 'Invalid trace link' })
   }
+})
+
+test('H14 comparison binds the profile and organization and distinguishes isolated executions', () => {
+  const second = { ...isolated, traceLogId: 'dddddddd-3333-4333-8333-123456789abc' }
+  assert.ok(distinctGroups(isolated, second))
+  assert.ok(distinctGroups(second, target))
+  assert.ok(distinctGroups(target, second))
+  assert.ok(!distinctGroups(isolated, target))
+  assert.ok(!distinctGroups(target, { ...second, correlationId: target.correlationId }))
+  assert.ok(!distinctGroups(target, { ...second, profileKey: 'other-qa' }))
+  assert.ok(!distinctGroups(target, { ...second, organizationId: second.traceLogId }))
 })

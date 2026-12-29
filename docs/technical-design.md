@@ -268,7 +268,7 @@ Trend lines use 16 equal UTC buckets based on execution start with creation as f
 
 ### Filter lifecycle
 
-A named view is a template for a new query. Recompute relative dates when opening it. Preserve absolute dates for a custom window. Save only allowlisted criteria, name and owner scope. Demo views can persist across sample accounts. Connected bookmarks and notes are confined to tab memory until reload or session change. Reopening performs a fresh lookup. Hosted personal views need owner authorization, deletion and schema migration.
+A named view is a template for a new query. Recompute relative dates when opening it. Preserve absolute dates for a custom window. Save only allowlisted criteria, name and owner scope. Demo views can persist across sample accounts. [T23 connected bookmarks and notes](../specs/001-trace-explorer/phase-5/t23.md) are confined to tab memory until reload or session change. A bookmark holds an alias, organization, execution and optional group ID, a display label and an optional private note. No note crosses an API boundary. The `bookmarks` switch is independent of sharing. For comparison, read and verify both groups sequentially within one generation, then publish the pair together. Reopening performs a fresh lookup. Hosted personal views need owner authorization, deletion and schema migration.
 
 ## 11. Privacy and operational controls
 
