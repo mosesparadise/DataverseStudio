@@ -2,7 +2,8 @@ import { parseSession, safeMessage, validContinuation } from './session.ts'
 import type { Profile, StudioProps } from './types.ts'
 import { Workspace, type Investigation } from './workspace.ts'
 
-type Search =
+export type ReadFault = { status: number, retryAfterSeconds?: number }
+export type Search =
   | { kind: 'correlationId' | 'requestId' | 'traceLogId', id: string }
   | { kind: 'createdOn', from: string, to: string, predicates?: {
     classPrefix?: string, message?: string, primaryTable?: string, mode?: 'synchronous' | 'asynchronous',
@@ -45,6 +46,8 @@ const privateRequest: RequestInit = {
 
 export class StudioController {
   readonly workspace = new Workspace()
+  readsDisabled = false
+  retryAt = 0
   private browser: Browser
   private current: ReturnType<typeof parseSession> | null = null
   private expiry: ReturnType<typeof setTimeout> | undefined
@@ -61,6 +64,8 @@ export class StudioController {
   private clear() {
     clearTimeout(this.expiry)
     this.current = null
+    this.readsDisabled = false
+    this.retryAt = 0
     this.revisions = { search: 0, correlation: 0, detail: 0 }
     this.workspace.reset()
   }
@@ -123,7 +128,8 @@ export class StudioController {
 
   // Keep reads in the active workspace. The consumer still validates its projection
   // before use. Never forward a service fault body or a transport exception to the UI.
-  async postTrace(request: TraceRequest, apply: (body: unknown, data: Investigation) => void) {
+  async postTrace(request: TraceRequest, apply: (body: unknown, data: Investigation) => void,
+                  fail?: (fault: ReadFault) => void) {
     const current = this.current
     const view = traceView(request)
     if (!view || !current?.session.activeScope || !current.session.capabilities.investigate) return
@@ -131,6 +137,8 @@ export class StudioController {
       if (!current.session.capabilities.inspectMaskedText) return this.denyDetail()
       this.workspace.clearDetail()
     }
+    const delay = Math.ceil((this.retryAt - Date.now()) / 1000)
+    if (delay > 0) return fail?.({ status: 429, retryAfterSeconds: delay })
     const revision = request.operation === 'pages' ? request.revision : ++this.revisions[view]
     if (revision < 1 || revision !== this.revisions[view]) return
 
@@ -140,7 +148,7 @@ export class StudioController {
       try {
         const response = await this.browser.request('/api/v1/' + request.operation, {
           ...privateRequest, method: 'POST', mode: 'same-origin',
-          signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(50_000)]),
           headers: {
             'Content-Type': 'application/json', 'X-CSRF-Token': current.csrf,
             'X-Studio-Generation': generation, 'X-Request-Revision': String(revision)
@@ -149,30 +157,41 @@ export class StudioController {
         })
         status = response.status
         if (signal.aborted || status === 401 || (status === 403 && view !== 'detail')) return { status }
+        if (status === 429) {
+          const header = Number(response.headers.get('Retry-After'))
+          const fault = await response.json().catch(() => null)
+          const seconds = Math.max(1, ...[header, fault?.retryAfterSeconds].filter(Number.isSafeInteger))
+          return { status, retryAfterSeconds: Math.min(2147483647, seconds) }
+        }
         const body = await response.json()
+        if (status === 200 && typeof body?.generation !== 'string') return { status: 502 }
         return { status, body }
       } catch {
-        return { status }
+        // An interrupted success body can be recovered via the last acknowledged cursor.
+        return { status: status === 200 ? 502 : status }
       }
-    }, ({ status, body }, data) => {
+    }, ({ status, body, retryAfterSeconds }, data) => {
       if (status === 401) return this.accessLost('authentication_required')
       if (status === 403 && request.operation === 'details' && body?.code === 'capability_denied')
         return this.denyDetail()
       if (status === 403) return this.accessLost('trace_access_revoked')
       if (status === 409 && (body?.code === 'stale_revision' || body?.code === 'stale_read')) {
         void this.check()
-        return
+        return fail?.({ status })
       }
       if (status === 409 || (status === 200 && body?.generation !== current.session.generation))
         return this.accessLost('stale_generation')
-      if (status !== 200) return this.show('connected', safeMessage('service_unavailable'))
-      if (body.requestRevision !== revision) return
+      if (status === 429 && retryAfterSeconds)
+        this.retryAt = Math.max(this.retryAt, Date.now() + retryAfterSeconds * 1000)
+      if (status !== 200) return fail ? fail({ status, retryAfterSeconds }) :
+        this.show('connected', safeMessage('service_unavailable'))
+      if (body.requestRevision !== revision) return fail?.({ status: 409 })
       if (request.operation === 'details') {
         if (!current.session.capabilities.inspectMaskedText || body.investigationRef !== request.body.investigationRef ||
           body.traceLogId !== request.body.traceLogId || body.field !== request.body.field) return
       } else {
-        if (body.readKind !== (view === 'search' ? 'search' : 'investigation')) return
-        if (request.operation === 'pages' && body.readRef !== request.readRef) return
+        if (body.readKind !== (view === 'search' ? 'search' : 'investigation')) return fail?.({ status: 409 })
+        if (request.operation === 'pages' && body.readRef !== request.readRef) return fail?.({ status: 409 })
       }
       apply(body, data)
     })
@@ -192,6 +211,7 @@ export class StudioController {
       const next = parseSession(await response.json(), response.headers.get('X-CSRF-Token'))
       if (signal.aborted) return
       this.current = next
+      this.readsDisabled = response.headers.get('X-Studio-Trace-Reads') === 'disabled'
       const { session } = next
       this.workspace.reset(session.activeScope ? session.generation : null)
       this.expiry = setTimeout(() => {

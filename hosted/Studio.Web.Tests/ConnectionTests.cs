@@ -125,6 +125,7 @@ public partial class ConnectionTests
         Assert.True(json.GetProperty("capabilities").GetProperty("investigate").GetBoolean());
 
         var generation = json.GetProperty("generation").GetString()!;
+        Assert.Equal("disabled", Assert.Single(session.Headers.GetValues("X-Studio-Trace-Reads")));
         var csrf = Assert.Single(session.Headers.GetValues("X-CSRF-Token"));
         var connected = host.Services.GetRequiredService<OperatorSessions>().Get(generation)!.Active!;
         var keys = host.Services.GetRequiredService<IDataProtectionProvider>();

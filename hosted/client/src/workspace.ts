@@ -21,10 +21,14 @@ export class Workspace {
 
   get signal() { return this.work.signal }
 
+  cancel(view: 'search' | 'correlation' | 'detail') {
+    this.pending.get(view)?.abort()
+    this.pending.delete(view)
+  }
+
   clearDetail() {
     this.data.detail = null
-    this.pending.get('detail')?.abort()
-    this.pending.delete('detail')
+    this.cancel('detail')
   }
 
   reset(generation: string | null = null) {
