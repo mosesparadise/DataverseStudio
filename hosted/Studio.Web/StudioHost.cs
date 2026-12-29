@@ -107,12 +107,24 @@ public static partial class StudioHost
                 else if (!CurrentLogin(context.HttpContext, context.Properties, consume: true))
                     context.Fail("The login attempt has expired or been superseded.");
             };
+            var accessDenied = oidc.Events.OnAccessDenied;
+            oidc.Events.OnAccessDenied = async context =>
+            {
+                if (AcceptsHtml(context.Request))
+                {
+                    context.HandleResponse();
+                    context.Response.Redirect("/#connection-cancelled");
+                    return;
+                }
+                await accessDenied(context);
+            };
             oidc.Events.OnRemoteFailure = async failure =>
             {
                 failure.HandleResponse();
-                var safeError = failure.HttpContext.Items[CallbackFailure] as IResult
-                    ?? Fault(401, "authentication_required");
-                await safeError.ExecuteAsync(failure.HttpContext);
+                var ctx = failure.HttpContext;
+                var error = ctx.Items[CallbackFailure] as ConnectionError
+                    ?? new ConnectionError(401, "authentication_required");
+                await ConnectionFailure(ctx, error.Status, error.Code).ExecuteAsync(ctx);
             };
         });
 
@@ -167,19 +179,31 @@ public static partial class StudioHost
         });
         app.UseAuthentication();
         app.MapGet("/healthz", () => Results.Ok());
-        app.MapGet("/", () => Results.Content(
-            """<!doctype html><html lang="en"><title>Dataverse Studio</title><h1>Dataverse Studio</h1><p>Sign in to view your available environments.</p><a href="/auth/login">Sign in with Microsoft</a></html>""",
-            "text/html; charset=utf-8"));
+        MapBrowser(app, deployment);
+        app.Use(async (ctx, next) =>
+        {
+            if (HttpMethods.IsPost(ctx.Request.Method) && TraceRoutes.Contains(ctx.Request.Path.Value?.TrimEnd('/') ?? ""))
+            {
+                var user = await OperatorFor(ctx, deployment);
+                var error = user is null ? Fault(401, "authentication_required") : CheckPost(ctx.Request, deployment, user);
+                if (error is not null)
+                {
+                    await error.ExecuteAsync(ctx);
+                    return;
+                }
+            }
+            await next(ctx);
+        });
         app.MapGet("/auth/login", async Task<IResult> (HttpContext ctx) =>
         {
             var current = await OperatorFor(ctx, deployment);
-            if (current is not null) return Results.Redirect("/api/v1/session");
+            if (current is not null) return Results.Redirect("/");
             var marker = NewHandle();
             if (!ctx.RequestServices.GetRequiredService<OperatorLogins>()
                     .Begin(ctx.Request.Cookies[LoginCookie], marker))
                 return Fault(503, "service_unavailable");
             ctx.Response.Cookies.Append(LoginCookie, marker, LoginCookieOptions());
-            var properties = new AuthenticationProperties { RedirectUri = "/api/v1/session" };
+            var properties = new AuthenticationProperties { RedirectUri = "/" };
             properties.Items[LoginAttempt] = marker;
             return Results.Challenge(properties, [Entra]);
         });

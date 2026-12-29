@@ -30,6 +30,7 @@ internal sealed class TestDeployment : IAsyncDisposable
 
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("studio-operator-");
     private WebApplication? application;
+    public string WebRoot => Path.Combine(directory.FullName, "wwwroot");
     public string CertificatePath => Path.Combine(directory.FullName, "pilot-certificate.pfx");
     public Dictionary<string, string?> Settings { get; }
     public Action<IServiceCollection>? Overrides { get; init; }
@@ -67,9 +68,11 @@ internal sealed class TestDeployment : IAsyncDisposable
 
     public async Task<WebApplication> Start()
     {
+        Directory.CreateDirectory(WebRoot);
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             EnvironmentName = "Production",
+            WebRootPath = WebRoot,
             ContentRootPath = AppContext.BaseDirectory
         });
         builder.Configuration.Sources.Clear();

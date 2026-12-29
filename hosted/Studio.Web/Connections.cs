@@ -42,6 +42,11 @@ public static partial class StudioHost
     {
         var user = await OperatorFor(ctx, deployment);
         if (user is null) return Fault(401, "authentication_required");
+        // A new page bootstraps without a generation. A refreshing tab must never
+        // receive the new operator's identity or CSRF token under its old generation.
+        if (ctx.Request.Headers.TryGetValue("X-Studio-Generation", out var expected) &&
+            expected.ToString() != user.Generation)
+            return Fault(401, "session_expired");
         var active = user.State.Active;
         if (active is not null && (active.OperatorId != user.Id ||
             deployment.Catalog.Resolve(user.Principal, active.Target.Profile.ProfileKey) != active.Target))
@@ -80,11 +85,13 @@ public static partial class StudioHost
         });
     }
 
-    private static async Task<IResult> ChangeConnection(HttpContext ctx, Deployment deployment, bool disconnect)
+    private static readonly HashSet<string> TraceRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
-        var user = await OperatorFor(ctx, deployment);
-        if (user is null) return Fault(401, "authentication_required");
-        var request = ctx.Request;
+        "/api/v1/searches", "/api/v1/investigations", "/api/v1/pages", "/api/v1/details"
+    };
+
+    private static IResult? CheckPost(HttpRequest request, Deployment deployment, Operator user)
+    {
         if (request.Headers.Origin.ToString() != deployment.Origin)
             return Fault(403, "invalid_origin");
         if (request.Headers["X-CSRF-Token"].ToString() != user.Csrf)
@@ -93,6 +100,17 @@ public static partial class StudioHost
         if (generation.Length == 0) return Fault(400, "missing_generation");
         if (generation != user.Generation) return Fault(409, "stale_generation");
         if (request.QueryString.HasValue) return Fault(400, "invalid_request");
+        if (user.State.Lifetime.IsCancellationRequested) return Fault(409, "stale_generation");
+        return null;
+    }
+
+    private static async Task<IResult> ChangeConnection(HttpContext ctx, Deployment deployment, bool disconnect)
+    {
+        var user = await OperatorFor(ctx, deployment);
+        if (user is null) return Fault(401, "authentication_required");
+        var request = ctx.Request;
+        if (CheckPost(request, deployment, user) is { } error) return error;
+        var generation = user.Generation;
 
         if (disconnect)
         {
@@ -140,13 +158,13 @@ public static partial class StudioHost
     private static async Task<IResult> Continue(HttpContext ctx, Deployment deployment)
     {
         var user = await OperatorFor(ctx, deployment);
-        if (user is null) return Fault(401, "authentication_required");
-        if (ctx.Request.QueryString.HasValue) return Fault(400, "invalid_request");
+        if (user is null) return ConnectionFailure(ctx, 401, "authentication_required");
+        if (ctx.Request.QueryString.HasValue) return ConnectionFailure(ctx, 400, "invalid_request");
         var target = Registry(ctx).Advance(user.Generation, redeem: false);
-        if (target is null) return Fault(409, "stale_generation");
+        if (target is null) return ConnectionFailure(ctx, 409, "stale_generation");
         var properties = new OpenIdConnectChallengeProperties
         {
-            RedirectUri = "/api/v1/session",
+            RedirectUri = "/",
             Prompt = "select_account",
             Scope = ["openid", "profile", DelegatedExchange.Scope(target)]
         };
@@ -163,7 +181,7 @@ public static partial class StudioHost
             login.TokenEndpointRequest?.Parameters.TryGetValue("code_verifier", out var verifier) != true ||
             string.IsNullOrEmpty(verifier) || string.IsNullOrEmpty(login.ProtocolMessage.Code))
         {
-            ctx.Items[CallbackFailure] = Fault(409, "stale_generation");
+            ctx.Items[CallbackFailure] = new ConnectionError(409, "stale_generation");
             login.Fail("Expired authorization attempt.");
             return;
         }
@@ -186,7 +204,7 @@ public static partial class StudioHost
         }
         catch (OperationCanceledException) when (user.State.Lifetime.IsCancellationRequested)
         {
-            ctx.Items[CallbackFailure] = Fault(409, "stale_generation");
+            ctx.Items[CallbackFailure] = new ConnectionError(409, "stale_generation");
             login.Fail("Authorization is no longer current.");
         }
         catch (Exception ex) when (ex is MsalException or InvalidOperationException or HttpRequestException
@@ -216,7 +234,7 @@ public static partial class StudioHost
             exchange.Grant.ObjectId != subject ||
             deployment.Catalog.Resolve(context.Principal, exchange.Target.Profile.ProfileKey) != exchange.Target)
         {
-            ctx.Items[CallbackFailure] = Fault(403, "profile_denied");
+            ctx.Items[CallbackFailure] = new ConnectionError(403, "profile_denied");
             context.Fail("Selected identity is not authorized.");
             return;
         }
@@ -226,7 +244,7 @@ public static partial class StudioHost
         if (state?.Pending is not { } pending ||
             pending.Deadline <= DateTimeOffset.UtcNow)
         {
-            ctx.Items[CallbackFailure] = Fault(409, "stale_generation");
+            ctx.Items[CallbackFailure] = new ConnectionError(409, "stale_generation");
             context.Fail("Authorization is no longer current.");
             return;
         }
@@ -241,7 +259,7 @@ public static partial class StudioHost
         catch (OperationCanceledException) when (!ctx.RequestAborted.IsCancellationRequested)
         {
             ctx.Items[CallbackFailure] = state.Lifetime.IsCancellationRequested || pending.Deadline <= DateTimeOffset.UtcNow
-                ? Fault(409, "stale_generation") : Fault(503, "service_unavailable");
+                ? new ConnectionError(409, "stale_generation") : new ConnectionError(503, "service_unavailable");
             context.Fail("Verification interrupted.");
             return;
         }
@@ -249,10 +267,10 @@ public static partial class StudioHost
         {
             ctx.Items[CallbackFailure] = ex.Code switch
             {
-                "organization_mismatch" => Fault(403, "scope_denied"),
-                "trace_access_denied" => Fault(403, "trace_access_revoked"),
-                "authentication_required" => Fault(401, "authentication_required"),
-                _ => Fault(503, "service_unavailable")
+                "organization_mismatch" => new ConnectionError(403, "scope_denied"),
+                "trace_access_denied" => new ConnectionError(403, "trace_access_revoked"),
+                "authentication_required" => new ConnectionError(401, "authentication_required"),
+                _ => new ConnectionError(503, "service_unavailable")
             };
             context.Fail("Dataverse verification failed.");
             return;
@@ -262,7 +280,7 @@ public static partial class StudioHost
             deployment.Catalog.Resolve(context.Principal, exchange.Target.Profile.ProfileKey) != exchange.Target ||
             !registry.Revoke(generation))
         {
-            ctx.Items[CallbackFailure] = Fault(409, "stale_generation");
+            ctx.Items[CallbackFailure] = new ConnectionError(409, "stale_generation");
             context.Fail("Authorization is no longer current.");
             return;
         }

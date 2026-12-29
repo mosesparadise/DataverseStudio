@@ -12,7 +12,7 @@ Use a single test directory and web registration for the initial pair of sandbox
 | --- | --- |
 | `GET /healthz` | Check the HTTPS origin and operator certificate readiness. No environment details are disclosed. |
 | `GET /auth/login` | Begin an Entra authorization code challenge with PKCE. Use a fixed callback and a five-minute sign-in window. |
-| `/signin-oidc` | Validate signature, issuer, audience, state, nonce, tenant and subject. Issue an encrypted host-only operator cookie and return to the session endpoint. |
+| `/signin-oidc` | Validate signature, issuer, audience, state, nonce, tenant and subject. Issue an encrypted host-only operator cookie and return to the Studio workspace. |
 | `GET /api/v1/session` | Return 401 for an unauthenticated operator. An authenticated operator receives only their permitted display metadata. A disconnected session has no active organization or trace capabilities. |
 
 The API returns `Cache-Control: no-store` and issues a separate anti-forgery value in `X-CSRF-Token`. Sign-in changes the generation. The operator cookie expires after an hour without sliding renewal. A process restart invalidates the ephemeral data-protection keys. Do not scale to several replicas without a separate shared state and key design.
@@ -36,7 +36,7 @@ dotnet list hosted/Studio.slnx package --include-transitive --vulnerable
 
 The catalog suite checks the two operators, missing and duplicate identities, mismatched scope, configuration limits, credential availability and response shape. The web suite uses production middleware with a local synthetic issuer, temporary RSA certificates and an in-process server. It exercises valid and invalid signed callbacks, PKCE, the cookie, host and proxy checks, and authorization before any catalog release. CI also builds the production image and runs the [TLS smoke test](../deploy/vps/smoke.sh) with a disposable CA.
 
-**Scope of this evidence.** These tests do not prove tenant consent or Dataverse permissions. The [A01 and A02 scenarios](../specs/001-trace-explorer/acceptance.feature) also require delegated identity, organization and trace privilege checks under T06. G1 requires the approved sandbox matrix and separate environment-owner and security review.
+**Scope of this evidence.** These tests do not prove tenant consent or Dataverse permissions. The [A01 and A02 scenarios](../specs/001-trace-explorer/acceptance.feature) exercise delegated identity, organization and trace privilege checks under T06. G1 requires the approved sandbox matrix and separate environment-owner and security review.
 
 ## T06 · Delegated connection
 
@@ -49,3 +49,20 @@ Use the registration above with delegated Dynamics CRM `user_impersonation` perm
 5. To leave Studio, use `POST /api/v1/disconnect` with current headers and no body. This revokes the server generation, cancels verification and expires the Studio cookie. It does not sign the user out of Microsoft.
 
 The pending attempt lasts at most five minutes. The active ticket ends at the earlier of delegated token expiry and one hour. The process keeps the delegated access token encrypted under a purpose specific to the registration, operator, profile, organization and Dataverse user. Tokens and private identifiers never enter the catalog projection. Keep proxy request logging off because the fixed callback uses query response mode. Do not record or share callback URLs. The single-instance registry is bounded and lost on restart.
+
+## T07 · Browser workspace
+
+The production image builds [the React and Fluent UI client](client/) with Node.js 24, then copies the compiled bundle into the ASP.NET runtime image. Only the entry document and flat files with approved asset names are served. The browser never receives a service credential. To run the [synthetic switching tests](../specs/001-trace-explorer/phase-1/t07.md) from the repository root, use an isolated checkout.
+
+```sh
+cd hosted/client
+npm ci --ignore-scripts
+npm test
+npm run build
+npx playwright install chromium
+npm run browser
+```
+
+The tests run a private Vite preview on loopback port 4173. Set `CHROMIUM_PATH` to an installed Chromium executable to use it instead of Playwright's downloaded browser. Vite preview serves static files only. A test route supplies each synthetic session. Use the [VPS container](../deploy/vps/README.md) to run the complete service. For a local .NET publish, copy the contents of `hosted/client/dist` into the published `wwwroot` directory before starting the application.
+
+Choose an environment by tenant, type or label. Confirm the account, organization, production designation and current tracing setting on the connection panel. A different Microsoft account requires a fresh selection. Disconnect ends Studio access in all tabs of this browser profile. Use different browser profiles for concurrent identities. Trace search and inspection have separate delivery gates.

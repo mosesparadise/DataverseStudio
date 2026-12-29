@@ -1,3 +1,11 @@
+FROM node:24-bookworm-slim AS client
+WORKDIR /ui
+COPY hosted/client/package.json hosted/client/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY hosted/client/tsconfig.json hosted/client/vite.config.ts hosted/client/index.html ./
+COPY hosted/client/src/ ./src/
+RUN npm run build
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
 COPY hosted/Directory.Build.props ./
@@ -11,6 +19,7 @@ RUN dotnet publish Studio.Web/Studio.Web.csproj -c Release -o /out --no-restore 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
 WORKDIR /app
 COPY --from=build /out/ ./
+COPY --from=client /ui/dist/ ./wwwroot/
 ENV ASPNETCORE_URLS=http://+:8080 DOTNET_EnableDiagnostics=0
 USER 1654:1654
 EXPOSE 8080
