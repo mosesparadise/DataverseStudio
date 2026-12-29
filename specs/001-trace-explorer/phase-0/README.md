@@ -13,7 +13,7 @@ Product and Engineering approved the v4 baseline, all 16 requirements, the prior
 | T03 · Engineering | [Six decisions](decisions.md), [OpenAPI draft 1](../contracts/hosted-v1.openapi.json), [wire examples](../contracts/README.md) and [domain fixtures v1](../fixtures/README.md) | Accepted at G0 with the [VPS hosting decision](../phase-1/hosting.md). |
 | T04 · Platform | [Access request and review windows](access-request.md), [CI workflow](../../../.github/workflows/phase-0.yml) and isolated harness | CI passed. Provisioning, test identities and scheduling remain open. |
 
-The [backlog](../backlog.csv) records T05 in progress. The [original reference commit](https://github.com/mosesparadise/DataverseStudio/commit/2982a6a7e644973f52dd747a83b16c5069e337dd) preserves the pre-approval files. The review input hashes in the archived run refer to that checkout, before the decision and status updates. Use its checkout line endings, including CRLF for the backlog.
+The [backlog](../backlog.csv) tracks engineering work separately from the [live G1 review](../phase-1/README.md). The [original reference commit](https://github.com/mosesparadise/DataverseStudio/commit/2982a6a7e644973f52dd747a83b16c5069e337dd) preserves the pre-approval files. The review input hashes in the archived run refer to that checkout, before the decision and status updates. Use its checkout line endings, including CRLF for the backlog.
 
 ## T01 · Verification record
 

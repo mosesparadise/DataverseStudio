@@ -21,6 +21,12 @@ export class Workspace {
 
   get signal() { return this.work.signal }
 
+  clearDetail() {
+    this.data.detail = null
+    this.pending.get('detail')?.abort()
+    this.pending.delete('detail')
+  }
+
   reset(generation: string | null = null) {
     const old = this.work
     this.work = new AbortController()

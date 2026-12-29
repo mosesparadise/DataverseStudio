@@ -48,12 +48,15 @@ public static partial class StudioHost
             expected.ToString() != user.Generation)
             return Fault(401, "session_expired");
         var active = user.State.Active;
-        if (active is not null && (active.OperatorId != user.Id ||
-            deployment.Catalog.Resolve(user.Principal, active.Target.Profile.ProfileKey) != active.Target))
+        var access = Permissions(user, deployment);
+        if (active is not null)
         {
-            Registry(ctx).Revoke(user.Generation);
-            await ctx.SignOutAsync(Cookie);
-            return Fault(403, "profile_denied");
+            if (!access.Investigate) return RevokeAccess(ctx, user);
+            // Foreground checks revalidate the delegated privilege. Cold bootstrap only
+            // supplies workspace metadata. A trace read has its own independent checks.
+            if (ctx.Request.Headers.ContainsKey("X-Studio-Generation") &&
+                await RecheckAccess(ctx, deployment, user, active) is { } error)
+                return error;
         }
 
         var profiles = deployment.Catalog.VisibleTo(user.Principal);
@@ -74,8 +77,8 @@ public static partial class StudioHost
             },
             capabilities = new
             {
-                investigate = active is not null,
-                inspectMaskedText = false,
+                investigate = access.Investigate,
+                inspectMaskedText = access.InspectMaskedText,
                 revealOriginal = false,
                 readRegistration = false,
                 exportDiagnostics = false
@@ -239,6 +242,13 @@ public static partial class StudioHost
             return;
         }
 
+        if (!deployment.Catalog.PermissionsFor(context.Principal, exchange.Target.Profile.ProfileKey).Investigate)
+        {
+            ctx.Items[CallbackFailure] = new ConnectionError(403, "capability_denied");
+            context.Fail("Investigation permission is required.");
+            return;
+        }
+
         var registry = Registry(ctx);
         var state = registry.Get(generation);
         if (state?.Pending is not { } pending ||
@@ -278,6 +288,7 @@ public static partial class StudioHost
 
         if (pending.Deadline <= DateTimeOffset.UtcNow || exchange.Grant.ExpiresAt <= DateTimeOffset.UtcNow ||
             deployment.Catalog.Resolve(context.Principal, exchange.Target.Profile.ProfileKey) != exchange.Target ||
+            !deployment.Catalog.PermissionsFor(context.Principal, exchange.Target.Profile.ProfileKey).Investigate ||
             !registry.Revoke(generation))
         {
             ctx.Items[CallbackFailure] = new ConnectionError(409, "stale_generation");

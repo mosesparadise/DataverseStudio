@@ -40,6 +40,7 @@ export function validContinuation(value: unknown) {
 
 const messages = new Map([
   ['cancelled', 'Connection cancelled. Choose an environment to try again.'],
+  ['capability_denied', 'This account cannot investigate traces here. Ask the environment owner for access.'],
   ['scope_denied', 'Dataverse returned a different organization. Ask your administrator to verify this profile.'],
   ['trace_access_revoked', 'This account cannot read plug-in traces. Contact your Dataverse administrator.'],
   ['profile_denied', 'The selected account does not have access to this environment.'],

@@ -27,8 +27,13 @@ public static partial class StudioHost
         // Framework diagnostics may include full request URLs and upstream login failures.
         builder.Logging.ClearProviders();
         builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
-        builder.Logging.AddFilter((category, level) =>
-            category == "Studio.Operations" && level >= LogLevel.Information);
+        // Category-specific environment configuration otherwise wins over a general filter.
+        builder.Services.PostConfigure<LoggerFilterOptions>(options =>
+        {
+            options.Rules.Clear();
+            options.Rules.Add(new LoggerFilterRule(null, null, null, (_, category, level) =>
+                category == "Studio.Operations" && level >= LogLevel.Information));
+        });
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.Services.AddSingleton<OperatorSessions>();
         builder.Services.AddSingleton<OperatorLogins>();
@@ -180,20 +185,8 @@ public static partial class StudioHost
         app.UseAuthentication();
         app.MapGet("/healthz", () => Results.Ok());
         MapBrowser(app, deployment);
-        app.Use(async (ctx, next) =>
-        {
-            if (HttpMethods.IsPost(ctx.Request.Method) && TraceRoutes.Contains(ctx.Request.Path.Value?.TrimEnd('/') ?? ""))
-            {
-                var user = await OperatorFor(ctx, deployment);
-                var error = user is null ? Fault(401, "authentication_required") : CheckPost(ctx.Request, deployment, user);
-                if (error is not null)
-                {
-                    await error.ExecuteAsync(ctx);
-                    return;
-                }
-            }
-            await next(ctx);
-        });
+        foreach (var route in TraceRoutes)
+            app.MapPost(route, Task<IResult> (HttpContext ctx) => AuthorizeTraceRequest(ctx, deployment, route));
         app.MapGet("/auth/login", async Task<IResult> (HttpContext ctx) =>
         {
             var current = await OperatorFor(ctx, deployment);

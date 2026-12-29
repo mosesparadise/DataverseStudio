@@ -19,7 +19,7 @@ using static Studio.Web.Tests.TestDeployment;
 
 namespace Studio.Web.Tests;
 
-public class ConnectionTests
+public partial class ConnectionTests
 {
     private const string Session = "/api/v1/session";
     private const string Connections = "/api/v1/connections";
@@ -407,6 +407,7 @@ public class ConnectionTests
         private RsaSecurityKey Key => new(rsa) { KeyId = "synthetic-delegated-issuer" };
         public int Exchanges { get; private set; }
         public int Reads { get; private set; }
+        public HttpStatusCode? LaterProbeStatus { get; set; }
         public Func<CancellationToken, Task>? BeforeWhoAmIReply { get; init; }
         public string Nonce { get; set; } = "";
         public string? RedeemedChallenge { get; private set; }
@@ -472,6 +473,11 @@ public class ConnectionTests
                 _ => throw new InvalidOperationException("Unexpected organization")
             };
             Assert.Equal("Bearer " + AccessToken, request.Headers.Authorization?.ToString());
+            if (Reads > 3 && LaterProbeStatus is { } code)
+            {
+                Assert.Equal("/api/data/v9.2/plugintracelogs?$select=plugintracelogid&$top=1", uri.PathAndQuery);
+                return new HttpResponseMessage(code) { Content = new StringContent(DiagnosticMarker) };
+            }
             var expected = scenario == "wrong-organization" ? Tenant : organization;
             var operation = uri.AbsolutePath.Split('/').Last();
             if (operation == "WhoAmI" && BeforeWhoAmIReply is not null)
