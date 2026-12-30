@@ -4,7 +4,7 @@ namespace Studio.Web;
 
 // Conservative G1 review policy. Closed templates preserve severity and line
 // structure without copying arbitrary source content. No detail delivery in G1.
-internal sealed class MaskedField
+internal sealed class MaskedField : IDetailField
 {
     public string State { get; }
     public string? Text { get; }

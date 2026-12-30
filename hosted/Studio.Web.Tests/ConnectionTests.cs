@@ -399,13 +399,13 @@ public partial class ConnectionTests
 
     // Only the external identity and Dataverse services are synthetic. Challenge state,
     // code redemption dispatch, signature validation, verification and cookies use the host.
-    private sealed class SyntheticServices(string user, string scenario = "valid")
+    private sealed class SyntheticServices(string user, string scenario = "valid", int grantMinutes = 15)
         : HttpMessageHandler, IDelegatedExchange
     {
         public const string DataverseUser = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
         private const string Issuer = "https://identity.example.test/" + Tenant + "/v2.0";
         private readonly RSA rsa = RSA.Create(2048);
-        private RsaSecurityKey Key => new(rsa) { KeyId = "synthetic-delegated-issuer" };
+        internal RsaSecurityKey Key => new(rsa) { KeyId = "synthetic-delegated-issuer" };
         public int Exchanges { get; private set; }
         public int Reads { get; private set; }
         public HttpStatusCode? LaterProbeStatus { get; set; }
@@ -460,7 +460,7 @@ public partial class ConnectionTests
             return Task.FromResult(new DelegatedGrant(token, AccessToken,
                 Guid.Parse(scenario == "wrong-tenant" ? ClientId : Tenant),
                 Guid.Parse(scenario == "grant-mismatch" ? Bob : user),
-                DateTimeOffset.UtcNow.AddMinutes(scenario == "grant-expired" ? -1 : 15)));
+                DateTimeOffset.UtcNow.AddMinutes(scenario == "grant-expired" ? -1 : grantMinutes)));
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,

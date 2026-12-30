@@ -174,13 +174,13 @@ export function TraceResults({ entries, update, active, controller, canInspect, 
     const member = investigation?.rows.some(candidate => candidate.traceLogId === row.traceLogId)
     return <>
       <Inspector row={row} />
-      {member && controller.hasFeature('bookmarks') && <BookmarkAction key={row.traceLogId} entries={entries}
-        update={update} target={target} label={row.typeName ?? 'Unknown plug-in'} />}
-      {member && controller.hasFeature('links') && <CopyLink target={target} />}
       {!canInspect ? <p className="iv-empty">Your account can view summaries only.</p> :
         !member || !investigation ? <p className="iv-empty">Details require a retrieved investigation row.</p> :
           <DetailInspector key={[investigation.generation, investigation.readRef, row.traceLogId].join(':')}
-            controller={controller} investigationRef={investigation.readRef} traceLogId={row.traceLogId} />}
+            controller={controller} plugin={name(row)} investigationRef={investigation.readRef} traceLogId={row.traceLogId} />}
+      {member && controller.hasFeature('bookmarks') && <BookmarkAction key={row.traceLogId} entries={entries}
+        update={update} target={target} label={row.typeName ?? 'Unknown plug-in'} />}
+      {member && controller.hasFeature('links') && <CopyLink target={target} />}
     </>
   }
 

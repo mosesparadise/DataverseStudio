@@ -27,3 +27,12 @@ test('H09 rejects additional fields, contradictory states, oversized values and 
       .map(value => ({ value: { ...response.value, ...value } }))])
     assert.throws(() => parseDetail({ ...response, ...patch }), /^Error: Invalid (trace page|protected field)$/)
 })
+
+test('readable fixture fields require the preview feature and a valid bounded string', () => {
+  const value = { state: 'synthetic', text: 'Sample', truncated: false }
+  const sample = { ...response, value }
+  assert.throws(() => parseDetail(sample))
+  assert.deepEqual(parseDetail(sample, true), sample)
+  for (const patch of [{ state: 'original' }, { text: null }, { text: 'x'.repeat(100001) }, { raw: 'secret' }])
+    assert.throws(() => parseDetail({ ...response, value: { ...value, ...patch } }, true))
+})
