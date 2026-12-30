@@ -221,7 +221,9 @@ Use 24 catalog durations. P95 is the 23rd ordered value, 82 ms. The drill-down d
 
 **Weeks 14 to 15 · G6 · All P0 and P1 requirements**
 
-**Entry.** G5 passed. Freeze the client, API, configuration schema and feature flags as one candidate. Record the previous deployable release and cursor compatibility. The deployment slot in T25 is an isolated staging instance of the candidate container on the VPS. Never use the unmasked local connector as a production fallback.
+**Synthetic engineering entry.** The project owner authorized a rehearsal of T25–T28 from Phase 5 build `288fabd` using isolated fixtures. G1, G2, G3, G4 and G5 stay open. Backlog acceptance in this phase applies only to the rehearsal. Do not serve real traffic, invite users, assign real responders or treat simulated results as approval.
+
+**Live entry.** G5 passed. Freeze the client, API, configuration schema and feature flags as one candidate. Record the previous deployable release and cursor compatibility. The deployment slot in T25 is an isolated staging instance of the candidate container on the VPS. Never use the unmasked local connector as a production fallback.
 
 | Work item | Deliverable and acceptance |
 | --- | --- |

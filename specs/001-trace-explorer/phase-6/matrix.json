@@ -1,0 +1,389 @@
+{
+  "A01": {
+    "requirements": [
+      "ENV-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Verify both sandbox accounts, empty probe and denied setting with delegated access.",
+    "tests": [
+      "hosted/Studio.Web.Tests/ConnectionTests.cs::A01_verified_account_owns_the_new_scope_until_disconnect",
+      "hosted/Studio.Web.Tests/DataverseVerifierTests.cs::A01_empty_probe_and_denied_setting_still_allow_an_investigation"
+    ]
+  },
+  "A02": {
+    "requirements": [
+      "ENV-01",
+      "SEC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Repeat tenant, organization and trace privilege denials against the approved Entra configuration.",
+    "tests": [
+      "hosted/Studio.Web.Tests/ConnectionTests.cs::A02_failed_verification_never_activates_or_returns_private_fields",
+      "hosted/Studio.Web.Tests/DataverseVerifierTests.cs::A02_wrong_organization_stops_before_the_first_trace_read"
+    ]
+  },
+  "A03": {
+    "requirements": [
+      "ENV-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Observe an actual account switch with a delayed detail and identical row IDs across organizations.",
+    "tests": [
+      "hosted/client/tests/isolation.test.ts::A03 switch clears all old data and rejects a late result with the same row and correlation IDs",
+      "hosted/client/tests/browser.spec.ts::A03 disconnect invalidates the other tab and browser Back cannot restore the old session"
+    ]
+  },
+  "A04": {
+    "requirements": [
+      "SEC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Remove a delegated grant while two tabs are active and check that the old link remains unusable.",
+    "tests": [
+      "hosted/Studio.Web.Tests/TraceAccessTests.cs::A04_delegated_denial_revokes_the_registry_and_cannot_reopen_saved_links",
+      "hosted/client/tests/trace.spec.ts::A04 a denied continuation removes previously visible search results and account"
+    ]
+  },
+  "A05": {
+    "requirements": [
+      "NFR-02"
+    ],
+    "coverage": "partial",
+    "review": "The 2,000-row cap applies to the reference adapter. Exercise the separate hosted pause and hard budgets against approved data.",
+    "tests": [
+      "v4/server/server.test.mjs::partial results and failed exception queries are visible without exposing errors",
+      "hosted/Studio.Web.Tests/TraceLedgerTests.cs::A05_pause_is_resumable_until_the_hard_budget",
+      "v4/tests/engine.test.js::partial reads and unknown clock resolution block all inferred edges"
+    ]
+  },
+  "A06": {
+    "requirements": [
+      "NFR-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Observe the long retry delay and expiry handling with the real transport and retention policy.",
+    "tests": [
+      "hosted/Studio.Web.Tests/TraceTransportTests.cs::A06_long_retry_after_is_reported_without_waiting_or_retrying",
+      "hosted/Studio.Web.Tests/ReconciliationTests.cs::T12_A06_throttled_then_missing_hit_cannot_be_replaced_by_a_peer",
+      "hosted/client/tests/trace.spec.ts::T16 H09 expired target clears earlier text and retains summary without retrying"
+    ]
+  },
+  "C01": {
+    "requirements": [
+      "TRC-01",
+      "TRC-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Confirm the four source rows independently. The two inferred callers require a verified timing bound.",
+    "tests": [
+      "hosted/client/tests/trace.spec.ts::C01 one depth-three hit expands to the complete stock reservation with the hit retained",
+      "hosted/client/tests/recording.spec.ts::T16 C01 H08 H09 follow both inferred callers and return to the original selection"
+    ]
+  },
+  "C02": {
+    "requirements": [
+      "TRC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Reconcile organization-specific trace identities with independent sandbox queries.",
+    "tests": [
+      "hosted/Studio.Web.Tests/ReconciliationTests.cs::T12_H04_C02_search_matches_the_independent_organization_query",
+      "hosted/client/tests/trace.spec.ts::C02 switching environments clears a stalled investigation before reused IDs appear in the new scope"
+    ]
+  },
+  "C03": {
+    "requirements": [
+      "TRC-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Confirm that support can explain unresolved alternatives after filtering a competing caller.",
+    "tests": [
+      "hosted/client/tests/review.spec.ts::T16 C03 filtering out a competitor cannot establish a caller",
+      "hosted/client/tests/walkthrough.test.ts::T16 · v4 order pricing preserves both candidates without selecting a caller"
+    ]
+  },
+  "C04": {
+    "requirements": [
+      "REP-01",
+      "TRC-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Check a retained row with an absent execution start and a known duration.",
+    "tests": [
+      "hosted/client/tests/walkthrough.test.ts::T16 · v4 credit verification has duration but no start or inferred interval"
+    ]
+  },
+  "C05": {
+    "requirements": [
+      "TRC-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Keep live inference disabled until clock precision and read completeness are independently verified.",
+    "tests": [
+      "v4/tests/engine.test.js::partial reads and unknown clock resolution block all inferred edges",
+      "hosted/client/tests/graph.test.ts::T13 unknown candidate mode or imprecise start cannot establish a caller"
+    ]
+  },
+  "C06": {
+    "requirements": [
+      "INS-01"
+    ],
+    "coverage": "partial",
+    "review": "The offline sample exposes the stock message. Hosted inspection masks its text. Product and Security must resolve the unmet literal-content criterion.",
+    "tests": [
+      "v4/tests/offline-ui.py::test_matching_row_preserves_full_group_and_exception_navigation",
+      "hosted/Studio.Web.Tests/InvestigationWalkthroughTests.cs::T16_C06_H09_stock_walkthrough_masks_both_fields_and_rechecks_retention"
+    ]
+  },
+  "C07": {
+    "requirements": [
+      "REP-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Compare the observed window, interval union, cumulative work and distinct affected correlations with approved source evidence.",
+    "tests": [
+      "hosted/client/tests/graph.test.ts::T13 C01 C07 distinguish elapsed window, covered time, gap and summed durations",
+      "hosted/client/tests/reconciliation.test.ts::T24 C07 · v4 stock has three requests and one affected correlation across four executions"
+    ]
+  },
+  "C08": {
+    "requirements": [
+      "REP-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Observe incomplete classification on approved rows and confirm that the exact total remains unknown.",
+    "tests": [
+      "hosted/Studio.Web.Tests/ReconciliationTests.cs::T12_C08_classifier_failure_keeps_three_positives_and_one_unknown",
+      "hosted/client/tests/trace.spec.ts::C08 interrupted exception classification keeps three confirmations and one unknown"
+    ]
+  },
+  "C09": {
+    "requirements": [
+      "REP-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Reconcile valid duration counts and nearest-rank percentiles against an independent authorized query.",
+    "tests": [
+      "hosted/client/tests/report.test.ts::C09 H15 a pivot retains exactly the 24 matching executions and the original search order",
+      "hosted/client/tests/report.test.ts::C09 uses valid duration count for the 20-sample threshold and keeps a measured zero"
+    ]
+  },
+  "H01": {
+    "requirements": [
+      "LAB-01"
+    ],
+    "coverage": "reference",
+    "review": "Keep import and export confined to the sealed v4 reference. This scenario grants no hosted file capability.",
+    "tests": [
+      "v4/tests/offline-ui.py::test_import_content_safety_and_export",
+      "v4/tests/core.test.js::untrusted exports preserve literal text, never honor imported graph claims, and respect redaction"
+    ]
+  },
+  "H02": {
+    "requirements": [
+      "ENV-01",
+      "ENV-02",
+      "SEC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Repeat the two-tab same-profile switch and cancellation with real cookie rotation.",
+    "tests": [
+      "hosted/client/tests/browser.spec.ts::H02 changing accounts on the same profile clears the previous identity in both tabs",
+      "hosted/client/tests/browser.spec.ts::cancelled sign-in leaves an authenticated operator disconnected with a way to retry",
+      "hosted/Studio.Web.Tests/PagingApiTests.cs::H02_another_authenticated_operator_cannot_use_the_read_or_consume_its_cursor"
+    ]
+  },
+  "H03": {
+    "requirements": [
+      "INS-01",
+      "SEC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Verify summary-only access with real role assignments and inspect redacted operational records.",
+    "tests": [
+      "hosted/Studio.Web.Tests/DetailApiTests.cs::T15_H03_summary_only_account_is_denied_even_with_a_valid_investigation",
+      "hosted/client/tests/access.test.ts::H03 a detail-only denial drops the field and preserves authorized work"
+    ]
+  },
+  "H04": {
+    "requirements": [
+      "FND-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Compare UTC boundary and same-execution predicates to independently queried source IDs.",
+    "tests": [
+      "hosted/Studio.Web.Tests/TracePlanTests.cs::H04_predicates_apply_to_one_execution_by_creation_time",
+      "hosted/client/tests/trace.spec.ts::H04 clearing predicates preserves the custom UTC window and partial matches cannot combine across rows"
+    ]
+  },
+  "H05": {
+    "requirements": [
+      "FND-01",
+      "TRC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Verify retained older executions and distinct correlations against real sandbox rows.",
+    "tests": [
+      "hosted/Studio.Web.Tests/PagingApiTests.cs::H05_expand_only_a_delivered_hit_without_copying_the_other_request_correlation",
+      "hosted/Studio.Web.Tests/TracePlanTests.cs::H05_request_is_not_a_group_and_expansion_removes_the_window",
+      "hosted/client/tests/trace.spec.ts::H05 exact request keeps both correlations and restores the previous result position"
+    ]
+  },
+  "H06": {
+    "requirements": [
+      "NFR-02",
+      "TRC-01",
+      "TRC-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Recheck cursor scope, resumption, expiry and repeated pages through the real upstream paging chain.",
+    "tests": [
+      "hosted/Studio.Web.Tests/ReconciliationTests.cs::T12_H05_H06_interrupted_expansion_replays_the_same_page_and_matches_all_stock_ids",
+      "hosted/Studio.Web.Tests/ReconciliationTests.cs::T12_H06_expired_cursor_rejects_the_old_read_before_contacting_the_source",
+      "hosted/client/tests/trace.spec.ts::H06 cancel a delayed expansion, then resume the same cursor without duplicating the pinned hit",
+      "hosted/Studio.Web.Tests/PagingApiTests.cs::H02_another_authenticated_operator_cannot_use_the_read_or_consume_its_cursor"
+    ]
+  },
+  "H07": {
+    "requirements": [
+      "TRC-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Review source context and timing calibration. Trusted parent claims in these fixtures do not enable live inference.",
+    "tests": [
+      "hosted/client/tests/graph.test.ts::T13 H07 siblings supporting different callers keep both alternatives without choosing an edge",
+      "hosted/client/tests/graph.test.ts::T13 H07 reported parents must be present, consistent and outside the child operation",
+      "v4/tests/core.test.js::reject every edge participating in self-links, cycles or conflicting reported identities",
+      "hosted/client/tests/review.spec.ts::T16 C03 filtering out a competitor cannot establish a caller"
+    ]
+  },
+  "H08": {
+    "requirements": [
+      "INS-01",
+      "NFR-01",
+      "UX-01"
+    ],
+    "coverage": "partial",
+    "review": "Automated keyboard, announcement markup and reflow checks still need human screen reader and zoom review.",
+    "tests": [
+      "hosted/client/tests/trace.spec.ts::H08 keyboard separators, zoom and focus preserve the selected execution and the single hit",
+      "hosted/client/tests/trace.spec.ts::H08 operation tree, sortable executions and local filters retain evidence and match navigation",
+      "hosted/client/tests/trace.spec.ts::H08 narrow workspace switches Groups and Investigation without fetching or losing selection",
+      "hosted/client/tests/accessibility.spec.ts::T18 H08 use only the keyboard from environment selection through masked inspection and return"
+    ]
+  },
+  "H09": {
+    "requirements": [
+      "INS-01",
+      "SEC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Confirm the masking policy with Security and inspect one-field access with approved identities.",
+    "tests": [
+      "hosted/client/tests/trace.spec.ts::T16 H09 late text from A cannot replace the selected execution B",
+      "hosted/Studio.Web.Tests/DetailApiTests.cs::T15_H09_only_the_requested_masked_field_and_constructor_metadata_leave_the_host",
+      "hosted/Studio.Web.Tests/DetailTransportTests.cs::Masker_unavailable_or_throwing_returns_no_values_or_diagnostics"
+    ]
+  },
+  "H10": {
+    "requirements": [
+      "NFR-01"
+    ],
+    "coverage": "partial",
+    "review": "The separate synthetic benchmark uses 100 warm runs. Repeat on the approved VPS and representative sandbox network.",
+    "tests": [
+      "hosted/client/tests/performance.spec.ts::H10 synthetic hosted performance",
+      "hosted/client/tests/performance.test.ts::H10 separates failures, throttles and cold starts even when they would complete the warm cohort"
+    ]
+  },
+  "H11": {
+    "requirements": [
+      "OPS-01",
+      "SEC-01"
+    ],
+    "coverage": "partial",
+    "review": "The simulated cold restore and shutdown require verification on the approved slot with real incident ownership.",
+    "tests": [
+      "hosted/Studio.Web.Tests/RecoveryTests.cs::T19_H11_emergency_stop_then_cold_restart_and_restore_never_resume_a_previous_read",
+      "hosted/Studio.Web.Tests/OperationsTests.cs::H11_telemetry_has_a_closed_vocabulary_for_success_partial_denial_and_throttle",
+      "hosted/client/tests/recovery.spec.ts::H11 disabling reads clears both tabs and aborts a pending field before its late reply"
+    ]
+  },
+  "H12": {
+    "requirements": [
+      "ENV-02",
+      "FND-02"
+    ],
+    "coverage": "synthetic",
+    "review": "Approve private criterion lifetime and repeat ownership and deletion checks under two real principals.",
+    "tests": [
+      "hosted/Studio.Web.Tests/SavedViewsTests.cs::H12_reauthentication_fetches_new_matches_and_foreign_users_cannot_manage_a_view",
+      "hosted/client/tests/views.spec.ts::H12 private relative view recalculates its dates and searches again after reauthentication"
+    ]
+  },
+  "H13": {
+    "requirements": [
+      "INS-02",
+      "SEC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Approve the sharing alias scheme and repeat access checks as a separate recipient after revocation.",
+    "tests": [
+      "hosted/Studio.Web.Tests/LinkResolutionTests.cs::T22_H13_rejects_foreign_destinations_before_transport_and_inconsistent_results_before_delivery",
+      "hosted/Studio.Web.Tests/LinkResolutionTests.cs::T22_H13_session_rotation_requires_a_new_reference_and_uses_the_recipients_permissions",
+      "hosted/client/tests/links.spec.ts::H13 an environment mismatch or foreign URL never switches profiles or reads a reused identifier"
+    ]
+  },
+  "H14": {
+    "requirements": [
+      "ENV-02",
+      "WRK-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Approve tab-only notes and validate purge and comparison scope on real account changes.",
+    "tests": [
+      "hosted/client/tests/bookmarks.spec.ts::H14 comparison reads two distinct groups in selection order, and switching clears both sides",
+      "hosted/client/tests/comparison.test.ts::H14 missing durations affect the relevant type only and unobserved types never become zero"
+    ]
+  },
+  "H15": {
+    "requirements": [
+      "REP-01",
+      "TRC-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Reconcile report populations independently in the sandbox, including partial reads and threshold boundaries.",
+    "tests": [
+      "hosted/client/tests/analytics.spec.ts::H15 pivot and return keep 24 highlighted matches among 25 and P95 at 82 ms",
+      "hosted/client/tests/analytics.spec.ts::H15 partial retrieval withholds percentiles until a fresh completed population is available",
+      "hosted/client/tests/analytics.spec.ts::H15 nineteen timed rows suppress P95, unknown exception evidence remains visible, narrow reflow passes axe"
+    ]
+  },
+  "H16": {
+    "requirements": [
+      "OPS-01",
+      "UX-01"
+    ],
+    "coverage": "partial",
+    "review": "Only the scoring rules and fictional cases are exercised. A real controlled pilot and signed outcomes remain pending.",
+    "tests": [
+      "hosted/client/tests/pilot.test.ts::T20 H16 synthetic rehearsal has the expected number of pairs",
+      "specs/001-trace-explorer/phase-4/test_scorecard.py::test_exact_cutoffs_can_pass_but_never_authorize_expansion",
+      "specs/001-trace-explorer/phase-4/test_scorecard.py::test_disclosure_on_either_tool_blocks_an_otherwise_passing_score",
+      "specs/001-trace-explorer/phase-4/test_scorecard.py::test_near_misses_are_never_rounded_up_to_a_pass"
+    ]
+  },
+  "H17": {
+    "requirements": [
+      "INS-02",
+      "WRK-01"
+    ],
+    "coverage": "synthetic",
+    "review": "Recheck isolated trace access and absence of private content using approved recipient identities.",
+    "tests": [
+      "hosted/Studio.Web.Tests/LinkResolutionTests.cs::T22_H13_H17_recipient_reads_the_exact_target_then_expands_only_its_group",
+      "hosted/client/tests/links.test.ts::H13 and H17 use only the profile, verified organization and identifiers in the fragment",
+      "hosted/client/tests/bookmarks.spec.ts::H14 H17 an isolated bookmark restores one row and a reload forgets both bookmark and note"
+    ]
+  }
+}
