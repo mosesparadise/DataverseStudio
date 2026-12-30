@@ -17,6 +17,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
       - name: Verify clean checkout and frozen runtime inputs
         run: |
           test -z "$(git status --porcelain --untracked-files=all)"
@@ -26,8 +30,29 @@ jobs:
         run: docker build --pull --tag studio:smoke .
       - name: Rehearse local alert acknowledgement and failure
         run: python3 -B deploy/vps/test_alerts.py
-      - name: Verify isolated Caddy and application with temporary certificates
-        run: bash deploy/vps/smoke.sh studio:smoke
+      - name: Build the isolated synthetic predecessor
+        run: |
+          p=specs/001-trace-explorer/phase-6
+          previous="$RUNNER_TEMP/previous"
+          mkdir "$previous"
+          git archive "$(python3 -B "$p/rollback.py" --source)" | tar -x -C "$previous"
+          python3 -B "$p/rollback.py" --previous "$previous"
+          docker build --pull --tag studio:historical "$previous"
+      - name: Replace the candidate and verify both sides of the HTTPS slot
+        run: bash deploy/vps/smoke.sh studio:smoke studio:historical
+      - name: Recheck access and the known trace with the historical service
+        run: |
+          previous="$RUNNER_TEMP/previous"
+          evidence="$RUNNER_TEMP/restored-results"
+          (
+            cd "$previous"
+            dotnet restore hosted/Studio.slnx --locked-mode
+            dotnet test hosted/Studio.Web.Tests/Studio.Web.Tests.csproj -c Release --no-restore --filter 'FullyQualifiedName~A01_verified_account|FullyQualifiedName~T16_C06_H09_stock|FullyQualifiedName~Catalog_operator_without|FullyQualifiedName~T19_H11_emergency_stop' --logger "trx;LogFileName=restored.trx" --results-directory "$evidence"
+          )
+          python3 -B specs/001-trace-explorer/phase-6/rollback.py --previous "$previous" --record \
+            "$(git rev-parse HEAD)" "$(docker image inspect studio:smoke --format '{{.Id}}')" \
+            "$(docker image inspect studio:historical --format '{{.Id}}')" \
+            "$evidence/restored.trx" > "$RUNNER_TEMP/rollback.json"
       - name: Bind the tested image to the checkout
         run: |
           python3 -B specs/001-trace-explorer/phase-6/candidate.py \
@@ -35,6 +60,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-slot-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/slot.json
+          path: |
+            ${{ runner.temp }}/slot.json
+            ${{ runner.temp }}/rollback.json
           retention-days: 14
           if-no-files-found: error
