@@ -9,7 +9,14 @@ internal interface IDetailTransport
     Task<DetailProjection> FetchAsync(Uri origin, TraceRow row, string field, string accessToken, CancellationToken token);
 }
 
-internal sealed record DetailProjection(MaskedField Value, string? ConstructorStart, int? ConstructorDurationMs)
+internal interface IDetailField
+{
+    string State { get; }
+    string? Text { get; }
+    bool Truncated { get; }
+}
+
+internal sealed record DetailProjection(IDetailField Value, string? ConstructorStart, int? ConstructorDurationMs)
 {
     public override string ToString() => nameof(DetailProjection);
 }

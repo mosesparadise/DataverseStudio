@@ -3,6 +3,13 @@
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(StudioPreview)' == 'true'">
+    <GenerateProgramFile>false</GenerateProgramFile>
+    <StartupObject>Studio.Web.Tests.ConnectionTests</StartupObject>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(StudioPreview)' == 'true'">
+    <Compile Include="../../tools/preview/LocalLaunch.cs" Link="LocalLaunch.cs" />
+  </ItemGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Studio.Web/Studio.Web.csproj" />

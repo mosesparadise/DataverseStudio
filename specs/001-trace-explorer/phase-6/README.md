@@ -1,6 +1,6 @@
 # Phase 6 · Staged release and support
 
-**G6 HOLD · Synthetic rehearsal only.** The [decision](decision.json) covers the frozen Phase 5 runtime from [288fabd](https://github.com/mosesparadise/DataverseStudio/commit/288fabd0bde4b896d8d4abe5a9ba458ced4d3be0). No directories, environments, cohorts or features are approved to go live. All four owner decisions remain pending. G1, G2, G3, G4 and G5 remain open. Backlog acceptance and Linear completion cover only the engineering rehearsals.
+**G6 HOLD · Synthetic rehearsal only.** The [decision](decision.json) keeps the refreshed [synthetic candidate](candidate.json) at `5a365c3` on hold. Historical slot and rollback results apply to the earlier rehearsal. No directories, environments, cohorts or features are approved to go live. All four owner decisions remain pending. G1, G2, G3, G4 and G5 remain open. Backlog acceptance and Linear completion cover only the engineering rehearsals.
 
 Read the [internal release notes](release-notes.md) and [operator runbook](runbook.md). If an unapproved service is encountered, isolate ingress and keep the service stopped. The historical image is only a test fixture.
 
@@ -8,7 +8,7 @@ Read the [internal release notes](release-notes.md) and [operator runbook](runbo
 
 | Work | Synthetic result | Live decision still needed |
 | --- | --- | --- |
-| [T25 · Candidate](t25.md) | Frozen 84 inputs. [Matrix](matrix.json) covers 16 requirements, including all P0 and P1. Of 32 scenarios, 25 have synthetic coverage, 6 are partial and 1 is a reference. | Resolve [14 blockers](defects.json), including the C06 difference between v4 literal text and hosted masking. Keep masking enabled. |
+| [T25 · Candidate](t25.md) | Frozen 86 inputs. [Matrix](matrix.json) covers 16 requirements, including all P0 and P1. Of 32 scenarios, 25 have synthetic coverage, 6 are partial and 1 is a reference. | Resolve [14 blockers](defects.json), including the C06 difference between v4 literal text and hosted masking. Keep masking enabled. |
 | [T26 · Rollback](t26.md) | Tested two distinct images, HTTPS, stale sessions, cursors, private state and seven historical test-host cases. | Verify a protected release digest and settings pair with real permitted and denied operators. No approved predecessor exists. |
 | [T27 · Staging](t27.md) | Orchid qualified for mock review. Harbour paused for consecutive slow and throttle breaches. Linden received zero reads. A separate population incident stopped immediately. | Agree G4 limits and pilot baseline. Require actual evidence from one full support cycle before each expansion. |
 | T28 · Decision | [Hold](decision.json), [shift coverage](schedule.json), support guidance and a scheduled exercise review. H11 and H16 remain partial. | Establish live support, confirmed response routes and a review time. Each owner must record an independent decision. |

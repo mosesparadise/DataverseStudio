@@ -10,7 +10,7 @@ namespace Studio.Web.Tests;
 
 // Interpret the actual HTTP request against the raw fixtures. No product query,
 // projection, ordering or cursor code participates in computing these responses.
-internal sealed class SyntheticTraceSource(string dataset, string origin) : HttpMessageHandler
+internal sealed class SyntheticTraceSource(string dataset, string origin, JsonElement[]? sample = null) : HttpMessageHandler
 {
     private const string Entity = "/api/data/v9.2/plugintracelogs";
     private const string Id = "plugintracelogid";
@@ -20,10 +20,12 @@ internal sealed class SyntheticTraceSource(string dataset, string origin) : Http
     private sealed record Page(string[] Fields, Func<JsonElement, bool> Matches, int Offset = 0,
         Guid? PreviousLast = null, bool Fail = false);
 
-    private readonly JsonElement[] records = Load(dataset, origin);
+    private readonly JsonElement[] records = sample ?? Load(dataset, origin);
     private readonly Dictionary<string, Page> links = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
 
+    internal int RetrySeconds { get; init; } = 120;
+    internal int LargePageSize { get; init; } = 2;
     internal int Requests { get; private set; }
     internal int Overlaps { get; private set; }
     internal bool FailAfterExceptionIds { get; set; }
@@ -64,7 +66,7 @@ internal sealed class SyntheticTraceSource(string dataset, string origin) : Http
             {
                 FailNextStatus = null;
                 var error = new HttpResponseMessage((HttpStatusCode)status);
-                if (status == 429) error.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(120));
+                if (status == 429) error.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(RetrySeconds));
                 return Task.FromResult(error);
             }
             if (page.Fail) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
@@ -78,7 +80,8 @@ internal sealed class SyntheticTraceSource(string dataset, string origin) : Http
             .OrderByDescending(row => row.GetProperty("createdon").GetDateTimeOffset())
             .ThenBy(row => row.GetProperty(Id).GetString(), StringComparer.Ordinal)
             .ToArray();
-        var batch = matches.Skip(page.Offset).Take(2).ToArray();
+        var batchSize = matches.Length > LargePageSize ? LargePageSize : 2;
+        var batch = matches.Skip(page.Offset).Take(batchSize).ToArray();
         if (batch.Length > 0 && page.PreviousLast == batch[0].GetProperty(Id).GetGuid()) Overlaps++;
 
         var body = new Dictionary<string, object>
@@ -88,12 +91,12 @@ internal sealed class SyntheticTraceSource(string dataset, string origin) : Http
         // Stock has three exception IDs. After [D,B] and [B,C], interrupt one
         // final request so the unobserved A cannot be classified as an absence.
         var failNext = FailAfterExceptionIds && page.Fields.Length == 1 && matches.Length == 3 && page.Offset == 1;
-        if (page.Offset + 2 < matches.Length || failNext)
+        if (page.Offset + batchSize < matches.Length || failNext)
         {
             var next = prefix + "$skiptoken=fixture%2b%7e" + links.Count.ToString(CultureInfo.InvariantCulture) + "%253D";
             links.Add(next, page with
             {
-                Offset = page.Offset + 1,
+                Offset = page.Offset + batchSize - 1,
                 PreviousLast = batch[^1].GetProperty(Id).GetGuid(),
                 Fail = failNext
             });

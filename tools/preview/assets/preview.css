@@ -1,0 +1,50 @@
+#lab-bar, #lab-guide { font: 13px/1.45 'Segoe UI', system-ui, sans-serif; box-sizing:border-box; }
+#lab-bar { display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; padding:5px 22px; background:#104e4b; color:white; font-size:12px; position:sticky; top:0; z-index:12; }
+#lab-bar strong { display:flex; gap:9px; align-items:center; }
+#lab-bar strong::before { content:''; width:7px; height:7px; border-radius:50%; background:#98f3d4; box-shadow:0 0 0 3px #286c65; }
+#lab-bar > span { color:#b8e3dc; }
+#lab-bar a { text-decoration:none; color:white; font-weight:600; padding:5px 0; }
+#lab-bar a:hover { text-decoration:underline; }
+:is(#lab-bar,#lab-guide) button { font:inherit; font-weight:600; border-radius:6px; cursor:pointer; background:white; color:#075d53; border:1px solid #bad4d1; padding:6px 12px; }
+#lab-bar button { margin-left:auto; padding:4px 11px; border-color:#65a49b; color:white; background:#196560; }
+#lab-bar button:hover { background:#287970; }
+:is(#lab-bar,#lab-guide) :focus-visible { outline:3px solid #2469be; outline-offset:2px; }
+#lab-bar :focus-visible { outline-color:white; }
+html:has(#lab-bar) { scroll-padding-block-start:var(--lab-height); }
+#root .ds-shell.fui-FluentProvider { min-height:calc(100vh - var(--lab-height)); }
+@media(min-width:1001px) {
+  #root .ds-side { top:var(--lab-height); height:calc(100vh - var(--lab-height)); }
+}
+@media(min-width:761px) {
+  #root .ds-workspace:has(.tr-investigation) .ds-top { top:var(--lab-height); }
+  html:has(#lab-bar):has(.tr-investigation) { scroll-padding-block-start:calc(80px + var(--lab-height)); }
+}
+body:has(#lab-guide[open]) { overflow:hidden; }
+#lab-guide { color:#182533; border:0; border-radius:15px; padding:0; width:min(740px,94vw); max-height:90dvh; box-shadow:0 20px 70px #0f273b42; overscroll-behavior:contain; overflow-wrap:anywhere; }
+#lab-guide::backdrop { background:#132a3b80; }
+#lab-guide header, #lab-guide article { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid #dce5eb; }
+#lab-guide header { padding:16px 24px; background:white; position:sticky; top:0; z-index:1; }
+#lab-guide article { padding:11px 0; }
+#lab-guide article button { flex-shrink:0; }
+#lab-guide article div { min-width:0; }
+#lab-guide section { padding:16px 24px 24px; }
+#lab-guide small { color:#076b5f; font-size:10px; text-transform:uppercase; letter-spacing:.12em; font-weight:700; }
+#lab-guide h2 { margin:2px 0 0; font-size:23px; letter-spacing:-.6px; }
+#lab-guide h3 { margin:19px 0 4px; font-size:16px; }
+#lab-guide p { color:#455f71; margin:2px 0; }
+#lab-guide .lab-tip { background:#eaf6f2; color:#124f47; border-radius:8px; padding:11px 14px; margin:12px 0; }
+#lab-guide code { display:block; color:#04685a; font:12px/1.7 Consolas, monospace; user-select:all; }
+#lab-guide button:disabled { color:#647883; background:#f4f7f8; border-color:#dae3e7; cursor:default; }
+#lab-guide form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:8px; margin-top:12px; }
+#lab-guide form button { text-align:left; padding:11px; }
+#lab-guide form span { display:block; font-weight:400; color:#455f71; font-size:12px; margin-top:3px; }
+#lab-guide button:is(:enabled:hover,[aria-current]) { background:#eaf6f2; border-color:#0c8475; }
+#lab-guide [aria-current] b::before { content:'✓ '; }
+@media(max-width:540px) {
+  #lab-bar { padding:5px 10px; gap:4px 8px; font-size:11px; }
+  #lab-bar > span { display:none; }
+  #lab-bar strong { padding-left:4px; margin-right:auto; }
+  #lab-bar button { margin:0; }
+  #lab-guide section, #lab-guide header { padding:13px 14px; }
+  #lab-guide article { gap:7px; }
+}
