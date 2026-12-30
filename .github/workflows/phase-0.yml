@@ -34,6 +34,17 @@ jobs:
           python -B matrix.py
           python -B defects.py
           python -B -m unittest discover
+          python -B rollout.py > "$RUNNER_TEMP/rollout.json"
+          python -B dashboard.py "$RUNNER_TEMP/rollout.html"
+          python -B verify_dashboard.py "$RUNNER_TEMP/rollout.html"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-rollout-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/rollout.html
+            ${{ runner.temp }}/rollout.json
+          retention-days: 14
+          if-no-files-found: error
       - name: Validate the synthetic qualification records and pilot scoring
         working-directory: specs/001-trace-explorer/phase-4
         run: |
