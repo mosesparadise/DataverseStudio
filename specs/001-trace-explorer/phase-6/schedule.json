@@ -1,0 +1,28 @@
+{
+  "scope": "synthetic",
+  "exercise": "Support rotation",
+  "gate": "hold",
+  "expansion_allowed": false,
+  "shifts": [
+    {"cohort": "Orchid support", "profile": "sales-uat", "start": "2026-12-07T00:00:00Z", "end": "2026-12-07T08:00:00Z", "primary": "sim-duty-a", "backup": "sim-reserve-a"},
+    {"cohort": "Orchid support", "profile": "sales-uat", "start": "2026-12-07T08:00:00Z", "end": "2026-12-07T16:00:00Z", "primary": "sim-duty-b", "backup": "sim-reserve-b"},
+    {"cohort": "Orchid support", "profile": "sales-uat", "start": "2026-12-07T16:00:00Z", "end": "2026-12-08T00:00:00Z", "primary": "sim-duty-c", "backup": "sim-reserve-c"},
+    {"cohort": "Harbour support", "profile": "service-qa", "start": "2026-12-08T00:00:00Z", "end": "2026-12-08T08:00:00Z", "primary": "sim-duty-a", "backup": "sim-reserve-a"},
+    {"cohort": "Harbour support", "profile": "service-qa", "start": "2026-12-08T08:00:00Z", "end": "2026-12-08T16:00:00Z", "primary": "sim-duty-b", "backup": "sim-reserve-b"},
+    {"cohort": "Harbour support", "profile": "service-qa", "start": "2026-12-08T16:00:00Z", "end": "2026-12-09T00:00:00Z", "primary": "sim-duty-c", "backup": "sim-reserve-c"},
+    {"cohort": "Linden support", "profile": "sales-uat", "start": "2026-12-09T00:00:00Z", "end": "2026-12-09T08:00:00Z", "primary": "sim-duty-a", "backup": "sim-reserve-a"},
+    {"cohort": "Linden support", "profile": "sales-uat", "start": "2026-12-09T08:00:00Z", "end": "2026-12-09T16:00:00Z", "primary": "sim-duty-b", "backup": "sim-reserve-b"},
+    {"cohort": "Linden support", "profile": "sales-uat", "start": "2026-12-09T16:00:00Z", "end": "2026-12-10T00:00:00Z", "primary": "sim-duty-c", "backup": "sim-reserve-c"}
+  ],
+  "review": {
+    "start": "2026-12-10T10:00:00Z",
+    "end": "2026-12-10T10:45:00Z",
+    "participants": ["Service owner", "Product", "Security", "Environment owner", "Operations", "Support", "QA"],
+    "agenda": [
+      "Reconcile the candidate, scope, access denials and incident counts with the rehearsal record.",
+      "Review pilot failures, latency, throttling, partial reads and the pause before Linden.",
+      "Check handoffs, shutdown, rollback and invalidation of sessions, cursors and private views.",
+      "Review G1–G5 evidence gaps, assign remediation by role and retain the G6 hold."
+    ]
+  }
+}

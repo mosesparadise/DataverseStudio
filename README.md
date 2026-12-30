@@ -32,6 +32,10 @@ The [Phase 4 review](specs/001-trace-explorer/phase-4/README.md) includes synthe
 
 The [Phase 5 review](specs/001-trace-explorer/phase-5/README.md) covers private search templates, exact recipient-authorized links, tab-only bookmarks and notes, group comparison and report drill-down. The synthetic catalog check keeps 24 original matches and the 82 ms P95 while showing 25 related executions. All optional features default off. G1–G4 remain open and G5 awaits review.
 
+## Phase 6 · Staged release and support
+
+[Review the G6 hold](specs/001-trace-explorer/phase-6/README.md), [operator runbook](specs/001-trace-explorer/phase-6/runbook.md) and [internal release notes](specs/001-trace-explorer/phase-6/release-notes.md). The synthetic rehearsal covers candidate verification, rollback, support cycles and handover. G1–G5 are open. No live users or environments have been enabled.
+
 ## Current documents and implementation plan
 
 | File | Purpose |
