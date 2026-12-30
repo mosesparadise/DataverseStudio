@@ -8,7 +8,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-BASE = "288fabd0bde4b896d8d4abe5a9ba458ced4d3be0"
+BASE = "5a365c3d0d317bd71a8793ed89f855c4613a424c"
 FLAGS = ("TRACE_READS", "SAVED_VIEWS", "TRACE_LINKS", "BOOKMARKS", "ANALYTICS")
 FILES = {
     "client": [

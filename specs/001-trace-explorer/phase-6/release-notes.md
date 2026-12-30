@@ -4,7 +4,8 @@
 
 ## What changed
 
-- [T25](t25.md) freezes the Phase 5 runtime from `288fabd` and ties its 84 inputs to a [candidate fingerprint](candidate.json). Verification covers the requirement matrix, defect review, isolated HTTPS slot, packaged client, default-off switches and anonymous denials.
+- The [current candidate](candidate.json) freezes 86 inputs at `5a365c3`. The reader supports expansion, line wrapping, text search, issue and frame navigation, and a structured exception summary. Only the [synthetic preview](../../../tools/preview/README.md) supplies readable examples. No hosted access rules changed.
+- The original [T25](t25.md) rehearsal covered 84 inputs from `288fabd`, the requirement matrix, defect review, isolated HTTPS slot, packaged client, default-off switches and anonymous denials. Its slot results are historical.
 - [T26](t26.md) rehearses replacement of both application and proxy with a distinct historical build. The test checks TLS continuity, disabled reads, access denial, invalidation of sessions and cursors, and isolation of private views. The Phase 4 image is a fixture. No approved predecessor exists.
 - [T27](t27.md) adds an offline review of eight fictional support cycles across four independent exercises. One rotation pauses for slow and throttled reads. Another stops for an incorrect report population. The simulated thresholds remain provisional.
 - [T28](runbook.md) documents triage, withdrawal, recovery and shift handover. The [fictional roster](schedule.json) covers 7–9 December 2026 UTC with an exercise review on 10 December 2026 at 10:00 UTC. Actual on-call assignments and review scheduling are pending.

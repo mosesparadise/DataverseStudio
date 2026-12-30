@@ -1,14 +1,14 @@
 {
   "scope": "synthetic",
-  "source": "288fabd0bde4b896d8d4abe5a9ba458ced4d3be0",
+  "source": "5a365c3d0d317bd71a8793ed89f855c4613a424c",
   "inputs": {
     "client": {
-      "files": 52,
-      "sha256": "ba56b345ab0d5895e496b07b2e173fd544cd2d0c78e94f2a236af3047b833c4c"
+      "files": 54,
+      "sha256": "6b5ac8d7c4cab5524830fbc54f951468cf21bf41c8c7c4b8fa9449c6edaecb7d"
     },
     "service": {
       "files": 24,
-      "sha256": "d5e8ddcc123e55c5217784fe2f8e437283f7a407abcdb1603ba5304b88c6bd0b"
+      "sha256": "d1e08b8ba387061fc89a154467a669da5b1b4b16d8ccc47a9a2961535e52af0b"
     },
     "contract": {
       "files": 1,
@@ -33,5 +33,5 @@
     "cursor": "invalidate",
     "privateViews": "isolate"
   },
-  "fingerprint": "eb4e82e9f591a4273bda62eb02a9b2b516f76b062cd2fb4f46168818439da2eb"
+  "fingerprint": "8f5459c0d1d6cc47ecba9bd5a761870a2fa1e5a6ee554a76ad7ab580a20f214c"
 }
