@@ -1,0 +1,37 @@
+{
+  "scope": "synthetic",
+  "source": "288fabd0bde4b896d8d4abe5a9ba458ced4d3be0",
+  "inputs": {
+    "client": {
+      "files": 52,
+      "sha256": "ba56b345ab0d5895e496b07b2e173fd544cd2d0c78e94f2a236af3047b833c4c"
+    },
+    "service": {
+      "files": 24,
+      "sha256": "d5e8ddcc123e55c5217784fe2f8e437283f7a407abcdb1603ba5304b88c6bd0b"
+    },
+    "contract": {
+      "files": 1,
+      "sha256": "d00d636adeda7d2735e1c3d82decd56447fbbcf7c8a6d5abaed54d25cebc6e91"
+    },
+    "deployment": {
+      "files": 7,
+      "sha256": "3e1bc86b06e2471b8d84a558a7d232e8add4b71ce5aab88dbafa33a3bebba132"
+    }
+  },
+  "defaults": {
+    "STUDIO_ENABLE_TRACE_READS": "false",
+    "STUDIO_ENABLE_SAVED_VIEWS": "false",
+    "STUDIO_ENABLE_TRACE_LINKS": "false",
+    "STUDIO_ENABLE_BOOKMARKS": "false",
+    "STUDIO_ENABLE_ANALYTICS": "false"
+  },
+  "previousApprovedRelease": null,
+  "fallback": "stop-service",
+  "continuity": {
+    "session": "invalidate",
+    "cursor": "invalidate",
+    "privateViews": "isolate"
+  },
+  "fingerprint": "eb4e82e9f591a4273bda62eb02a9b2b516f76b062cd2fb4f46168818439da2eb"
+}

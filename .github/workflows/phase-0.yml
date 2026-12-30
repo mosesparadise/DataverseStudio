@@ -27,6 +27,13 @@ jobs:
           echo "$RUNNER_TEMP/phase0/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/phase0/bin/python" -m pip install -r tools/phase0/requirements.txt
           "$RUNNER_TEMP/phase0/bin/python" -m playwright install --with-deps chromium
+      - name: Verify the frozen inputs and synthetic release gates
+        working-directory: specs/001-trace-explorer/phase-6
+        run: |
+          python -B candidate.py
+          python -B matrix.py
+          python -B defects.py
+          python -B -m unittest discover
       - name: Validate the synthetic qualification records and pilot scoring
         working-directory: specs/001-trace-explorer/phase-4
         run: |

@@ -2,10 +2,17 @@
 services:
   web:
     restart: "no"
+    environment:
+      Studio__TrustedProxy: ${STUDIO_SMOKE_PREFIX:?Run smoke.sh}.2
+    networks:
+      studio:
+        ipv4_address: ${STUDIO_SMOKE_PREFIX:?Run smoke.sh}.3
     volumes: !override
       - fixtures:/run/studio:ro
   proxy:
     networks:
+      studio:
+        ipv4_address: ${STUDIO_SMOKE_PREFIX:?Run smoke.sh}.2
       ingress: {}
     restart: "no"
     ports: !override
@@ -16,5 +23,8 @@ networks:
   ingress: {}
   studio:
     internal: true
+    ipam:
+      config: !override
+        - subnet: ${STUDIO_SMOKE_PREFIX:?Run smoke.sh}.0/28
 volumes:
   fixtures:
