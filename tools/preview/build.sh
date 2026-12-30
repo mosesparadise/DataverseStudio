@@ -21,10 +21,16 @@ dotnet publish hosted/Studio.Web.Tests/Studio.Web.Tests.csproj \
   -c Release --no-restore -p:StudioPreview=true -p:UseAppHost=false -o "$stage"
 cp -R "$stage"/{Fixtures,runtimes} "$dest/app/"
 cp "$stage"/{catalog.fixture,reference,Studio.Web.Tests.deps,Studio.Web.Tests.runtimeconfig}.json "$dest/app/"
-for lib in "$stage"/*.dll; do
-  case "$(basename "$lib")" in
-    testhost.*|Microsoft.TestPlatform.*|Microsoft.VisualStudio.*|xunit.runner.*|xunit.execution.*) continue ;;
-  esac
-  cp "$lib" "$dest/app/"
-done
+python3 -B - "$stage" "$dest/app" <<'PYTHON'
+from pathlib import Path
+import json, shutil, sys
+
+published, destination = map(Path, sys.argv[1:])
+deps = json.loads((published / 'Studio.Web.Tests.deps.json').read_text())
+for package, items in deps['targets'][deps['runtimeTarget']['name']].items():
+    if package.startswith(('Microsoft.CodeCoverage/', 'Microsoft.TestPlatform.', 'xunit.extensibility.execution/')):
+        continue
+    for library in items.get('runtime', {}):
+        shutil.copyfile(published / Path(library).name, destination / Path(library).name)
+PYTHON
 echo "Staged synthetic preview at $dest"
