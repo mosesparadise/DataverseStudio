@@ -39,7 +39,14 @@ jobs:
           python3 -B "$p/rollback.py" --previous "$previous"
           docker build --pull --tag studio:historical "$previous"
       - name: Replace the candidate and verify both sides of the HTTPS slot
-        run: bash deploy/vps/smoke.sh studio:smoke studio:historical
+        run: |
+          image="$(docker image inspect studio:smoke --format '{{.Id}}')"
+          restored="$(docker image inspect studio:historical --format '{{.Id}}')"
+          bash deploy/vps/smoke.sh studio:smoke studio:historical
+          test "$image" = "$(docker image inspect studio:smoke --format '{{.Id}}')"
+          test "$restored" = "$(docker image inspect studio:historical --format '{{.Id}}')"
+          echo "TESTED_IMAGE=$image" >> "$GITHUB_ENV"
+          echo "RESTORED_IMAGE=$restored" >> "$GITHUB_ENV"
       - name: Recheck access and the known trace with the historical service
         run: |
           previous="$RUNNER_TEMP/previous"
@@ -49,19 +56,18 @@ jobs:
             dotnet restore hosted/Studio.slnx --locked-mode
             dotnet test hosted/Studio.Web.Tests/Studio.Web.Tests.csproj -c Release --no-restore --filter 'FullyQualifiedName~A01_verified_account|FullyQualifiedName~T16_C06_H09_stock|FullyQualifiedName~Catalog_operator_without|FullyQualifiedName~T19_H11_emergency_stop' --logger "trx;LogFileName=restored.trx" --results-directory "$evidence"
           )
-          python3 -B specs/001-trace-explorer/phase-6/rollback.py --previous "$previous" --record \
-            "$(git rev-parse HEAD)" "$(docker image inspect studio:smoke --format '{{.Id}}')" \
-            "$(docker image inspect studio:historical --format '{{.Id}}')" \
-            "$evidence/restored.trx" > "$RUNNER_TEMP/rollback.json"
-      - name: Bind the tested image to the checkout
+      - name: Bind the hold and support evidence to both tested images
         run: |
-          python3 -B specs/001-trace-explorer/phase-6/candidate.py \
-            --image-id "$(docker image inspect studio:smoke --format '{{.Id}}')" > "$RUNNER_TEMP/slot.json"
+          test "$TESTED_IMAGE" = "$(docker image inspect studio:smoke --format '{{.Id}}')"
+          test "$RESTORED_IMAGE" = "$(docker image inspect studio:historical --format '{{.Id}}')"
+          python3 -B specs/001-trace-explorer/phase-6/rollback.py --previous "$RUNNER_TEMP/previous"
+          python3 -B specs/001-trace-explorer/phase-6/release.py \
+            --out "$RUNNER_TEMP/review" --workflow "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            --images "$TESTED_IMAGE" "$RESTORED_IMAGE" "$RUNNER_TEMP/restored-results/restored.trx"
+          (cd "$RUNNER_TEMP/review" && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: isolated-slot-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/slot.json
-            ${{ runner.temp }}/rollback.json
+          path: ${{ runner.temp }}/review/
           retention-days: 14
           if-no-files-found: error

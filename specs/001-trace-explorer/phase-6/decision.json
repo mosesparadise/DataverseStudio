@@ -1,0 +1,30 @@
+{
+  "scope": "synthetic",
+  "gate": "G6",
+  "decision": "hold",
+  "candidate": "eb4e82e9f591a4273bda62eb02a9b2b516f76b062cd2fb4f46168818439da2eb",
+  "owner": "Service owner",
+  "rollbackContact": "Operations",
+  "gates": {"G1": "open", "G2": "open", "G3": "open", "G4": "open", "G5": "open"},
+  "expansion_allowed": false,
+  "enabledDirectories": [],
+  "directoryReview": [
+    {
+      "alias": "fixture-directory",
+      "profiles": ["sales-uat", "service-qa"],
+      "consent": "pending",
+      "isolation": "pending",
+      "connectionVerification": "pending"
+    }
+  ],
+  "signatures": {"Product": null, "Security": null, "Environment": null, "Operations": null},
+  "liveReviewDate": null,
+  "liveResponders": [],
+  "livePostReleaseReview": null,
+  "approvedPredecessor": null,
+  "fallback": "stop-service",
+  "blockers": "defects.json",
+  "supportExercise": "schedule.json",
+  "runbook": "runbook.md",
+  "releaseNotes": "release-notes.md"
+}
