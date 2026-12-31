@@ -2,6 +2,8 @@
 
 [Start here](START-HERE.md) for launch instructions, a sample investigation with expected results and Microsoft Entra setup. The desktop evaluation uses the enhanced Trace Explorer from the hosted application. It leaves the approved hosted architecture and G1–G6 decisions unchanged.
 
+[Windows build workflow](ci/README.md) covers automated checks, package downloads, checksums and the optional publisher ID for all three editions.
+
 ## Which host should we pilot?
 
 For a Windows-only pilot, **WPF** has the fewest platform-specific components. **Avalonia** keeps the shell in .NET on Windows and Linux and relies on each operating system's web runtime. **Electron** provides a consistent Chromium renderer and a path to macOS. All three use the same Studio client, correlation algorithm and engine. Choose a production host after comparing the editions on the machines your team uses.
