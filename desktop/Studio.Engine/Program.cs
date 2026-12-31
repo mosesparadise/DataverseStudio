@@ -34,7 +34,8 @@ internal static class Program
         {
             UseCookies = false, AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5)
         }) { Timeout = Timeout.InfiniteTimeSpan };
-        using var studio = new DesktopSession(client, (tenant, appId) => new DesktopIdentity(tenant, appId),
+        using var studio = new DesktopSession(client, (tenant, appId) => tenant is Guid directory
+            ? new DesktopIdentity(directory, appId) : DesktopIdentity.ForOrganizations(appId),
             ReadPublisherId(AppContext.BaseDirectory), SandboxTenant.ResolveAsync);
         var secret = RandomId();
         var origin = "";

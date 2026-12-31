@@ -37,12 +37,16 @@ try {
   assert(!(await home.text()).includes(secret))
   assert.equal((await call('/api/v1/session', native)).status, 401)
   const configured = existsSync(resolve(dir, 'Studio.Desktop.clientid'))
-  assert.deepEqual(await (await call('/desktop/options', native)).json(), { urlSignIn: configured })
+  assert.deepEqual(await (await call('/desktop/options', native)).json(),
+    { accountSignIn: configured, urlSignIn: configured })
+  const signIn = { mode: 'signIn', approved: true }
   const quick = { mode: 'url', origin: 'https://sales-uat.crm4.dynamics.com', approved: true }
   if (!configured) {
-    const result = await call('/desktop/start', headers, quick)
-    assert.equal(result.status, 403)
-    assert.equal((await result.json()).code, 'publisher_unavailable')
+    for (const body of [quick, signIn]) {
+      const result = await call('/desktop/start', headers, body)
+      assert.equal(result.status, 403)
+      assert.equal((await result.json()).code, 'publisher_unavailable')
+    }
   }
   const target = {
     mode: 'connectionString', origin: 'https://sales-uat.crm4.dynamics.com',
@@ -51,6 +55,10 @@ try {
   }
   // Invalid requests must stop before Microsoft sign-in. The raw string is never part of the wire format.
   for (const [body, status] of [
+    [{ ...signIn, approved: false }, 400],
+    [{ ...signIn, origin: quick.origin }, 400],
+    [{ ...signIn, tenantId: target.tenantId }, 400],
+    [{ ...signIn, clientId: target.clientId }, 400],
     [{ ...quick, approved: false }, 400],
     [{ ...quick, clientId: target.clientId }, 400],
     [{ ...quick, tenantId: target.tenantId }, 400],

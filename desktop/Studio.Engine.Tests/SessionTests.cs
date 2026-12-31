@@ -23,6 +23,7 @@ public sealed class SessionTests : IDisposable
         mode = "manual", tenantId = Tenant, clientId = ClientId, approved = true, origin = Origin, organizationId = Org
     };
     private static readonly object Discover = new { mode = "discover", tenantId = Tenant, clientId = ClientId, approved = true };
+    private static readonly object SignIn = new { mode = "signIn", approved = true };
     private static readonly object UrlOnly = new { mode = "url", approved = true, origin = Origin.ToUpperInvariant() + "/" };
     private static readonly object Search = new { kind = "traceLogId", id = Id };
 
@@ -35,11 +36,14 @@ public sealed class SessionTests : IDisposable
     private sealed class Login : IDesktopIdentity
     {
         public Account? Current { get; private set; }
+        public Guid? CurrentTenantId { get; set; } = Tenant;
+        public bool CancelDiscovery;
         public IReadOnlyList<Sandbox> Options = [Target];
         public List<Sandbox> Connections { get; } = [];
         public bool Cancel;
         public Task<IReadOnlyList<Sandbox>> DiscoverAsync(CancellationToken token)
         {
+            if (CancelDiscovery) throw new IdentityFailure("cancelled");
             Current = new Account("Demo", Guid.NewGuid());
             return Task.FromResult(Options);
         }
@@ -55,6 +59,7 @@ public sealed class SessionTests : IDisposable
     private sealed class Wire : HttpMessageHandler
     {
         public Guid Expected = Org;
+        public string ExpectedOrigin = Origin;
         public bool Denied;
         public bool DenyField;
         public List<string> Reads { get; } = [];
@@ -63,7 +68,7 @@ public sealed class SessionTests : IDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             Assert.Equal(HttpMethod.Get, request.Method);
-            Assert.Equal(Origin, request.RequestUri!.GetLeftPart(UriPartial.Authority));
+            Assert.Equal(ExpectedOrigin, request.RequestUri!.GetLeftPart(UriPartial.Authority));
             Assert.Equal("Bearer " + Secret, request.Headers.Authorization?.ToString());
             var url = request.RequestUri.PathAndQuery;
             Reads.Add(url);
@@ -99,7 +104,7 @@ public sealed class SessionTests : IDisposable
     private readonly HttpClient http;
     private readonly DesktopSession engine;
     private string? generation, csrf;
-    private int logins, probes;
+    private int logins, probes, accountPrompts;
     private Guid resolvedTenant = Tenant;
 
     public SessionTests()
@@ -107,7 +112,8 @@ public sealed class SessionTests : IDisposable
         http = new HttpClient(wire);
         engine = new DesktopSession(http, (tenant, client) =>
         {
-            Assert.Equal(Tenant, tenant);
+            if (tenant == null) accountPrompts++;
+            else Assert.Equal(Tenant, tenant);
             Assert.Equal(ClientId, client);
             logins++;
             return login;
@@ -162,10 +168,149 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public async Task Sign_in_lists_without_reading_then_connects_only_the_explicit_selection()
+    {
+        login.Options = [Other, Target];
+        await Send("start", SignIn, 204);
+        Assert.Equal(1, accountPrompts);
+        Assert.Equal(0, probes);
+        var picker = await Send("session");
+        Assert.Equal(JsonValueKind.Null, picker.GetProperty("activeScope").ValueKind);
+        Assert.False(picker.GetProperty("capabilities").GetProperty("investigate").GetBoolean());
+        Assert.Equal("Demo", picker.GetProperty("operatorLabel").GetString());
+        var profiles = picker.GetProperty("profiles");
+        Assert.Equal(2, profiles.GetArrayLength());
+        Assert.Equal(Target.Origin.Host, profiles[1].GetProperty("tenantLabel").GetString());
+        Assert.DoesNotContain(ClientId.ToString(), picker.GetRawText());
+        Assert.DoesNotContain(Tenant.ToString(), picker.GetRawText());
+        await Send("searches", Search, 403);
+        await Send("connections", new { profileKey = "org-" + Guid.NewGuid().ToString("N") }, 403);
+        await Send("connections", new { profileKey = profiles[1].GetProperty("profileKey"), origin = Origin }, 400);
+        Assert.Empty(wire.Reads);
+        Assert.Empty(login.Connections);
+        var before = generation;
+        await Send("connections", new { profileKey = profiles[1].GetProperty("profileKey") }, 204);
+        Assert.Equal(Target, Assert.Single(login.Connections));
+        Assert.EndsWith("/WhoAmI", wire.Reads[0]);
+        Assert.Contains("plugintracelogs", wire.Reads[1]);
+        var connected = await Send("session");
+        Assert.NotEqual(before, generation);
+        Assert.Equal(Org, connected.GetProperty("activeScope").GetProperty("organizationId").GetGuid());
+        Assert.Equal(1, logins);
+        await Send("disconnect", expected: 204);
+        await Send("session", expected: 401);
+    }
+
+    [Fact]
+    public async Task One_discovered_sandbox_still_requires_selection_and_trace_denial_preserves_only_the_picker()
+    {
+        await Send("start", SignIn, 204);
+        var picker = await Send("session");
+        var firstGeneration = generation;
+        var key = Assert.Single(picker.GetProperty("profiles").EnumerateArray()).GetProperty("profileKey");
+        Assert.Empty(wire.Reads);
+        wire.Denied = true;
+        var denied = await Send("connections", new { profileKey = key }, 403);
+        Assert.Equal("sandbox_trace_denied", denied.GetProperty("code").GetString());
+        await Send("connections", new { profileKey = key }, 403); // The previous CSRF token is retired.
+        var retry = await Send("session");
+        Assert.NotEqual(firstGeneration, generation);
+        Assert.Equal(picker.GetProperty("expiresAt").GetString(), retry.GetProperty("expiresAt").GetString());
+        Assert.Equal(JsonValueKind.Null, retry.GetProperty("activeScope").ValueKind);
+        await Send("searches", Search, 403);
+        wire.Denied = false;
+        await Send("connections", new { profileKey = key }, 204);
+        Assert.Equal(1, logins);
+        Assert.Equal(1, accountPrompts);
+        Assert.Equal(Org, (await Send("session")).GetProperty("activeScope").GetProperty("organizationId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Switching_to_a_denied_sandbox_drops_the_prior_investigation_and_allows_a_new_choice()
+    {
+        login.Options = [Target, Other];
+        await Send("start", SignIn, 204);
+        var profiles = (await Send("session")).GetProperty("profiles");
+        var sales = new { profileKey = profiles[0].GetProperty("profileKey") };
+        await Send("connections", sales, 204);
+        var active = await Send("session");
+        var originalGeneration = generation;
+        await Send("searches", Search);
+        wire.ExpectedOrigin = Other.Origin.GetLeftPart(UriPartial.Authority);
+        wire.Expected = Other.OrganizationId;
+        wire.Denied = true;
+        var denial = await Send("connections", new { profileKey = profiles[1].GetProperty("profileKey") }, 403);
+        Assert.Equal("sandbox_trace_denied", denial.GetProperty("code").GetString());
+        var next = await Send("session");
+        Assert.Equal(JsonValueKind.Null, next.GetProperty("activeScope").ValueKind);
+        Assert.Equal(active.GetProperty("expiresAt").GetString(), next.GetProperty("expiresAt").GetString());
+        Assert.NotEqual(originalGeneration, generation);
+        await Send("searches", Search, 403);
+        wire.ExpectedOrigin = Origin;
+        wire.Expected = Org;
+        wire.Denied = false;
+        await Send("connections", sales, 204);
+        Assert.Equal(1, logins);
+        Assert.Equal(Org, (await Send("session")).GetProperty("activeScope").GetProperty("organizationId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Sign_in_rejects_an_unapproved_request_or_any_profile_override_before_prompting()
+    {
+        await Send("start", new { mode = "signIn" }, 400);
+        foreach (var field in new[] { "tenantId", "clientId", "organizationId", "origin", "accessToken", "connectionString" })
+        {
+            var body = new Dictionary<string, object?> { ["mode"] = "signIn", ["approved"] = true,
+                [field] = field == "origin" ? Origin : Org.ToString() };
+            await Send("start", body, 400);
+            body[field] = null;
+            await Send("start", body, 400);
+        }
+        Assert.Equal(0, logins);
+        Assert.Equal(0, probes);
+        Assert.Empty(wire.Reads);
+    }
+
+    [Fact]
+    public async Task Empty_or_cancelled_discovery_and_missing_tenant_leave_no_session()
+    {
+        login.Options = [];
+        var empty = await Send("start", SignIn, 403);
+        Assert.Equal("no_sandboxes", empty.GetProperty("code").GetString());
+        await Send("session", expected: 401);
+        login.CancelDiscovery = true;
+        var cancelled = await Send("start", SignIn, 403);
+        Assert.Equal("cancelled", cancelled.GetProperty("code").GetString());
+        login.CancelDiscovery = false;
+        login.Options = [Target];
+        login.CurrentTenantId = null;
+        await Send("start", SignIn, 403);
+        login.CurrentTenantId = Guid.Empty;
+        await Send("start", SignIn, 403);
+        login.CurrentTenantId = Guid.NewGuid();
+        await Send("start", Discover, 403);
+        await Send("session", expected: 401);
+        Assert.Empty(wire.Reads);
+    }
+
+    [Fact]
+    public async Task Sign_in_does_not_allow_tenant_drift_when_selecting_a_profile()
+    {
+        await Send("start", SignIn, 204);
+        var picker = await Send("session");
+        login.CurrentTenantId = Guid.NewGuid();
+        await Send("connections", new { profileKey = picker.GetProperty("profiles")[0].GetProperty("profileKey") }, 403);
+        Assert.Empty(wire.Reads);
+        await Send("session", expected: 401);
+    }
+
+    [Fact]
     public async Task Url_uses_publisher_and_resolved_directory_pins_one_sandbox_and_rechecks_on_switch()
     {
         var options = await Send("options");
-        Assert.True(Assert.Single(options.EnumerateObject()).Value.GetBoolean());
+        Assert.True(options.GetProperty("urlSignIn").GetBoolean());
+        Assert.True(options.GetProperty("accountSignIn").GetBoolean());
+        Assert.Equal(2, options.EnumerateObject().Count());
         login.Options = [Other, Target];
         await Send("start", UrlOnly, 204);
         Assert.Equal(1, probes);

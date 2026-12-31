@@ -25,18 +25,23 @@ Keep the engine and resources beside the app. The shell starts and stops its own
 
 ## Connect an approved sandbox
 
-Live Microsoft sign-in and Dataverse access still need verification. The sample is the tested starting point.
+In a configured copy you need only a work or school account. You can skip the environment URL, tenant ID, client ID and app registration. Live Microsoft sign-in and Dataverse access still need verification.
 
-1. Paste your sandbox **Environment URL** on the Studio home screen, for example `https://contoso.crm4.dynamics.com`. Use the HTTPS root without a page path, query or fragment.
-2. Confirm that you have permission to read plug-in traces. Select **Sign in with Microsoft**. Sign in with your work or school account in the browser and complete any MFA or consent prompts. If your organization requires approval, contact its administrator.
-3. Studio determines the directory, matches the sandbox to your account, checks its organization ID and verifies trace-read access. You need no app registration of your own and no IDs in a configured copy.
-4. Open **Trace Explorer** and look for a known correlation ID. Your account needs Read access to Plug-in Trace Log and a recent traced execution. Studio never changes tracing settings. Disconnect before switching tenants.
+1. Select **Sign in with Microsoft**. Choose your work or school account in the system browser and complete any MFA or consent prompts. If your organization requires approval, contact its administrator. To stop, choose **Cancel** in Studio and close the sign-in tab.
+2. Return to Studio. Check the signed-in account and review the enabled commercial Dataverse sandboxes in that directory. Use **Search environments** to filter by name or host. Studio waits for you to choose, even if there is only one match.
+3. Check the host, then choose **Connect** for an approved sandbox. Studio verifies the organization and your permission to read Plug-in Trace Log. If an environment denies trace access, Studio clears the connection and lets you choose another sandbox.
+4. Open **Trace Explorer** and search for a known correlation ID from a recent traced execution. Studio never changes tracing settings.
+5. To use another directory or account, choose **Sign out** from the picker or **Disconnect** from an active session, then sign in again. The browser may retain its own Microsoft session.
+
+If Studio finds no eligible sandboxes, check your account and sandbox access. Discovery covers one directory per session. For guest access in another directory, try **Use an environment URL**.
 
 If your copy shows a publisher setup message, obtain a configured package from the publisher. **Publishers** can follow [one-time setup](PUBLISHER-SETUP.md) for both editions. The offline sample and advanced options remain available in unconfigured copies.
 
 ### Quick connection with a string or URL
 
-Select **Use a connection string** and paste a URL or this form with your actual sandbox.
+For guest access or a single-tenant Studio registration, choose **Use an environment URL**. Paste the sandbox HTTPS root, such as `https://contoso.crm4.dynamics.com`, without a page path, query or fragment. Confirm access and select **Sign in with Microsoft**. Studio targets the sandbox's directory and verifies the matching organization.
+
+Alternatively, select **Use a connection string** and paste a URL or this form with your actual sandbox.
 
 ```text
 AuthType=OAuth;Url=https://contoso.crm4.dynamics.com;
@@ -50,7 +55,7 @@ AuthType=OAuth;Url=https://contoso.crm4.dynamics.com;TenantId=<tenant-guid>;Clie
 
 Optionally supply an `OrganizationId` to require that exact discovered organization. Choose **Copy connection string** for later reuse. Studio does not save the string. Confirm access and select **Sign in and connect**.
 
-Use delegated OAuth only. Leave out usernames, passwords, tokens, certificates and client secrets. Studio checks the format locally. The system browser may retain its own Microsoft session after disconnect.
+Use delegated OAuth only. Leave out usernames, passwords, tokens, certificates and client secrets. Studio checks the format locally.
 
 ### Other ways to connect
 

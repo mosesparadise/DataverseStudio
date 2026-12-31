@@ -7,7 +7,7 @@ namespace Studio.Web;
 
 // Invalidate the former generation and cancel its pending operations before
 // acquiring credentials for any new account or organization.
-internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDesktopIdentity> createIdentity,
+internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDesktopIdentity> createIdentity,
     Guid publisherId, Func<Uri, CancellationToken, Task<Guid>> resolveTenant) : IDisposable
 {
     private readonly SemaphoreSlim changes = new(1, 1);
@@ -22,7 +22,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
 
     // The desktop form sends approved fields only. No raw connection string is accepted.
     private sealed record Setup(string Mode, JsonElement TenantId = default, JsonElement ClientId = default,
-        string? Origin = null, JsonElement OrganizationId = default, bool Approved = false);
+        JsonElement Origin = default, JsonElement OrganizationId = default, bool Approved = false);
     private sealed record Choice(string ProfileKey);
 
     internal static IResult Error(int status, string code) =>
@@ -69,31 +69,40 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
         if (!setup.Approved) throw new QueryException();
         Uri? origin = setup.Mode switch
         {
-            "discover" => null,
-            "manual" or "connectionString" or "url" when setup.Origin != null => Sandbox.ParseOrigin(setup.Origin),
+            "discover" or "signIn" when setup.Origin.ValueKind == JsonValueKind.Undefined => null,
+            "manual" or "connectionString" or "url" when setup.Origin.ValueKind == JsonValueKind.String =>
+                Sandbox.ParseOrigin(setup.Origin.GetString()!),
             _ => throw new QueryException()
         };
         if (origin != null && (organizationId == Guid.Empty || (setup.Mode == "manual" && organizationId == null)))
             throw new IdentityFailure("profile_denied");
-        Guid tenant, app;
-        if (setup.Mode == "url")
+        Guid? expectedTenant;
+        Guid app;
+        if (setup.Mode is "url" or "signIn")
         {
-            if (requestedTenant.HasValue || requestedClient.HasValue) throw new QueryException();
+            if (requestedTenant.HasValue || requestedClient.HasValue ||
+                (setup.Mode == "signIn" && organizationId.HasValue)) throw new QueryException();
             if (publisherId == Guid.Empty) throw new IdentityFailure("publisher_unavailable");
             app = publisherId;
-            tenant = await resolveTenant(origin!, token);
+            // Only signIn starts without a directory. MSAL supplies it during discovery.
+            expectedTenant = origin == null ? null : await resolveTenant(origin, token);
             token.ThrowIfCancellationRequested();
-            if (tenant == Guid.Empty) throw new IdentityFailure("tenant_discovery_failed");
+            if (expectedTenant == Guid.Empty) throw new IdentityFailure("tenant_discovery_failed");
         }
         else
         {
-            tenant = requestedTenant.GetValueOrDefault();
+            expectedTenant = requestedTenant.GetValueOrDefault();
             app = requestedClient.GetValueOrDefault();
-            if (tenant == Guid.Empty || app == Guid.Empty) throw new QueryException();
+            if (expectedTenant == Guid.Empty || app == Guid.Empty) throw new QueryException();
         }
-        var identity = createIdentity(tenant, app);
+        var identity = createIdentity(expectedTenant, app);
         var options = await identity.DiscoverAsync(token);
-        if (options.Count == 0) throw new IdentityFailure("discovery_failed");
+        token.ThrowIfCancellationRequested();
+        if (identity.Current is null || identity.CurrentTenantId is not Guid tenant || tenant == Guid.Empty ||
+            (expectedTenant.HasValue && tenant != expectedTenant))
+            throw new IdentityFailure("authentication_required");
+        if (options.Count == 0)
+            throw new IdentityFailure(setup.Mode == "signIn" ? "no_sandboxes" : "discovery_failed");
         if (origin == null)
             return new(DirectoryState.Live(tenant, app, identity, true, options), null);
         var pinned = ResolveSandbox(options, origin, organizationId);
@@ -131,7 +140,8 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
             directory.Client, sandbox.OrganizationId, "desktop");
         if (directory.Offline) return new(directory, ActiveConnection.Example(target));
         var grant = await directory.Identity!.ConnectAsync(sandbox, false, token);
-        if (grant.ExpiresAt <= DateTimeOffset.UtcNow || grant.Account.ObjectId != directory.Identity.Current?.ObjectId)
+        if (grant.ExpiresAt <= DateTimeOffset.UtcNow || grant.Account.ObjectId != directory.Identity.Current?.ObjectId ||
+            directory.Identity.CurrentTenantId != directory.Tenant)
             throw new IdentityFailure("authentication_required");
         var verified = await new DataverseVerifier(client).VerifyAsync(target, grant.AccessToken, token);
         return new(directory, new ActiveConnection(target, verified, grant, null));
@@ -167,7 +177,16 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
                 if (Interlocked.CompareExchange(ref current, null, previous) != previous)
                     return Error(409, "stale_generation");
                 previous.Lifetime.Cancel();
-                next = await Activate(previous.Directory, key, change, token);
+                try { next = await Activate(previous.Directory, key, change, token); }
+                catch (VerificationException error) when (error.Code == "trace_access_denied" &&
+                    !change && previous.Directory.Discover && previous.End > DateTimeOffset.UtcNow)
+                {
+                    // Being listed does not guarantee trace access. Keep only this account's
+                    // disconnected picker, rotate its generation and preserve its deadline.
+                    token.ThrowIfCancellationRequested();
+                    Volatile.Write(ref current, new Scope(previous.Directory, null, previous.End));
+                    return Error(403, "sandbox_trace_denied");
+                }
             }
             token.ThrowIfCancellationRequested();
             if (next.End <= DateTimeOffset.UtcNow) return Error(401, "authentication_required");
@@ -185,7 +204,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
         try
         {
             if (req.Method == "GET" && path == "/desktop/options")
-                return Results.Json(new { urlSignIn = publisherId != Guid.Empty });
+                return Results.Json(new { accountSignIn = publisherId != Guid.Empty, urlSignIn = publisherId != Guid.Empty });
             if (req.Method == "POST" && path == "/desktop/start")
                 return scope != null ? Error(409, "stale_generation") : await Change(ctx, null, path);
             if (scope == null) return Error(401, "authentication_required");

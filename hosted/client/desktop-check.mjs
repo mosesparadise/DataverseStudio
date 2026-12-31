@@ -22,12 +22,13 @@ try {
   const requests = []
   page.on('request', r => requests.push(new URL(r.url())))
   await expect(button('Explore sample data')).toBeVisible()
-  const { urlSignIn } = await page.evaluate(async () => (await fetch('/desktop/options')).json())
+  const { urlSignIn, accountSignIn } = await page.evaluate(async () => (await fetch('/desktop/options')).json())
   const environment = page.getByRole('textbox', { name: 'Environment URL' })
-  if (urlSignIn) {
-    await expect(environment).toBeVisible()
+  await expect(environment).toHaveCount(0)
+  if (accountSignIn) {
+    await expect(button('Sign in with Microsoft')).toBeVisible()
   } else {
-    await expect(page.getByText(/URL sign-in needs a copy configured/)).toBeVisible()
+    await expect(page.getByText(/publisher/i)).toBeVisible()
     await expect(button('Sign in with Microsoft')).toHaveCount(0)
   }
   await image('home')
@@ -39,56 +40,100 @@ try {
 
   // Exercise the actual UI with a local sign-in stub. No account, browser prompt or
   // tenant requests. Restore the normal transport before testing the offline engine.
-  await page.evaluate(() => {
+  const organizationId = 'cccccccc-3333-4333-8333-123456789abc'
+  const salesKey = 'org-' + organizationId.replaceAll('-', '')
+  const deniedKey = 'org-04e963f19e234ef8bda6f2180206d26f'
+  await page.evaluate(({ organizationId, salesKey, deniedKey }) => {
     const original = window.fetch
-    const starts = []
     const clipboard = navigator.clipboard
-    window.desktopTest = {
-      starts, restore: () => { window.fetch = original; delete clipboard.writeText }
+    const test = window.desktopTest = {
+      starts: [], selections: [], unexpected: [],
+      restore: () => { window.fetch = original; delete clipboard.writeText }
     }
+    const profile = (label, host, profileKey) => ({
+      label, tenantLabel: host + '.crm4.dynamics.com', profileKey, environmentType: 'Sandbox'
+    })
+    const directory = [
+      profile('Customer Service QA', 'contoso-service-qa', deniedKey),
+      profile('Field Service Training', 'contoso-training', 'org-04a963f19e234ef8bda6f2180206d26f'),
+      profile('Sales Integration', 'contoso-sales-int', 'org-d4e963f19e234ef8bda6f2180206d26f'),
+      profile('Sales UAT', 'contoso-sales-uat', salesKey)
+    ]
+    const operatorLabel = 'alex@contoso.example'
+    const active = { profileKey: salesKey, organizationId, accountLabel: operatorLabel, loggingSetting: 'unknown',
+      settingObservedAt: null, captureCoverage: 'unknown' }
+    let profiles, activeScope, epoch = 0
+    const generation = () => 'synthetic_generation_' + epoch
+    const csrf = () => 'synthetic_csrf_token_' + epoch
+    const success = () => {
+      epoch++
+      return new Response(null, { status: 204 })
+    }
+    const denied = code => Response.json({ code }, { status: 403 })
     // Keep the host clipboard untouched, including when the platform denies write access.
     clipboard.writeText = async value => {
-      if (window.desktopTest.denyCopy) throw Error('Clipboard unavailable')
-      window.desktopTest.copied = value
+      if (test.denyCopy) throw Error('Clipboard unavailable')
+      test.copied = value
     }
     window.fetch = async (url, options) => {
-      if (url === '/desktop/options') return Response.json({ urlSignIn: true })
-      if (window.desktopTest.connected && url === '/api/v1/session') {
-        const organizationId = 'cccccccc-3333-4333-8333-123456789abc'
-        const profileKey = 'org-' + organizationId.replaceAll('-', '')
+      if (url === '/desktop/options') return Response.json({ urlSignIn: true, accountSignIn: true })
+      if (url === '/desktop/start') {
+        const config = JSON.parse(options.body)
+        test.starts.push(config)
+        const outcome = test.next
+        test.next = undefined
+        if (outcome === 'pending') {
+          await new Promise((_, reject) => {
+            options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true })
+          })
+        }
+        if (outcome !== 'success') return denied(outcome ?? 'invalid_request')
+        const picking = config.mode === 'signIn'
+        profiles = picking ? directory : [profile('Synthetic sandbox', 'sales-uat', salesKey)]
+        activeScope = picking ? null : active
+        return success()
+      }
+      if (profiles && url === '/api/v1/session') {
         return Response.json({
-          generation: 'synthetic_connection_01', operatorLabel: 'Demo tester',
-          expiresAt: new Date(Date.now() + 600_000).toISOString(),
-          profiles: [{ profileKey, label: 'Synthetic sandbox', tenantLabel: 'sales-uat.crm4.dynamics.com', environmentType: 'Sandbox' }],
-          activeScope: { profileKey, organizationId, accountLabel: 'Demo tester', loggingSetting: 'unknown',
-            settingObservedAt: null, captureCoverage: 'unknown' },
-          capabilities: { investigate: true, inspectMaskedText: true, revealOriginal: false,
+          generation: generation(), operatorLabel, profiles, activeScope, expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          capabilities: { investigate: !!activeScope, inspectMaskedText: !!activeScope, revealOriginal: false,
             readRegistration: false, exportDiagnostics: false }
-        }, { headers: { 'X-CSRF-Token': 'synthetic_request_token', 'X-Studio-Features': 'views,links,bookmarks,analytics' } })
+        }, { headers: { 'X-CSRF-Token': csrf(), 'X-Studio-Features': 'views,links,bookmarks,analytics' } })
       }
-      if (window.desktopTest.connected && url === '/api/v1/disconnect') {
-        window.desktopTest.connected = false
-        return new Response(null, { status: 204 })
+      if (profiles && (url === '/api/v1/connections' || url === '/api/v1/disconnect')) {
+        const headers = new Headers(options.headers)
+        if (options.method !== 'POST' || headers.get('X-CSRF-Token') !== csrf() ||
+            headers.get('X-Studio-Generation') !== generation()) return denied('stale_generation')
+        if (url === '/api/v1/connections') {
+          const selection = JSON.parse(options.body)
+          test.selections.push(selection)
+          if (selection.profileKey === deniedKey) {
+            activeScope = null
+            epoch++
+            return denied('sandbox_trace_denied')
+          }
+          if (selection.profileKey !== salesKey) return denied('profile_denied')
+          activeScope = active
+        } else {
+          profiles = activeScope = null
+        }
+        return success()
       }
-      if (url !== '/desktop/start') return original(url, options)
-      starts.push(JSON.parse(options.body))
-      if (starts.length === 4) return Response.json({ code: 'tenant_discovery_failed' }, { status: 403 })
-      if (starts.length === 3 || starts.length === 6 || starts.length === 7) {
-        window.desktopTest.connected = true
-        return new Response(null, { status: 204 })
-      }
-      if (starts.length === 2 || starts.length === 5) {
-        await new Promise((_, reject) => {
-          options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true })
-        })
-      }
-      return Response.json({ code: 'profile_denied' }, { status: 403 })
+      if (url === '/api/v1/session') return Response.json({ code: 'authentication_required' }, { status: 401 })
+      test.unexpected.push(url)
+      return denied('capability_denied')
     }
-  })
+  }, { organizationId, salesKey, deniedKey })
   const submitted = () => page.evaluate(() => window.desktopTest.starts)
+  const expected = []
+  const start = async (buttonName, request, outcome = 'success') => {
+    await page.evaluate(next => { window.desktopTest.next = next }, outcome)
+    await click(buttonName)
+    expected.push(request)
+    assert.deepEqual(await submitted(), expected)
+  }
   const tenantId = 'aaaaaaaa-1111-4111-8111-123456789abc'
   const clientId = 'bbbbbbbb-2222-4222-8222-123456789abc'
-  const organizationId = 'cccccccc-3333-4333-8333-123456789abc'
   const origin = 'https://sales-uat.crm4.dynamics.com'
   const string = page.getByRole('textbox', { name: 'Connection string', exact: true })
   const tenant = page.getByLabel('Directory (tenant) ID')
@@ -139,10 +184,9 @@ try {
   await expect(alert).toContainText('nonzero GUID')
   await tenant.fill(tenantId)
   await approve.check()
-  await click('Sign in and connect')
-  await expect(alert).toContainText('No approved sandbox')
   const request = { mode: 'connectionString', approved: true, origin, tenantId, clientId }
-  assert.deepEqual(await submitted(), [request])
+  await start('Sign in and connect', request, 'profile_denied')
+  await expect(alert).toContainText('No approved sandbox')
   await click('Back')
   await expect(string).toHaveValue(safeString)
   await string.fill('Url=' + origin + ';OrgId=' + organizationId + (urlSignIn ? ';TenantId=' + tenantId : ''))
@@ -153,10 +197,9 @@ try {
   await tenant.fill(tenantId)
   await client.fill(clientId)
   await approve.check()
-  await click('Sign in and connect')
+  await start('Sign in and connect', { ...request, organizationId }, 'pending')
   await click('Cancel')
   await expect(alert).toContainText('Sign-in cancelled')
-  assert.deepEqual(await submitted(), [request, { ...request, organizationId }])
   await click('Back')
   await click('Back')
   await click('Use a connection string')
@@ -170,7 +213,7 @@ try {
   await tenant.fill(tenantId)
   await client.fill(clientId)
   await approve.check()
-  await click('Sign in and connect')
+  await start('Sign in and connect', request)
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Synthetic sandbox')
   await expect(page.getByText('Live sandbox', { exact: true })).toBeVisible()
   await click('Trace Explorer')
@@ -178,11 +221,78 @@ try {
   await expect(button('Run sample trace')).toHaveCount(0)
   await click('Disconnect')
   await expect(button('Use a connection string')).toBeVisible()
-  assert.deepEqual(await submitted(), [request, { ...request, organizationId }, request])
   console.log('Passed connection string validation, review, approval, sanitized requests, rejection and cancellation.')
 
-  // The URL path never submits tenant or client settings. Simulate configured packages
-  // even when exercising the standalone, unconfigured engine distribution.
+  // The simulated publisher config takes effect after disconnect, including in an
+  // unconfigured package. Discovery authenticates but must never select a target.
+  const signIn = { mode: 'signIn', approved: true }
+  const signInButton = 'Sign in with Microsoft'
+  await expect(button(signInButton)).toBeVisible()
+  await expect(environment).toHaveCount(0)
+  await expect(tenant).toHaveCount(0)
+  await expect(client).toHaveCount(0)
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await image('sign-in')
+  await start(signInButton, signIn, 'authentication_required')
+  await expect(alert).toContainText(/Microsoft|approve|sign-in/i)
+  await start(signInButton, signIn, 'pending')
+  await click('Cancel')
+  await expect(alert).toContainText('Sign-in cancelled')
+  await start(signInButton, signIn, 'no_sandboxes')
+  await expect(alert).toContainText(/sandbox|environment/i)
+  await expect(button('Connect to Sales UAT')).toHaveCount(0)
+  await start(signInButton, signIn)
+  const search = page.getByRole('searchbox', { name: 'Search environments' })
+  await expect(search).toBeVisible()
+  await expect(page.getByText('alex@contoso.example').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Connect to / })).toHaveCount(4)
+  await expect(button('Trace Explorer')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Active connection' })).toHaveCount(0)
+  await image('environment-picker')
+  await search.fill('unavailable-test')
+  await expect(page.getByText('No matching environments')).toBeVisible()
+  await click('Clear filters')
+  await expect(search).toHaveValue('')
+  await click('Sign out')
+  await expect(button(signInButton)).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('alex@contoso.example')
+  await expect(page.locator('body')).not.toContainText('Sales UAT')
+  await start(signInButton, signIn)
+  await expect(search).toBeVisible()
+  await search.fill('sales')
+  await expect(page.getByRole('button', { name: /^Connect to / })).toHaveCount(2)
+  await image('environment-search')
+  await search.fill('contoso-sales-uat.crm4')
+  await expect(page.getByRole('button', { name: /^Connect to / })).toHaveCount(1)
+  assert.deepEqual(await page.evaluate(() => window.desktopTest.selections), [])
+  assert.deepEqual(await page.evaluate(() => window.desktopTest.unexpected), [])
+  await search.clear()
+  await click('Connect to Customer Service QA')
+  await expect(alert).toContainText('permission to read plug-in traces')
+  await expect(button('Trace Explorer')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Active connection' })).toHaveCount(0)
+  await image('environment-denied')
+  await click('Connect to Sales UAT')
+  await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Sales UAT')
+  assert.deepEqual(await page.evaluate(() => window.desktopTest.selections), [
+    { profileKey: deniedKey }, { profileKey: salesKey }
+  ])
+  await click('Connect to Customer Service QA')
+  await expect(alert).toContainText('permission to read plug-in traces')
+  await expect(button('Trace Explorer')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Active connection' })).toHaveCount(0)
+  await click('Connect to Sales UAT')
+  await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Sales UAT')
+  await click('Trace Explorer')
+  await expect(button('Search')).toBeVisible()
+  await click('Disconnect')
+  await expect(button(signInButton)).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('alex@contoso.example')
+  await expect(page.locator('body')).not.toContainText('Sales UAT')
+  console.log('Passed sign-in without settings, denial, cancellation, empty discovery, search, selection and account isolation.')
+
+  // The URL path never submits tenant or client settings.
+  await click('Use an environment URL')
   await expect(environment).toBeVisible()
   await expect(tenant).toHaveCount(0)
   await expect(client).toHaveCount(0)
@@ -205,28 +315,29 @@ try {
   await environment.fill(origin.toUpperCase() + '/')
   await expect(approve).not.toBeChecked()
   await click('Sign in with Microsoft')
-  assert.equal((await submitted()).length, 3)
+  assert.deepEqual(await submitted(), expected)
   await approve.check()
-  await click('Sign in with Microsoft')
+  const quick = { mode: 'url', approved: true, origin }
+  await start(signInButton, quick, 'tenant_discovery_failed')
   await expect(alert).toContainText('identify the Microsoft directory')
   await expect(approve).not.toBeChecked()
-  const quick = { mode: 'url', approved: true, origin }
-  assert.deepEqual((await submitted()).at(-1), quick)
   await image('directory-unavailable')
   await approve.check()
-  await click('Sign in with Microsoft')
+  await start(signInButton, quick, 'pending')
   await click('Cancel')
   await expect(alert).toContainText('Sign-in cancelled')
   await environment.fill(origin + '/')
   await approve.check()
   await environment.blur()
   await image('url-sign-in')
-  await click('Sign in with Microsoft')
+  await start(signInButton, quick)
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Synthetic sandbox')
   await click('Trace Explorer')
   await expect(button('Search')).toBeVisible()
   await click('Disconnect')
+  await click('Use an environment URL')
   await expect(environment).toHaveValue('')
+  await click('Back')
   await click('Use a connection string')
   await string.fill('Url=' + origin + ';OrgId=' + organizationId)
   await click('Review connection')
@@ -235,17 +346,19 @@ try {
   await expect(button('Copy connection string')).toBeVisible()
   await image('url-review')
   await approve.check()
-  await click('Sign in and connect')
+  await start('Sign in and connect', { ...quick, organizationId })
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Synthetic sandbox')
   await click('Disconnect')
-  await expect(environment).toBeVisible()
-  assert.deepEqual((await submitted()).slice(3), [quick, quick, quick, { ...quick, organizationId }])
+  await expect(button(signInButton)).toBeVisible()
+  assert.deepEqual(await page.evaluate(() => window.desktopTest.unexpected), [])
   await page.evaluate(() => {
     window.desktopTest.restore()
     delete window.desktopTest
   })
   console.log('Passed URL-only sign-in, no ID fields, changed destination, denial, cancel, success and organization pinning.')
   await click('Explore sample data')
+  await expect(button('Connect to Sales UAT')).toBeVisible()
+  await image('sample-picker')
   await click('Connect to Sales UAT')
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Sales UAT')
   await click('Trace Explorer')

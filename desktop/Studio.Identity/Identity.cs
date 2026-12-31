@@ -6,6 +6,7 @@ namespace Studio.Identity;
 public interface IDesktopIdentity
 {
     Account? Current { get; }
+    Guid? CurrentTenantId { get; }
     Task<IReadOnlyList<Sandbox>> DiscoverAsync(CancellationToken token);
     Task<AccessGrant> ConnectAsync(Sandbox target, bool changeAccount, CancellationToken token);
 }
@@ -22,7 +23,7 @@ public sealed class IdentityFailure(string code) : Exception("Studio identity ve
     public string Code { get; } = code switch
     {
         "cancelled" or "discovery_failed" or "profile_denied" or "tenant_discovery_failed" or
-            "publisher_unavailable" => code,
+            "publisher_unavailable" or "no_sandboxes" => code,
         _ => "authentication_required"
     };
 }

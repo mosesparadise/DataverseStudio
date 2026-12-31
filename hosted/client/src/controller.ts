@@ -316,6 +316,9 @@ export class StudioController {
       if ([401, 409].includes(response.status)) return this.revoke()
       const body = await response.json()
       if (signal.aborted) return
+      if (this.browser.desktop && target && response.status === 403 && body?.code === 'sandbox_trace_denied') {
+        return this.refresh('You do not have permission to read plug-in traces in that sandbox. Choose another environment or ask your administrator for access.')
+      }
       if (target && response.status === 202 && validContinuation(body)) {
         this.show('verifying', null, target)
         this.browser.navigate()

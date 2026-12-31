@@ -1,6 +1,6 @@
-# Enable URL sign-in for both desktop apps
+# Enable Microsoft sign-in and sandbox discovery for both desktop apps
 
-**For the Studio publisher.** Register one public desktop client for Studio and include its public ID in both packages before distribution. People using the resulting apps enter only their Dataverse sandbox URL, confirm access and sign in to Microsoft. Customer organizations can require consent, assignment, verified publishers and MFA. Users still need permission to read Plug-in Trace Log.
+**For the Studio publisher.** Include the public ID of one multitenant Studio desktop registration in both packages. If you already use that registration for URL sign-in, reuse the same `Studio.Desktop.clientid` file. Users sign in with Microsoft and choose a sandbox without supplying URLs or IDs. Customer organizations can require consent, assignment, verified publishers and MFA. Users still need permission to read Plug-in Trace Log.
 
 This proof of concept targets **commercial Microsoft cloud sandboxes**. It uses a system browser, authorization code with PKCE and an in-memory cache. It requires no Studio web server, client secret, certificate or installation in Dataverse. Microsoft’s [Dataverse quickstart](https://github.com/microsoft/PowerApps-Samples/blob/master/dataverse/webapi/CSharp-NETx/QuickStart/Program.cs) reserves its shared example registration for samples. Use a registration you control.
 
@@ -11,7 +11,7 @@ Use one of the following routes. If you already own a suitable registration for 
 ### Microsoft Entra portal
 
 1. Sign in to the [Entra admin center](https://entra.microsoft.com/) as someone who can register applications in the publisher directory. Check the selected directory.
-2. Open **Identity → Applications → App registrations → New registration**. Enter **Dataverse Studio Desktop**. Choose **Accounts in any organizational directory** for distribution across organizations. For a strictly internal deployment you can choose only the current directory. Register the app.
+2. Open **Identity → Applications → App registrations → New registration**. Enter **Dataverse Studio Desktop**. Choose **Accounts in any organizational directory** to support the Microsoft `organizations` sign-in endpoint. Register the app. If policy requires a single-tenant registration, use **Use an environment URL** or **Advanced sign-in** to target the specific directory.
 3. Under **Authentication**, add the **Mobile and desktop applications** platform. Enter the custom redirect URI `http://localhost` and save. MSAL chooses a temporary local port. Leave implicit grants disabled. No password or device-code flow is required.
 4. Under **API permissions**, add **Dynamics CRM → Delegated permissions → user_impersonation**. The resource app ID is `00000007-0000-0000-c000-000000000000`. Remove the default Microsoft Graph User.Read permission if this new registration has it. Studio needs no Graph permission or application permissions. Dynamics CRM delegation allows acting as the user. Studio limits its own Dataverse requests to reads.
 5. Under **Overview**, copy the **Application (client) ID**. Save just this GUID on a single line in a UTF-8 plain-text file named `Studio.Desktop.clientid`. In Windows turn on **View → Show → File name extensions** to avoid adding `.txt`. Keep tenant IDs, passwords, tokens and secrets out of the file. Skip to step 2 below.
@@ -44,9 +44,10 @@ Alternatively, when building from source, pass the file as the last argument to 
 
 ## 3. Verify the configured package
 
-1. Launch the app. Confirm that **Environment URL** and **Sign in with Microsoft** are visible without any ID fields. If they are missing, check the file name, contents and folder and restart. A syntactically valid GUID only enables the form. Microsoft verifies the registration during live sign-in.
-2. Use a known commercial sandbox such as `https://contoso.crm4.dynamics.com` with your actual host substituted. Verify your authorization and select **Sign in with Microsoft**. Check the application name, publisher and requested permissions in the browser. Follow tenant policy if administrator approval is required. Some tenants restrict consent to [verified publishers](https://learn.microsoft.com/entra/identity-platform/publisher-verification-overview).
-3. Complete sign-in. Expect the exact sandbox, the correct account and access to Trace Explorer. Test a known correlation. Disconnect and repeat in the other edition. Try a user without trace-read access and confirm that Studio refuses the connection. Repeat with an authorized guest account if applicable.
-4. If the directory cannot be determined, verify the root URL and network access. Studio requires the Dataverse challenge to identify the same resource and a specific Microsoft directory. Custom proxies and generic authorities can prevent this. **Advanced sign-in** remains available to testers with an approved registration.
+1. Launch the app. Confirm **Sign in with Microsoft** is the primary action and no URL or ID fields are required. If the button is missing, check the file name, contents and folder and restart. Microsoft verifies the registration during live sign-in.
+2. Select **Sign in with Microsoft**. Check the application name, publisher and requested permissions in the system browser. Follow tenant policy if administrator approval is required. Some tenants restrict consent to [verified publishers](https://learn.microsoft.com/entra/identity-platform/publisher-verification-overview).
+3. Complete sign-in with an authorized work or school account. Check that the picker lists only enabled commercial sandboxes in the signed-in directory. Search by name or host. No trace data should load before **Connect**.
+4. Connect to a known sandbox and verify the account, organization and a known correlation in Trace Explorer. Repeat with a user who lacks trace-read access and confirm Studio refuses the connection. Verify that **Sign out** or **Disconnect** clears the previous account's environments. Repeat in both editions.
+5. For a guest sandbox in another directory, select **Use an environment URL** and enter its HTTPS root. Studio needs a matching resource and specific Microsoft directory in the Dataverse challenge. If a proxy strips that information, testers can use **Advanced sign-in** with an approved registration.
 
 The helper and sign-in flow were tested with synthetic responses. These unsigned evaluation builds still require native Windows, real Entra and Dataverse verification.

@@ -16,11 +16,18 @@ Pilot **WPF with WebView2** first if your testers use managed Windows machines. 
 
 For a fair comparison, use the same Windows machine, user, display scale and sample. Record time to a usable window on three cold launches, combined memory for the shell, renderer and engine, reader scrolling, keyboard focus, and whether the child process exits on close. Repeat the Microsoft flow only after the sandbox owner authorizes testing. No comparative runtime performance claim has been made.
 
-## URL sign-in
+## Sign in and choose a sandbox
 
-A configured copy needs only a commercial sandbox URL and Microsoft sign-in. The publisher [registers one public client](PUBLISHER-SETUP.md) for both desktop editions. The engine reads `Studio.Desktop.clientid` once at startup. A missing or malformed file leaves only advanced sign-in, connection strings with explicit IDs and offline samples available.
+The publisher [configures one multitenant public client](PUBLISHER-SETUP.md) for both editions. The engine reads `Studio.Desktop.clientid` once at startup. The private `GET /desktop/options` response exposes the `accountSignIn` and `urlSignIn` flags. A missing or malformed file leaves advanced sign-in, connection strings with explicit IDs and offline samples available.
 
-The private `GET /desktop/options` response exposes just the `urlSignIn` flag. On approval the renderer posts `mode=url`, `origin` and `approved=true`. Only a reviewed connection string can add the optional organization pin in the UI. The engine rejects supplied tenant and client IDs in this mode. It probes the validated root's `/api/data/v9.2/WhoAmI` endpoint without cookies, credentials or redirects. A single HTTP 401 Bearer challenge must provide a matching `resource_id` and an `authorization_uri` with a nonzero tenant GUID on a supported Microsoft identity host. Ambiguous challenges and generic authorities require advanced sign-in.
+1. **Sign in with Microsoft** sends only `{"mode":"signIn","approved":true}` to `POST /desktop/start`. MSAL opens the system browser for a work or school account using the Microsoft `organizations` authority.
+2. The native engine takes the concrete tenant from the validated sign-in result. It queries Dataverse Global Discovery and keeps only enabled commercial sandboxes matching that tenant. If none qualify, `no_sandboxes` prompts the user to check their account or target a guest directory by URL.
+3. The picker searches names and hosts locally. Selecting **Connect** sends the chosen profile key. The engine checks membership, requests a delegated token for the selected sandbox and verifies `WhoAmI` and trace-read access. No trace request runs before selection. A denied trace check on a sandbox selection returns the same account to a disconnected picker with a fresh session generation and the previous deadline. Changing accounts or losing active trace access discards the previous connection.
+4. **Cancel** stops a pending sign-in. **Sign out** from the picker or **Disconnect** from an active connection lets the user start discovery under another account. Each session covers one directory.
+
+### Target a directory by URL
+
+**Use an environment URL** supports guest access and single-tenant registrations. On approval the renderer posts `mode=url`, `origin` and `approved=true`. Only a reviewed connection string can add the optional organization pin in the UI. The engine rejects supplied tenant and client IDs in this mode. It probes the validated root's `/api/data/v9.2/WhoAmI` endpoint without cookies, credentials or redirects. A single HTTP 401 Bearer challenge must provide a matching `resource_id` and an `authorization_uri` with a nonzero tenant GUID on a supported Microsoft identity host. Ambiguous challenges and generic authorities require advanced sign-in.
 
 The header supplies a tenant hint only. Studio constructs the MSAL authority itself, targeting the sandbox's directory even for guest users. The signed-in tenant must match, and Global Discovery must return exactly one matching enabled sandbox before Studio requests its delegated token. The authenticated organization and permission checks still apply. No tenant or application settings from a pasted string override a publisher session.
 
@@ -44,7 +51,7 @@ The desktop client parses the string locally. On approval with custom IDs it pos
 ## How a read works
 
 1. The host starts its bundled self-contained .NET 10 `Studio.Engine` process. That process listens on an ephemeral IPv4 loopback port. A private pipe carries the chosen origin and a fresh random value. The host adds that value only to requests for the exact origin. The engine checks the host, request origin, session generation and anti-forgery token as applicable. It stops when its input pipe closes.
-2. The engine serves the existing React and Fluent UI client built in desktop mode. The desktop entry screen offers URL sign-in, advanced settings and sample data. Search, correlation, investigation, analytics, bookmarks, saved views and the enhanced diagnostic reader use the existing client and analysis worker. The normal web build retains its hosted sign-in.
+2. The engine serves the existing React and Fluent UI client built in desktop mode. Search, correlation, investigation, analytics, bookmarks, saved views and the enhanced diagnostic reader use the existing client and analysis worker. The normal web build retains its hosted sign-in.
 3. Sample mode reads the repository's fictional Contoso and Wingtip fixtures with relative timestamps. It needs no identity provider. Live mode uses MSAL.NET as a public client with authorization code and PKCE in the default browser. Entra handles MFA and Conditional Access. The native process keeps the token cache in memory. The page receives account and environment labels, never a Microsoft access token.
 4. The engine requests commercial Global Discovery, keeps enabled sandboxes in the selected tenant, and checks a manual URL and organization ID against the same list. It acquires a delegated grant for the selected organization, checks `WhoAmI` against the expected organization, then probes trace-read access. The Dynamics CRM delegated permission acts as the user. Its scope is broader than read-only. Studio restricts its Dataverse requests to the supported reads.
 5. The existing Dataverse verifier, query planner, transport, projections, paging ledger, masked diagnostic policy and view store compile into the desktop engine from shared source. No Studio cloud server is involved. An investigation expands the selected organization and correlation ID across messages, request IDs and depths. Depth alone cannot establish a parent. Existing uncertainty and incomplete-result indicators remain in force.
@@ -52,7 +59,7 @@ The desktop client parses the string locally. On approval with custom IDs it pos
 
 ## Scope and verification
 
-- No separate Studio database, hosted certificate, app secret or Dataverse solution install is required. Studio uses the publisher registration for URL sign-in. Tenant consent and Dataverse privileges are still required for live access.
+- No separate Studio database, hosted certificate, app secret or Dataverse solution install is required. Studio uses the publisher registration for account and URL sign-in. Tenant consent and Dataverse privileges are still required for live access.
 - A session lasts at most one hour and ends earlier if the access token expires. Sign in again when prompted. Disconnect drops the active Studio session. The system browser may retain its own Microsoft sign-in.
 - The current connection paths require supported commercial `https://<organization>.crm[region].dynamics.com` origins, a matching discovery record and explicit confirmation. Unsupported or ambiguous results fail closed. Discovery can reject paginated or unusually large responses. Sovereign clouds and unattended authentication are outside this evaluation.
 - Live fields use the existing masking policy. Only the fictional examples show full synthetic diagnostics. Unmasked live text, registration writes, changes to logging and diagnostic export are disabled.
@@ -62,9 +69,9 @@ The desktop client parses the string locally. On approval with custom IDs it pos
 
 | Check | Result |
 | --- | --- |
-| Native tests | 34 identity, 41 engine and 19 Windows process and origin policy tests passed. Identity and Dataverse responses were simulated |
+| Native tests | 40 identity, 47 engine and 19 Windows process and origin policy tests passed. Identity and Dataverse responses were simulated |
 | Electron tests | 3 policy tests and the Linux navigation, worker and shutdown smoke check passed |
-| Real desktop flow | Linux Electron exercised configured and unconfigured packages, URL entry without IDs, connection strings, approval, copying, denial, cancellation and simulated sign-in success. The offline flow inspected a Sales UAT failure, navigated the diagnostic reader, switched to Service QA and disconnected |
+| Real desktop flow | Linux Electron exercised configured and unconfigured packages, simulated Microsoft sign-in without fields, empty and cancelled discovery, picker search, access denial and recovery, sign-out, URL entry and connection strings. The offline flow inspected a Sales UAT failure, navigated the diagnostic reader, switched to Service QA and disconnected |
 | Engine process | Local authorization, cache headers, paging, stale state and disconnect passed |
 | Web regression | 478 hosted .NET tests, 115 client unit tests including the desktop parser, and 100 browser tests passed |
 
@@ -92,7 +99,7 @@ node desktop/build.mjs electron osx-arm64 ../studio-electron-arm
 node desktop/build.mjs electron osx-x64 ../studio-electron-intel
 ```
 
-Add the path to the publisher file to enable URL sign-in. An invalid file stops the build. Omitting it keeps the advanced and sample paths.
+Add the path to the publisher file to enable Microsoft sign-in and the URL option. An invalid file stops the build. Omitting it keeps the advanced and sample paths.
 
 ```sh
 node desktop/build.mjs wpf win-x64 ../configured-wpf ../Studio.Desktop.clientid
@@ -127,9 +134,9 @@ The real desktop check exercises the sign-in form without submitting credentials
 | Symptom | Check |
 | --- | --- |
 | Shell cannot load the workspace | Extract the entire archive to a writable user folder, verify the engine files and check WebView2 on WPF. On Linux confirm Chromium sandbox support. |
-| URL sign-in unavailable | See [publisher setup](PUBLISHER-SETUP.md). Restart after installing the public ID file. |
+| Microsoft sign-in unavailable | See [publisher setup](PUBLISHER-SETUP.md). Restart after installing the public ID file. |
 | Microsoft cannot return to Studio | Have the publisher verify the registration, consent policy and desktop `http://localhost` redirect. Leave Studio open during browser sign-in. |
-| No eligible sandboxes | Check Dynamics CRM delegated consent, tenant, user assignment, supported URL, sandbox type and discovery access. Manual entry uses discovery too. |
+| No eligible sandboxes | Verify the selected account, directory, sandbox type, delegated consent and discovery access. For guest access, use the sandbox URL to target the other directory. |
 | Trace access denied or no results | Check Plug-in Trace Log read permission, trace capture, the UTC interval and record retention. Use a recent known correlation. |
 | Session expires or account changes | Reconnect to the correct sandbox. Previous investigation references expire deliberately. |
 

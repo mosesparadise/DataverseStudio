@@ -1,18 +1,20 @@
 .dp-quick { display: grid; gap: 14px; }
-.ds-copy .dp-quick p { margin: 10px 0 6px; font-size: 14px; }
+.dp-quick p { margin: 4px 0 6px; font-size: 14px; }
 .dp-quick label[for] { margin-bottom: -8px; font-weight: 600; }
 .dp-quick .ds-notice { margin-top: 0; }
-.ds-copy .dp-quick .fui-Button { margin: 0; }
-.ds-copy .dp-quick button[type="submit"] { min-height: 42px; font-size: 14px; }
-.dp-setup { margin-top: 20px; background: var(--wash); padding: 14px; border-radius: 8px; }
-.dp-actions { display: grid; gap: 12px; margin-top: 8px; }
-.dp-alternatives { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-inline: -6px; }
-.ds-shell .dp-actions .dp-alternatives .fui-Button { font-size: 13px; min-height: 36px; padding: 4px 6px; color: var(--teal); }
+.dp-setup { background: var(--wash); padding: 14px; border-radius: 8px; }
+.dp-actions { display: grid; gap: 10px; margin-top: 24px; }
+.dp-alternatives { display: grid; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 20px; }
+.ds-shell .dp-alternatives .fui-Button {
+  font-size: 13px; min-height: 34px; margin: 0 0 0 -6px; padding: 4px 6px; color: var(--teal); justify-self: start;
+}
 @media (max-height: 750px) {
   .ds-landing:has(.dp-actions) { padding-block: 14px; }
   .ds-welcome:has(.dp-actions) .ds-copy { padding-block: 24px; }
 }
 .ds-shell .dp-actions .fui-Button { min-height: 42px; margin: 0; font-size: 14px; }
+.ds-shell .dp-actions .dp-pending { margin-top: 0; }
+.ds-shell .dp-actions .dp-pending button { min-height: 34px; margin-left: auto; font-size: 13px; }
 .dp-icon { display: flex; background: #fff; padding: 2px; margin-right: 8px; border-radius: 2px; }
 .ds-copy .dp-hint, .dp-pending { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .dp-settings {

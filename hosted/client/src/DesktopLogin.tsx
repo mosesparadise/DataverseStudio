@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Spinner } from '@fluentui/react-components'
-import { ArrowLeft20Regular, Database20Regular, Link20Regular, ShieldCheckmark20Regular } from '@fluentui/react-icons'
+import {
+  ArrowLeft20Regular, Database20Regular, Globe20Regular, Link20Regular, Settings20Regular, ShieldCheckmark20Regular
+} from '@fluentui/react-icons'
 import { safeMessage } from './session.ts'
 import { isDesktopGuid, sandboxOrigin } from './desktopConnection.ts'
 import { ConnectionStringForm } from './ConnectionStringForm.tsx'
@@ -16,11 +18,12 @@ function Microsoft() {
 export default function DesktopLogin({ illustration, refresh, message }: {
   illustration: ReactNode, refresh: () => void, message: string | null
 }) {
-  const [screen, setScreen] = useState<'home' | 'settings' | 'string'>('home')
+  const [screen, setScreen] = useState<'home' | 'settings' | 'string' | 'url'>('home')
   const [manual, setManual] = useState(false)
   const [error, setError] = useState(message)
   const [waiting, setWaiting] = useState(false)
-  const [urlSignIn, setUrlSignIn] = useState<boolean | null>(null)
+  const [options, setOptions] = useState<{ accountSignIn: boolean, urlSignIn: boolean } | null>(null)
+  const urlSignIn = options?.urlSignIn === true
   const [approved, setApproved] = useState(false)
   const pending = useRef<AbortController | null>(null)
 
@@ -29,9 +32,13 @@ export default function DesktopLogin({ illustration, refresh, message }: {
     fetch('/desktop/options', {
       mode: 'same-origin', redirect: 'error', cache: 'no-store', signal: request.signal
     }).then(async response => {
-      const enabled = response.ok && (await response.json()).urlSignIn === true
-      if (!request.signal.aborted) setUrlSignIn(enabled)
-    }).catch(() => { if (!request.signal.aborted) setUrlSignIn(false) })
+      const result = response.ok ? await response.json() : null
+      if (!request.signal.aborted) setOptions({
+        accountSignIn: result?.accountSignIn === true, urlSignIn: result?.urlSignIn === true
+      })
+    }).catch(() => {
+      if (!request.signal.aborted) setOptions({ accountSignIn: false, urlSignIn: false })
+    })
     return () => request.abort()
   }, [])
 
@@ -56,7 +63,7 @@ export default function DesktopLogin({ illustration, refresh, message }: {
       if (request.signal.aborted) return
       if (response.status === 204 || response.status === 409) return refresh()
       const { code } = await response.json()
-      if (config.mode === 'url') {
+      if (config.mode === 'url' || config.mode === 'signIn') {
         switch (code) {
           case 'publisher_unavailable':
             return setError('This copy of Studio needs publisher setup. Ask for a configured copy or use Advanced sign-in.')
@@ -64,8 +71,12 @@ export default function DesktopLogin({ illustration, refresh, message }: {
             return setError('Studio could not identify the Microsoft directory for this URL. Check the address and network, or use Advanced sign-in.')
           case 'authentication_required':
             return setError('Microsoft could not complete sign-in. Choose your work or school account. Your organization may need to approve Dataverse Studio.')
+          case 'no_sandboxes':
+            return setError('No enabled sandboxes were found for this account. Try another account or use an environment URL for guest access.')
           case 'discovery_failed':
+            return setError('Studio could not list your sandboxes. Check your network and Microsoft consent, then try again.')
           case 'profile_denied':
+            if (config.mode === 'signIn') return setError('The account changed during sign-in. Choose the same work or school account and try again.')
             return setError('No accessible sandbox matched this URL. Check the address, selected account and sandbox access.')
           default: return setError(safeMessage(code))
         }
@@ -122,63 +133,79 @@ export default function DesktopLogin({ illustration, refresh, message }: {
   const notice = error && <div role="alert" className="ds-notice">{error}</div>
   if (screen === 'string') return <ConnectionStringForm
     onBack={() => navigate('home')}
-    urlSignIn={urlSignIn === true}
+    urlSignIn={urlSignIn}
     onChange={() => setError(null)}
     onConnect={config => void start(config)}
     onCancel={() => pending.current?.abort()}
     waiting={waiting} error={error}
   />
+  if (screen === 'url') return <div className="ds-landing">
+    <section className="dp-settings" aria-labelledby="desktop-title">
+      <Button appearance="subtle" disabled={waiting} icon={<ArrowLeft20Regular />}
+        onClick={() => navigate('home')}>Back</Button>
+      <h1 id="desktop-title">Use an environment URL</h1>
+      <form className="dp-quick" onSubmit={quickConnect} autoComplete="off">
+        <p>Use a sandbox URL to sign in to a specific directory, including one where you’re a guest.</p>
+        <label htmlFor="dp-environment">Environment URL</label>
+        <input id="dp-environment" name="environment" autoFocus required disabled={waiting} inputMode="url"
+          autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://contoso.crm4.dynamics.com"
+          onChange={() => { setError(null); setApproved(false) }}
+          onDrop={event => event.preventDefault()}
+          onPaste={event => {
+            const text = event.clipboardData.getData('text/plain')
+            if (/[;?#@=\r\n]/.test(text.trim())) {
+              event.preventDefault()
+              event.currentTarget.value = ''
+              setApproved(false)
+              setError('Paste only the environment URL. For OAuth settings, choose Use a connection string.')
+            }
+          }} />
+        <label className="dp-approve">
+          <input type="checkbox" required checked={approved} disabled={waiting}
+            onChange={event => setApproved(event.target.checked)} />
+          I have permission to read plug-in traces in this sandbox.
+        </label>
+        {notice}
+        <Button type="submit" appearance="primary" disabled={waiting}>
+          <span className="dp-icon"><Microsoft /></span>Sign in with Microsoft
+        </Button>
+        {waiting && <div className="dp-pending" role="status">
+          <Spinner size="tiny" />Connecting to your sandbox…
+          <Button type="button" onClick={() => pending.current?.abort()}>Cancel</Button>
+        </div>}
+      </form>
+    </section>
+  </div>
+
   if (screen === 'home') return <div className="ds-landing">
     <section className="ds-welcome" aria-labelledby="desktop-title">
       <div className="ds-copy">
         <div className="ds-kicker">Trace Explorer</div>
         <h1 id="desktop-title">Connect to Dataverse</h1>
-        {urlSignIn === null ? <Spinner size="tiny" label="Checking sign-in options" /> : urlSignIn ?
-          <form className="dp-quick" onSubmit={quickConnect} autoComplete="off">
-            <p>Use your work or school account. Microsoft sign-in opens in your browser.</p>
-            <label htmlFor="dp-environment">Environment URL</label>
-            <input id="dp-environment" name="environment" required disabled={waiting} inputMode="url"
-              autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://contoso.crm4.dynamics.com"
-              onChange={() => { setError(null); setApproved(false) }}
-              onDrop={event => event.preventDefault()}
-              onPaste={event => {
-                const text = event.clipboardData.getData('text/plain')
-                if (/[;?#@=\r\n]/.test(text.trim())) {
-                  event.preventDefault()
-                  event.currentTarget.value = ''
-                  setApproved(false)
-                  setError('Paste only the environment URL. For OAuth settings, choose Use a connection string.')
-                }
-              }} />
-            <label className="dp-approve">
-              <input type="checkbox" required checked={approved} disabled={waiting}
-                onChange={event => setApproved(event.target.checked)} />
-              I have permission to read plug-in traces in this sandbox.
-            </label>
-            {notice}
-            <Button type="submit" appearance="primary" disabled={waiting}>
-              <span className="dp-icon"><Microsoft /></span>Sign in with Microsoft
-            </Button>
-            {waiting && <div className="dp-pending" role="status">
-              <Spinner size="tiny" />Connecting to your sandbox…
-              <Button type="button" onClick={() => pending.current?.abort()}>Cancel</Button>
-            </div>}
-          </form> : <>
-            <p>Follow plug-in executions across requests, inspect exceptions and compare timings.</p>
-            <div className="dp-setup" role="status">URL sign-in needs a copy configured by the Studio publisher.
-              You can still use your own registration or explore sample data.</div>
-            {notice}
-          </>}
+        <p>Sign in with your work or school account, then choose a sandbox to explore its plug-in traces.</p>
+        {notice}
         <div className="dp-actions">
-          <div className="dp-alternatives">
-            <Button appearance="transparent" icon={<Link20Regular />} disabled={waiting}
-              onClick={() => navigate('string')}>Use a connection string</Button>
-            <Button appearance="transparent" disabled={waiting} onClick={() => navigate('settings')}>
-              Advanced sign-in
-            </Button>
-          </div>
+          {options === null ? <Spinner size="tiny" label="Checking sign-in options" /> : options.accountSignIn ?
+            <Button appearance="primary" disabled={waiting} onClick={() => void start({ mode: 'signIn', approved: true })}>
+              <span className="dp-icon"><Microsoft /></span>Sign in with Microsoft
+            </Button> :
+            <div className="dp-setup" role="status">Microsoft sign-in needs a copy configured by the Studio publisher.
+              You can use your own registration under Advanced sign-in or try the sample environments.</div>}
+          {waiting && <div className="dp-pending" role="status">
+            <Spinner size="tiny" />Waiting for Microsoft and checking sandbox access…
+            <Button type="button" onClick={() => pending.current?.abort()}>Cancel</Button>
+          </div>}
           <Button icon={<Database20Regular />} disabled={waiting} onClick={() => void start({ mode: 'sample' })}>
             Explore sample data
+          </Button>
+        </div>
+        <div className="dp-alternatives">
+          {urlSignIn && <Button appearance="transparent" icon={<Globe20Regular />} disabled={waiting}
+            onClick={() => navigate('url')}>Use an environment URL</Button>}
+          <Button appearance="transparent" icon={<Link20Regular />} disabled={waiting}
+            onClick={() => navigate('string')}>Use a connection string</Button>
+          <Button appearance="transparent" icon={<Settings20Regular />} disabled={waiting} onClick={() => navigate('settings')}>
+            Advanced sign-in
           </Button>
         </div>
         <p className="dp-hint"><ShieldCheckmark20Regular />Sample data works offline. Live trace text is masked.</p>
