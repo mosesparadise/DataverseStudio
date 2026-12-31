@@ -8,7 +8,7 @@ Open [Dataverse Studio v4](v4/Dataverse-Studio-v4.html) or see the [v4 walkthrou
 
 ## Desktop proof of concept
 
-Compare [WPF with WebView2 and Electron](desktop/README.md) using the same Trace Explorer, correlation worker and .NET read path. After [one-time publisher setup](desktop/PUBLISHER-SETUP.md), users [sign in with Microsoft and choose a sandbox](desktop/START-HERE.md#connect-an-approved-sandbox) in their signed-in directory. No environment URL, IDs or personal app registration are required. Both editions also support URL entry, OAuth connection strings, advanced sign-in and an [offline sample](desktop/START-HERE.md#compare-the-two-editions-in-five-minutes). The desktop evaluation leaves the hosted release gates unchanged.
+Compare [WPF with WebView2, Electron and Avalonia](desktop/README.md) using the same Trace Explorer, correlation worker and .NET read path. After [one-time publisher setup](desktop/PUBLISHER-SETUP.md), users [sign in with Microsoft and choose a sandbox](desktop/START-HERE.md#connect-an-approved-sandbox) in their signed-in directory. No environment URL, IDs or personal app registration are required. All three editions also support URL entry, OAuth connection strings, advanced sign-in and an [offline sample](desktop/START-HERE.md#compare-editions-in-five-minutes). The desktop evaluation leaves the hosted release gates unchanged.
 
 ## Phase 0 · v4 reference
 

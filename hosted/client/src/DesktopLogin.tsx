@@ -4,7 +4,7 @@ import {
   ArrowLeft20Regular, Database20Regular, Globe20Regular, Link20Regular, Settings20Regular, ShieldCheckmark20Regular
 } from '@fluentui/react-icons'
 import { safeMessage } from './session.ts'
-import { isDesktopGuid, sandboxOrigin } from './desktopConnection.ts'
+import { desktopRequestOptions, isDesktopGuid, sandboxOrigin } from './desktopConnection.ts'
 import { ConnectionStringForm } from './ConnectionStringForm.tsx'
 import './desktop.css'
 
@@ -29,9 +29,7 @@ export default function DesktopLogin({ illustration, refresh, message }: {
 
   useEffect(() => {
     const request = new AbortController()
-    fetch('/desktop/options', {
-      mode: 'same-origin', redirect: 'error', cache: 'no-store', signal: request.signal
-    }).then(async response => {
+    fetch('/desktop/options', desktopRequestOptions({ signal: request.signal })).then(async response => {
       const result = response.ok ? await response.json() : null
       if (!request.signal.aborted) setOptions({
         accountSignIn: result?.accountSignIn === true, urlSignIn: result?.urlSignIn === true
@@ -55,11 +53,11 @@ export default function DesktopLogin({ illustration, refresh, message }: {
     setWaiting(true)
     setError(null)
     try {
-      const response = await fetch('/desktop/start', {
-        method: 'POST', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+      const response = await fetch('/desktop/start', desktopRequestOptions({
+        method: 'POST',
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(310_000)]),
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config)
-      })
+      }))
       if (request.signal.aborted) return
       if (response.status === 204 || response.status === 409) return refresh()
       const { code } = await response.json()

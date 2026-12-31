@@ -4,21 +4,29 @@
 
 ## Which host should we pilot?
 
-Pilot **WPF with WebView2** first if your testers use managed Windows machines. The Windows package is smaller and Windows can service WebView2 separately. Choose **Electron** if Linux or macOS participation matters at launch. Electron bundles Chromium, so the project must ship desktop updates for Chromium security fixes. The two versions share the same UI and connection rules. Maintain one production host after the comparison.
+For a Windows-only pilot, **WPF** has the fewest platform-specific components. **Avalonia** keeps the shell in .NET on Windows and Linux and relies on each operating system's web runtime. **Electron** provides a consistent Chromium renderer and a path to macOS. All three use the same Studio client, correlation algorithm and engine. Choose a production host after comparing the editions on the machines your team uses.
 
-| Decision | WPF · WebView2 | Electron |
-| --- | --- | --- |
-| Target | Windows x64 | Windows x64, Linux x64, macOS arm64 and x64 |
-| Distribution tested here | Windows package cross-built on Linux | Linux app launched and Windows package cross-built. macOS engine published for both architectures |
-| Browser | Installed Evergreen WebView2 | Bundled Chromium |
-| Isolation | InPrivate WebView2, restricted requests and navigation, host objects disabled | Sandboxed renderer, in-memory session, context isolation, no Node access in the page |
-| Release work remaining | Validate on Windows, sign and package for managed installation | Validate each target, sign Windows, sign and notarize macOS, plan Chromium updates |
+| Decision | WPF | Avalonia | Electron |
+| --- | --- | --- | --- |
+| Target | Windows x64 | Windows x64 and Linux x64 | Windows x64, Linux x64, macOS arm64 and x64 |
+| Browser | Evergreen WebView2 | Evergreen WebView2 on Windows, WebKitGTK 4.1 on Linux | Bundled Chromium |
+| Isolation | InPrivate profile, host objects disabled | InPrivate WebView2 or ephemeral, sandboxed WebKitGTK with a native request filter | Sandboxed renderer, in-memory session, context isolation, no Node access in the page |
+| Verification | Windows package cross-built | Linux app exercised under X11, Windows package cross-built | Linux app exercised, Windows package cross-built, macOS engine published for both architectures |
+| Release work | Test on Windows and sign | Test WebView2 on Windows, validate more Linux distributions, sign and package | Test each target, sign Windows, sign and notarize macOS, plan Chromium updates |
 
 For a fair comparison, use the same Windows machine, user, display scale and sample. Record time to a usable window on three cold launches, combined memory for the shell, renderer and engine, reader scrolling, keyboard focus, and whether the child process exits on close. Repeat the Microsoft flow only after the sandbox owner authorizes testing. No comparative runtime performance claim has been made.
 
+### Avalonia implementation
+
+The Avalonia 11 window owns startup, the status and zoom bar, error recovery and shutdown. A native child window hosts the existing React and Fluent UI workspace. Only the desktop shell and its controls use Avalonia XAML. The WebView2 host uses the Core API directly without WPF. The Linux host embeds a GTK 3 plug in the Avalonia X11 window and shares the GLib event loop.
+
+The Windows request interceptor and the Linux web process extension apply the per-launch header outside JavaScript. On Linux, only the dedicated extension directory is added as a read-only path to the WebKit sandbox. The filter rejects other authorities and redirects. The engine requires the private header, including on worker files. Desktop POSTs use same-origin mode and referrer policy so WebKit preserves the exact Origin on those calls. The hosted client keeps its existing request policy. Neither shell exposes an authentication bridge to the page.
+
+Keep the entire application directory, especially the native libraries, web extension and publisher file, protected against modification. The desktop package trusts code installed there. On Linux a current WebKitGTK 4.1 runtime, GTK 3, X11 or XWayland and working WebKit sandbox support are required. macOS and native Wayland support for this shell remain outside the evaluation.
+
 ## Sign in and choose a sandbox
 
-The publisher [configures one multitenant public client](PUBLISHER-SETUP.md) for both editions. The engine reads `Studio.Desktop.clientid` once at startup. The private `GET /desktop/options` response exposes the `accountSignIn` and `urlSignIn` flags. A missing or malformed file leaves advanced sign-in, connection strings with explicit IDs and offline samples available.
+The publisher [configures one multitenant public client](PUBLISHER-SETUP.md) for all three editions. The engine reads `Studio.Desktop.clientid` once at startup. The private `GET /desktop/options` response exposes the `accountSignIn` and `urlSignIn` flags. A missing or malformed file leaves advanced sign-in, connection strings with explicit IDs and offline samples available.
 
 1. **Sign in with Microsoft** sends only `{"mode":"signIn","approved":true}` to `POST /desktop/start`. MSAL opens the system browser for a work or school account using the Microsoft `organizations` authority.
 2. The native engine takes the concrete tenant from the validated sign-in result. It queries Dataverse Global Discovery and keeps only enabled commercial sandboxes matching that tenant. If none qualify, `no_sandboxes` prompts the user to check their account or target a guest directory by URL.
@@ -70,14 +78,15 @@ The desktop client parses the string locally. On approval with custom IDs it pos
 | Check | Result |
 | --- | --- |
 | Native tests | 40 identity, 47 engine and 19 Windows process and origin policy tests passed. Identity and Dataverse responses were simulated |
+| Avalonia | Both x64 packages built. Linux X11 exercised the application with WebKitGTK 2.52.6 and synthetic traces. Native extension checks cover 22 request and launch-input cases |
 | Electron tests | 3 policy tests and the Linux navigation, worker and shutdown smoke check passed |
 | Real desktop flow | Linux Electron exercised configured and unconfigured packages, simulated Microsoft sign-in without fields, empty and cancelled discovery, picker search, access denial and recovery, sign-out, URL entry and connection strings. The offline flow inspected a Sales UAT failure, navigated the diagnostic reader, switched to Service QA and disconnected |
 | Engine process | Local authorization, cache headers, paging, stale state and disconnect passed |
-| Web regression | 478 hosted .NET tests, 115 client unit tests including the desktop parser, and 100 browser tests passed |
+| Client | 116 unit tests passed, including the desktop parser and WebKit request settings. The hosted bundle built successfully |
 
 ### Live checks still pending
 
-Use two approved sandboxes, two authorized testers and a tester without trace-read privileges. Verify discovery, browser return after MFA, organization identity, known correlation counts, masked diagnostics, permission denial and switching account and environment during a pending read. Verify that the previous details and copied identifiers cannot be opened in the other sandbox. Compare each result with the source rows in Dataverse. Record only sanitized evidence. Repeat on Windows for both shells before choosing a default.
+Use two approved sandboxes, two authorized testers and a tester without trace-read privileges. Verify discovery, browser return after MFA, organization identity, known correlation counts, masked diagnostics, permission denial and switching account and environment during a pending read. Verify that the previous details and copied identifiers cannot be opened in the other sandbox. Compare each result with the source rows in Dataverse. Record only sanitized evidence. Repeat on Windows for all three shells before choosing a default.
 
 ## Build from a clean checkout
 
@@ -86,10 +95,18 @@ Use Node.js 24, npm and the .NET 10 SDK. Run from the repository root. Restore r
 ```sh
 npm ci --ignore-scripts --prefix hosted/client
 node desktop/build.mjs wpf win-x64 ../studio-wpf-win
+node desktop/build.mjs avalonia win-x64 ../studio-avalonia-win
 
 npm ci --prefix desktop/electron
 node desktop/build.mjs electron win-x64 ../studio-electron-win
 node desktop/build.mjs electron linux-x64 ../studio-electron-linux
+```
+
+For Linux Avalonia, compile the WebKitGTK host and web process extension on x64 Linux. The example uses Debian 13. The build helper invokes the native build script during packaging.
+
+```sh
+sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+node desktop/build.mjs avalonia linux-x64 ../studio-avalonia-linux
 ```
 
 For macOS, use a Mac with Xcode command line tools. Install both npm projects as above, then select the required target.
@@ -103,6 +120,7 @@ Add the path to the publisher file to enable Microsoft sign-in and the URL optio
 
 ```sh
 node desktop/build.mjs wpf win-x64 ../configured-wpf ../Studio.Desktop.clientid
+node desktop/build.mjs avalonia win-x64 ../configured-avalonia ../Studio.Desktop.clientid
 node desktop/build.mjs electron win-x64 ../configured-electron ../Studio.Desktop.clientid
 ```
 
@@ -118,7 +136,18 @@ npm --prefix desktop/electron test
 npm --prefix hosted/client test
 ```
 
-With a Linux desktop and the Linux build above, run the isolated shell fixture and the real desktop flow. The last command launches the development Electron shell against a local copy of the self-contained engine. Start with no existing `desktop/electron/engine` directory.
+For Avalonia on Linux, test the native filter and engine, then launch the packaged app. Follow the [sample investigation](START-HERE.md#compare-editions-in-five-minutes) and verify that resizing, keyboard input and Ctrl +/−/0 work inside the diagnostic reader. Close the window and confirm its engine exits. On Windows, repeat using `Studio.Avalonia.exe` and check tab navigation, focus, display scaling and removal of the temporary WebView2 profile.
+
+```sh
+testdir=$(mktemp -d)
+cc -std=c11 -Wall -Wextra -Werror -o "$testdir/filter-test" desktop/Studio.Avalonia/tests/StudioExtensionTests.c $(pkg-config --cflags --libs webkit2gtk-web-extension-4.1)
+"$testdir/filter-test"
+app=../studio-avalonia-linux/DataverseStudio-Avalonia-linux-x64
+node desktop/engine-check.mjs "$app/engine"
+"$app/Studio.Avalonia"
+```
+
+With a Linux desktop and the Linux Electron build above, run the isolated shell fixture and the real desktop flow. The last command launches the development Electron shell against a local copy of the self-contained engine. Start with no existing `desktop/electron/engine` directory.
 
 ```sh
 npm --prefix desktop/electron run smoke
@@ -133,7 +162,7 @@ The real desktop check exercises the sign-in form without submitting credentials
 
 | Symptom | Check |
 | --- | --- |
-| Shell cannot load the workspace | Extract the entire archive to a writable user folder, verify the engine files and check WebView2 on WPF. On Linux confirm Chromium sandbox support. |
+| Shell cannot load the workspace | Extract the entire archive to a writable user folder, verify the engine files and check WebView2 for WPF or Windows Avalonia. On Linux check the WebKitGTK prerequisites for Avalonia or Chromium sandbox support for Electron. |
 | Microsoft sign-in unavailable | See [publisher setup](PUBLISHER-SETUP.md). Restart after installing the public ID file. |
 | Microsoft cannot return to Studio | Have the publisher verify the registration, consent policy and desktop `http://localhost` redirect. Leave Studio open during browser sign-in. |
 | No eligible sandboxes | Verify the selected account, directory, sandbox type, delegated consent and discovery access. For guest access, use the sandbox URL to target the other directory. |

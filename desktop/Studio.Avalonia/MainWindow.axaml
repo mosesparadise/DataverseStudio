@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Studio.Desktop.MainWindow"
+        Title="Dataverse Studio · Avalonia" Icon="/Studio.ico" FontFamily="Segoe UI, Noto Sans, DejaVu Sans"
+        Width="1340" Height="880" MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="#F5F7F9">
+  <Grid RowDefinitions="*,Auto">
+    <Border Name="Splash" HorizontalAlignment="Center" VerticalAlignment="Center"
+            MaxWidth="480" Padding="32" CornerRadius="16" Background="White" BorderBrush="#DCE4E9" BorderThickness="1">
+      <StackPanel Spacing="14">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Border Width="36" Height="36" Background="#17252D" CornerRadius="8" Padding="6"><PathIcon Foreground="#83DBC6" Data="M4,10 L16,4 28,10 16,16 Z M4,14 L16,20 28,14 V18 L16,24 4,18 Z M4,22 L16,28 28,22 V25 L16,31 4,25 Z"/></Border>
+          <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="#182533" VerticalAlignment="Center">Dataverse Studio</TextBlock>
+        </StackPanel>
+        <TextBlock Name="Message" TextWrapping="Wrap" Foreground="#475F70" FontSize="15" LineHeight="23">
+          Starting Trace Explorer…
+        </TextBlock>
+        <ProgressBar Name="Progress" IsIndeterminate="True" Foreground="#066F62" Height="3" />
+        <Button Name="ExitButton" IsVisible="False" Click="Exit" Padding="20,8"
+                Background="#066F62" Foreground="White">Close</Button>
+      </StackPanel>
+    </Border>
+    <Grid Name="Workspace" />
+    <Border Grid.Row="1" Background="#17252D" Padding="14,3">
+      <DockPanel LastChildFill="False">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <PathIcon Width="16" Height="16" Foreground="#83DBC6"
+                    Data="M4,10 L16,4 28,10 16,16 Z M4,14 L16,20 28,14 V18 L16,24 4,18 Z M4,22 L16,28 28,22 V25 L16,31 4,25 Z"/>
+          <TextBlock Name="Edition" Foreground="#E4EDF1" VerticalAlignment="Center" FontSize="12" />
+        </StackPanel>
+        <StackPanel Name="ZoomBar" DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="False" Spacing="2">
+          <StackPanel.Styles>
+            <Style Selector="Button">
+              <Setter Property="Background" Value="Transparent" />
+              <Setter Property="Foreground" Value="White" />
+              <Setter Property="Padding" Value="6,0" />
+              <Setter Property="MinWidth" Value="32" />
+              <Setter Property="Height" Value="26" />
+              <Setter Property="HorizontalContentAlignment" Value="Center" />
+              <Setter Property="FontSize" Value="16" />
+            </Style>
+            <Style Selector="Button:pointerover /template/ ContentPresenter">
+              <Setter Property="Background" Value="#36505B" />
+              <Setter Property="Foreground" Value="White" />
+            </Style>
+          </StackPanel.Styles>
+          <Button Name="Smaller" AutomationProperties.Name="Zoom out" ToolTip.Tip="Zoom out (Ctrl -)" Click="ZoomOut">
+            <PathIcon Foreground="White" Width="10" Height="2" Data="M0,0 H10 V2 H0 Z" />
+          </Button>
+          <Button Name="Percent" FontSize="12" Width="58" AutomationProperties.Name="Reset zoom"
+                  ToolTip.Tip="Reset zoom (Ctrl 0)" Click="ZoomReset">100%</Button>
+          <Button Name="Larger" AutomationProperties.Name="Zoom in" ToolTip.Tip="Zoom in (Ctrl +)" Click="ZoomIn">
+            <PathIcon Foreground="White" Width="10" Height="10" Data="M4,0 H6 V4 H10 V6 H6 V10 H4 V6 H0 V4 H4 Z" />
+          </Button>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

@@ -44,7 +44,7 @@ internal sealed class EngineProcess : IAsyncDisposable
         var directory = Path.Combine(AppContext.BaseDirectory, "engine");
         process = Process.Start(new ProcessStartInfo
         {
-            FileName = Path.Combine(directory, "Studio.Engine.exe"),
+            FileName = Path.Combine(directory, OperatingSystem.IsWindows() ? "Studio.Engine.exe" : "Studio.Engine"),
             WorkingDirectory = directory,
             UseShellExecute = false,
             CreateNoWindow = true,

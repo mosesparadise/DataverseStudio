@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isDesktopGuid, parseDesktopConnection, sandboxOrigin } from '../src/desktopConnection.ts'
+import { desktopRequestOptions, isDesktopGuid, parseDesktopConnection, sandboxOrigin } from '../src/desktopConnection.ts'
+
+test('desktop POSTs preserve the WebKit origin without allowing external requests, redirects or caching', () => {
+  const signal = new AbortController().signal
+  const headers = { 'X-CSRF-Token': 'fixture' }
+  const post = { method: 'POST', body: '{}', signal, headers }
+  const policy = { mode: 'same-origin', redirect: 'error', cache: 'no-store' }
+  assert.deepEqual(desktopRequestOptions({ ...post, referrerPolicy: 'no-referrer', mode: 'cors', redirect: 'follow' }),
+    { ...post, ...policy, referrerPolicy: 'same-origin' })
+  assert.deepEqual(desktopRequestOptions({ signal }), { ...policy, signal, referrerPolicy: 'no-referrer' })
+})
 
 const origin = 'https://sales-uat.crm4.dynamics.com'
 const url = 'Url=' + origin

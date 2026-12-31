@@ -1,3 +1,13 @@
+// WebKit serializes Origin as "null" on same-origin POSTs with no-referrer.
+// Keep the exact Origin required by the private desktop engine. No referrer
+// may leave the engine's own origin, including on a redirect.
+export function desktopRequestOptions(options?: RequestInit): RequestInit {
+  return {
+    ...options, mode: 'same-origin', redirect: 'error', cache: 'no-store',
+    referrerPolicy: options?.method === 'POST' ? 'same-origin' : 'no-referrer'
+  }
+}
+
 export type DesktopConnection = {
   origin: string
   tenantId?: string

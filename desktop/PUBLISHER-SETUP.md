@@ -1,6 +1,6 @@
-# Enable Microsoft sign-in and sandbox discovery for both desktop apps
+# Enable Microsoft sign-in and sandbox discovery for the desktop apps
 
-**For the Studio publisher.** Include the public ID of one multitenant Studio desktop registration in both packages. If you already use that registration for URL sign-in, reuse the same `Studio.Desktop.clientid` file. Users sign in with Microsoft and choose a sandbox without supplying URLs or IDs. Customer organizations can require consent, assignment, verified publishers and MFA. Users still need permission to read Plug-in Trace Log.
+**For the Studio publisher.** Include the public ID of one multitenant Studio desktop registration in each package. If you already use that registration for URL sign-in, reuse the same `Studio.Desktop.clientid` file. Users sign in with Microsoft and choose a sandbox without supplying URLs or IDs. Customer organizations can require consent, assignment, verified publishers and MFA. Users still need permission to read Plug-in Trace Log.
 
 This proof of concept targets **commercial Microsoft cloud sandboxes**. It uses a system browser, authorization code with PKCE and an in-memory cache. It requires no Studio web server, client secret, certificate or installation in Dataverse. Microsoft’s [Dataverse quickstart](https://github.com/microsoft/PowerApps-Samples/blob/master/dataverse/webapi/CSharp-NETx/QuickStart/Program.cs) reserves its shared example registration for samples. Use a registration you control.
 
@@ -32,11 +32,13 @@ az ad sp create --id "$(cat Studio.Desktop.clientid)" --output none
 
 ## 2. Configure each package once
 
-Close Studio and extract each complete ZIP into its own directory. Put the same `Studio.Desktop.clientid` file **beside Studio.Engine.exe** in both Windows packages. These evaluation builds can be configured without recompiling.
+Close Studio and extract each complete archive into its own directory. Put the same `Studio.Desktop.clientid` file **beside Studio.Engine.exe** on Windows or **beside Studio.Engine** on Linux. These evaluation builds can be configured without recompiling.
 
 | Edition | File path within extracted folder |
 |---|---|
 | Windows WPF | `DataverseStudio-Windows\engine\Studio.Desktop.clientid` |
+| Windows Avalonia | `DataverseStudio-Avalonia-win-x64\engine\Studio.Desktop.clientid` |
+| Linux Avalonia | `DataverseStudio-Avalonia-linux-x64/engine/Studio.Desktop.clientid` |
 | Windows Electron | `DataverseStudio-win32-x64\resources\engine\Studio.Desktop.clientid` |
 | Linux Electron | `DataverseStudio-linux-x64/resources/engine/Studio.Desktop.clientid` |
 
@@ -47,7 +49,7 @@ Alternatively, when building from source, pass the file as the last argument to 
 1. Launch the app. Confirm **Sign in with Microsoft** is the primary action and no URL or ID fields are required. If the button is missing, check the file name, contents and folder and restart. Microsoft verifies the registration during live sign-in.
 2. Select **Sign in with Microsoft**. Check the application name, publisher and requested permissions in the system browser. Follow tenant policy if administrator approval is required. Some tenants restrict consent to [verified publishers](https://learn.microsoft.com/entra/identity-platform/publisher-verification-overview).
 3. Complete sign-in with an authorized work or school account. Check that the picker lists only enabled commercial sandboxes in the signed-in directory. Search by name or host. No trace data should load before **Connect**.
-4. Connect to a known sandbox and verify the account, organization and a known correlation in Trace Explorer. Repeat with a user who lacks trace-read access and confirm Studio refuses the connection. Verify that **Sign out** or **Disconnect** clears the previous account's environments. Repeat in both editions.
+4. Connect to a known sandbox and verify the account, organization and a known correlation in Trace Explorer. Repeat with a user who lacks trace-read access and confirm Studio refuses the connection. Verify that **Sign out** or **Disconnect** clears the previous account's environments. Repeat in each edition.
 5. For a guest sandbox in another directory, select **Use an environment URL** and enter its HTTPS root. Studio needs a matching resource and specific Microsoft directory in the Dataverse challenge. If a proxy strips that information, testers can use **Advanced sign-in** with an approved registration.
 
 The helper and sign-in flow were tested with synthetic responses. These unsigned evaluation builds still require native Windows, real Entra and Dataverse verification.

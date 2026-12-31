@@ -1,6 +1,6 @@
 # Dataverse Studio · Desktop evaluation
 
-Try both editions against the same offline case. The applications include the .NET runtime. You do not need a VPS, a hosted Studio instance, a Dataverse solution installation or a Microsoft account for the sample.
+Try all three editions against the same offline case. The applications include the .NET runtime. You do not need a VPS, a hosted Studio instance, a Dataverse solution installation or a Microsoft account for the sample.
 
 ## Open the app
 
@@ -9,19 +9,27 @@ Verify the SHA-256 digest against the supplied list and extract the **entire** a
 | Edition | Start here | Prerequisite |
 | --- | --- | --- |
 | Windows x64 · WPF | Open `DataverseStudio-Windows/Studio.Windows.exe` | Current [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download) |
+| Windows x64 · Avalonia | Open `DataverseStudio-Avalonia-win-x64/Studio.Avalonia.exe` | Current [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download) |
+| Linux x64 · Avalonia | Extract the tarball and run `./DataverseStudio-Avalonia-linux-x64/Studio.Avalonia` | X11 or XWayland, GTK 3, current WebKitGTK 4.1 and its process sandbox. Run as an ordinary user. |
 | Windows x64 · Electron | Open `DataverseStudio-win32-x64/DataverseStudio.exe` | Chromium is included |
 | Linux x64 · Electron | Extract the tarball and run `./DataverseStudio-linux-x64/DataverseStudio` | Graphical desktop with Chromium dependencies and sandbox support. Run as an ordinary user. |
 
 Keep the engine and resources beside the app. The shell starts and stops its own private local engine. Opening the engine executable by itself will not open Studio.
 
-## Compare the two editions in five minutes
+### Avalonia controls and setup
+
+The bottom bar identifies the browser and adjusts the whole workspace. Use **−** or **+** to change zoom and select the percentage to reset. The keyboard shortcuts are **Ctrl −**, **Ctrl +** and **Ctrl 0**. The waterfall has its own independent time scale.
+
+On Debian 13, install the runtime with `sudo apt install libwebkit2gtk-4.1-0 bubblewrap xdg-dbus-proxy` if needed. A desktop session with X11 support is required. Keep the `web-extensions` folder and both native libraries in place. If sandbox startup fails, check your distribution's WebKitGTK and user namespace support with IT. Leave sandboxing enabled.
+
+## Compare editions in five minutes
 
 1. Choose **Explore sample data**, then **Connect to Sales UAT**. The active connection should show Sales UAT.
 2. Open **Trace Explorer** and choose **Run sample trace**. Select **Warehouse.ValidateAllocation**.
 3. Check the four executions across three request IDs. The correlation spans **225 ms**. Compare the waterfall, tree and list, then return to the failing execution. Overlapping durations can add up to more than the elapsed span.
 4. Open **Trace messages** and look for `Requested units = 8`. Select **Expand**, then **Exception**. Check for `0x80040265`, search for `CheckQuantity`, and try **Next frame**. Press **Esc** to return.
 5. In **Environments**, choose **Connect to Service QA**. Run the sample again and select **Wingtip.IssueTicket**. Expect only two executions, even though this sample reuses the correlation ID. Sales UAT details must disappear.
-6. Choose **Disconnect**. Expect the original connection screen. Close the app and repeat in the other edition.
+6. Choose **Disconnect**. Expect the original connection screen. Close the app and repeat in another edition.
 
 ## Connect an approved sandbox
 
@@ -35,7 +43,7 @@ In a configured copy you need only a work or school account. You can skip the en
 
 If Studio finds no eligible sandboxes, check your account and sandbox access. Discovery covers one directory per session. For guest access in another directory, try **Use an environment URL**.
 
-If your copy shows a publisher setup message, obtain a configured package from the publisher. **Publishers** can follow [one-time setup](PUBLISHER-SETUP.md) for both editions. The offline sample and advanced options remain available in unconfigured copies.
+If your copy shows a publisher setup message, obtain a configured package from the publisher. **Publishers** can follow [one-time setup](PUBLISHER-SETUP.md) for all three editions. The offline sample and advanced options remain available in unconfigured copies.
 
 ### Quick connection with a string or URL
 
