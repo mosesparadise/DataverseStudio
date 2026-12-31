@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isDesktopGuid, parseDesktopConnection } from '../src/desktopConnection.ts'
+import { isDesktopGuid, parseDesktopConnection, sandboxOrigin } from '../src/desktopConnection.ts'
 
 const origin = 'https://sales-uat.crm4.dynamics.com'
 const url = 'Url=' + origin
@@ -53,6 +53,14 @@ test('a bare sandbox URL and a connection string use the same normalized destina
   rejected(url + ';RequireNewInstance=True;Require New Instance=True')
 })
 
+test('quick sign-in accepts only the sandbox root, never new settings or a connection string', () => {
+  assert.equal(sandboxOrigin('  ' + origin.toUpperCase() + '/ '), origin)
+  for (const input of ['', url, url + ';ClientId=' + clientId, origin + '?token=fixture-private',
+    origin + '#foo', origin + ';', origin + '/main.aspx', 'https://user@sales.crm4.dynamics.com']) {
+    assert.equal(sandboxOrigin(input), null)
+  }
+})
+
 test('desktop import validates raw commercial organization origins before normalization', () => {
   for (const host of ['a.crm.dynamics.com', 'a'.repeat(63) + '.crm21.dynamics.com']) {
     const target = 'https://' + host
@@ -66,7 +74,10 @@ test('desktop import validates raw commercial organization origins before normal
     origin + '/api/data/v9.2', origin + '/a/..', origin + '/%2e', origin + ':443', origin + ':8000/',
     origin + '\\', origin.replace('sales', 'sa\tles'), origin.replace('sales', 'sa\nles'),
     origin.replace('sales', 'sáles'), origin.replace('sales', 'K'), origin.replace('sales', 's%61les')
-  ]) rejected('URL=' + candidate)
+  ]) {
+    rejected('URL=' + candidate)
+    assert.equal(sandboxOrigin(candidate), null)
+  }
 })
 
 test('desktop import rejects duplicate options across aliases, including equal values', () => {

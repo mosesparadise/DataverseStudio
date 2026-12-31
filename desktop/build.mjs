@@ -1,13 +1,19 @@
 // Build from a clean checkout after npm ci in hosted/client (and desktop/electron for Electron).
-import { cpSync, existsSync, mkdirSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { resolve, join } from 'node:path'
 
-const [host, rid, destination] = process.argv.slice(2)
-if (!destination || !(host === 'wpf' && rid === 'win-x64' ||
+const [host, rid, destination, registration] = process.argv.slice(2)
+if (!destination || process.argv.length > 6 || !(host === 'wpf' && rid === 'win-x64' ||
     host === 'electron' && ['win-x64','linux-x64','osx-arm64','osx-x64'].includes(rid))) {
-  throw new Error('Usage: node desktop/build.mjs wpf|electron <rid> <new output folder>')
+  throw new Error('Usage: node desktop/build.mjs wpf|electron <rid> <new output folder> [Studio.Desktop.clientid]')
 }
+const publisherId = registration === undefined ? null : readFileSync(registration, 'utf8').trim()
+if (publisherId !== null && (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(publisherId) ||
+    publisherId === '00000000-0000-0000-0000-000000000000')) {
+  throw new Error('The publisher file must contain only a nonzero public application ID.')
+}
+if (!publisherId) console.warn('Building without publisher configuration. URL sign-in will be unavailable.')
 if (rid.startsWith('osx-') && process.platform !== 'darwin') {
   throw new Error('Build the macOS application on a Mac with Xcode command line tools.')
 }
@@ -32,6 +38,7 @@ function publish(project, path) {
 run(client, process.execPath, 'node_modules/typescript/bin/tsc', '--noEmit')
 run(client, process.execPath, 'node_modules/vite/bin/vite.js', 'build', '--mode', 'desktop', '--outDir', 'dist-desktop')
 publish('desktop/Studio.Engine', engine)
+if (publisherId) writeFileSync(join(engine, 'Studio.Desktop.clientid'), publisherId + '\n', { flag: 'wx' })
 if (host === 'wpf') {
   const folder = join(out, 'DataverseStudio-Windows')
   publish('desktop/Studio.Windows', folder)

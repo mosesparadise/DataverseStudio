@@ -22,8 +22,16 @@ try {
   const requests = []
   page.on('request', r => requests.push(new URL(r.url())))
   await expect(button('Explore sample data')).toBeVisible()
+  const { urlSignIn } = await page.evaluate(async () => (await fetch('/desktop/options')).json())
+  const environment = page.getByRole('textbox', { name: 'Environment URL' })
+  if (urlSignIn) {
+    await expect(environment).toBeVisible()
+  } else {
+    await expect(page.getByText(/URL sign-in needs a copy configured/)).toBeVisible()
+    await expect(button('Sign in with Microsoft')).toHaveCount(0)
+  }
   await image('home')
-  await click('Sign in with Microsoft')
+  await click('Advanced sign-in')
   await expect(page.getByText('Directory (tenant) ID', { exact: true })).toBeVisible()
   await page.getByRole('combobox').selectOption('manual')
   await image('settings')
@@ -44,6 +52,7 @@ try {
       window.desktopTest.copied = value
     }
     window.fetch = async (url, options) => {
+      if (url === '/desktop/options') return Response.json({ urlSignIn: true })
       if (window.desktopTest.connected && url === '/api/v1/session') {
         const organizationId = 'cccccccc-3333-4333-8333-123456789abc'
         const profileKey = 'org-' + organizationId.replaceAll('-', '')
@@ -63,11 +72,12 @@ try {
       }
       if (url !== '/desktop/start') return original(url, options)
       starts.push(JSON.parse(options.body))
-      if (starts.length === 3) {
+      if (starts.length === 4) return Response.json({ code: 'tenant_discovery_failed' }, { status: 403 })
+      if (starts.length === 3 || starts.length === 6 || starts.length === 7) {
         window.desktopTest.connected = true
         return new Response(null, { status: 204 })
       }
-      if (starts.length === 2) {
+      if (starts.length === 2 || starts.length === 5) {
         await new Promise((_, reject) => {
           options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true })
         })
@@ -135,9 +145,9 @@ try {
   assert.deepEqual(await submitted(), [request])
   await click('Back')
   await expect(string).toHaveValue(safeString)
-  await string.fill('Url=' + origin + ';OrgId=' + organizationId)
+  await string.fill('Url=' + origin + ';OrgId=' + organizationId + (urlSignIn ? ';TenantId=' + tenantId : ''))
   await click('Review connection')
-  await expect(tenant).toHaveValue('')
+  await expect(tenant).toHaveValue(urlSignIn ? tenantId : '')
   await expect(client).toHaveValue('')
   await expect(approve).not.toBeChecked()
   await tenant.fill(tenantId)
@@ -151,11 +161,11 @@ try {
   await click('Back')
   await click('Use a connection string')
   await expect(string).toHaveValue('')
-  await string.fill(origin)
+  await string.fill(urlSignIn ? 'Url=' + origin + ';ClientId=' + clientId : origin)
   await click('Review connection')
   await expect(page.getByText(origin, { exact: true })).toBeVisible()
   await expect(tenant).toHaveValue('')
-  await expect(client).toHaveValue('')
+  await expect(client).toHaveValue(urlSignIn ? clientId : '')
   await expect(button('Copy connection string')).toHaveCount(0)
   await tenant.fill(tenantId)
   await client.fill(clientId)
@@ -169,11 +179,72 @@ try {
   await click('Disconnect')
   await expect(button('Use a connection string')).toBeVisible()
   assert.deepEqual(await submitted(), [request, { ...request, organizationId }, request])
+  console.log('Passed connection string validation, review, approval, sanitized requests, rejection and cancellation.')
+
+  // The URL path never submits tenant or client settings. Simulate configured packages
+  // even when exercising the standalone, unconfigured engine distribution.
+  await expect(environment).toBeVisible()
+  await expect(tenant).toHaveCount(0)
+  await expect(client).toHaveCount(0)
+  await environment.evaluate(input => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'https://org.crm4.dynamics.com/?token=synthetic-private')
+    if (input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))) {
+      throw Error('URL field accepted a pasted token')
+    }
+  })
+  await expect(environment).toHaveValue('')
+  await expect(alert).toContainText('Paste only')
+  await environment.fill('https://sales-uat.crm4.dynamics.com.invalid')
+  await approve.check()
+  await click('Sign in with Microsoft')
+  await expect(alert).toContainText('HTTPS environment URL')
+  await expect(approve).not.toBeChecked()
+  await environment.fill('https://another.crm.dynamics.com')
+  await approve.check()
+  await environment.fill(origin.toUpperCase() + '/')
+  await expect(approve).not.toBeChecked()
+  await click('Sign in with Microsoft')
+  assert.equal((await submitted()).length, 3)
+  await approve.check()
+  await click('Sign in with Microsoft')
+  await expect(alert).toContainText('identify the Microsoft directory')
+  await expect(approve).not.toBeChecked()
+  const quick = { mode: 'url', approved: true, origin }
+  assert.deepEqual((await submitted()).at(-1), quick)
+  await image('directory-unavailable')
+  await approve.check()
+  await click('Sign in with Microsoft')
+  await click('Cancel')
+  await expect(alert).toContainText('Sign-in cancelled')
+  await environment.fill(origin + '/')
+  await approve.check()
+  await environment.blur()
+  await image('url-sign-in')
+  await click('Sign in with Microsoft')
+  await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Synthetic sandbox')
+  await click('Trace Explorer')
+  await expect(button('Search')).toBeVisible()
+  await click('Disconnect')
+  await expect(environment).toHaveValue('')
+  await click('Use a connection string')
+  await string.fill('Url=' + origin + ';OrgId=' + organizationId)
+  await click('Review connection')
+  await expect(tenant).toHaveCount(0)
+  await expect(client).toHaveCount(0)
+  await expect(button('Copy connection string')).toBeVisible()
+  await image('url-review')
+  await approve.check()
+  await click('Sign in and connect')
+  await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Synthetic sandbox')
+  await click('Disconnect')
+  await expect(environment).toBeVisible()
+  assert.deepEqual((await submitted()).slice(3), [quick, quick, quick, { ...quick, organizationId }])
   await page.evaluate(() => {
     window.desktopTest.restore()
     delete window.desktopTest
   })
-  console.log('Passed connection string validation, review, approval, sanitized requests, rejection and cancellation.')
+  console.log('Passed URL-only sign-in, no ID fields, changed destination, denial, cancel, success and organization pinning.')
   await click('Explore sample data')
   await click('Connect to Sales UAT')
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Sales UAT')

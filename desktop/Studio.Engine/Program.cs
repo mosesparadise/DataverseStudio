@@ -34,7 +34,8 @@ internal static class Program
         {
             UseCookies = false, AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5)
         }) { Timeout = Timeout.InfiniteTimeSpan };
-        using var studio = new DesktopSession(client, (tenant, appId) => new DesktopIdentity(tenant, appId));
+        using var studio = new DesktopSession(client, (tenant, appId) => new DesktopIdentity(tenant, appId),
+            ReadPublisherId(AppContext.BaseDirectory), SandboxTenant.ResolveAsync);
         var secret = RandomId();
         var origin = "";
         var root = Path.Combine(AppContext.BaseDirectory, "client");
@@ -92,5 +93,23 @@ internal static class Program
         await Task.Run(() => Console.OpenStandardInput().ReadByte());
         studio.Disconnect();
         await app.StopAsync(TimeSpan.FromSeconds(1));
+    }
+
+    // Publisher configuration is installed alongside the native engine. It is never
+    // selected by a web request, an environment URL or a discovery response.
+    internal static Guid ReadPublisherId(string directory)
+    {
+        try
+        {
+            using var file = File.OpenRead(Path.Combine(directory, "Studio.Desktop.clientid"));
+            if (file.Length is < 36 or > 64) return Guid.Empty;
+            using var reader = new StreamReader(file);
+            var id = reader.ReadToEnd().Trim();
+            return Guid.TryParseExact(id, "D", out var parsed) ? parsed : Guid.Empty;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Guid.Empty;
+        }
     }
 }

@@ -26,6 +26,13 @@ const keys = {
 type Key = keyof typeof keys
 const names = Object.keys(keys) as Key[]
 const commercial = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.crm[0-9]{0,2}\.dynamics\.com\/?$/i
+
+// Validate the text before a URL parser can discard ports, paths or embedded controls.
+export function sandboxOrigin(input: string): string | null {
+  const field = input.trim()
+  if (!commercial.test(field) || /^https:\/\/globaldisco\./i.test(field)) return null
+  return field.toLowerCase().replace(/\/$/, '')
+}
 const syntax = 'Use key=value pairs separated by semicolons. Check for empty values and unmatched quotes.'
 const credentials = 'Remove credentials, usernames and tokens. Studio uses interactive Microsoft sign-in.'
 const oauth = 'Use AuthType=OAuth for interactive Microsoft sign-in.'
@@ -64,12 +71,13 @@ export function parseDesktopConnection(raw: string): Parsed {
     const field = pair[1].trim().replace(/^(['"])(.*)\1$/, '$2')
     if (!field || /['"]/.test(field)) return fail(syntax)
     switch (key) {
-      case 'origin':
-        // Validate before URL normalization can drop a default port, a path or an embedded control.
-        if (!commercial.test(field) || /^https:\/\/globaldisco\./i.test(field))
+      case 'origin': {
+        const normalized = sandboxOrigin(field)
+        if (!normalized || field !== field.trim())
           return fail('Use the HTTPS organization root URL, for example https://yourorg.crm4.dynamics.com.')
-        value.origin = field.toLowerCase().replace(/\/$/, '')
+        value.origin = normalized
         break
+      }
       case 'tenantId':
       case 'clientId':
       case 'organizationId':

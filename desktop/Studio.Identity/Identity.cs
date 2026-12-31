@@ -21,7 +21,8 @@ public sealed class IdentityFailure(string code) : Exception("Studio identity ve
 {
     public string Code { get; } = code switch
     {
-        "cancelled" or "discovery_failed" or "profile_denied" => code,
+        "cancelled" or "discovery_failed" or "profile_denied" or "tenant_discovery_failed" or
+            "publisher_unavailable" => code,
         _ => "authentication_required"
     };
 }

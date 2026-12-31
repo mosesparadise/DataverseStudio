@@ -6,9 +6,8 @@ import {
 import { isDesktopGuid, parseDesktopConnection, type DesktopConnection } from './desktopConnection.ts'
 
 type ConnectionRequest = {
-  mode: 'connectionString', approved: true, origin: string,
-  tenantId: string, clientId: string, organizationId?: string
-}
+  approved: true, origin: string, organizationId?: string
+} & ({ mode: 'url' } | { mode: 'connectionString', tenantId: string, clientId: string })
 
 type Props = {
   onBack: () => void
@@ -16,6 +15,7 @@ type Props = {
   onConnect: (request: ConnectionRequest) => void
   onCancel: () => void
   waiting: boolean
+  urlSignIn: boolean
   error: string | null
 }
 
@@ -51,7 +51,7 @@ function CopySettings({ value }: { value: string }) {
   </div>
 }
 
-export function ConnectionStringForm({ onBack, onChange, onConnect, onCancel, waiting, error }: Props) {
+export function ConnectionStringForm({ onBack, onChange, onConnect, onCancel, waiting, error, urlSignIn }: Props) {
   const [review, setReview] = useState<DesktopConnection | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [initial, setInitial] = useState('')
@@ -91,7 +91,9 @@ export function ConnectionStringForm({ onBack, onChange, onConnect, onCancel, wa
   const clientId = review?.clientId ?? ''
   const validTenant = isDesktopGuid(tenantId)
   const validClient = isDesktopGuid(clientId)
-  const reusable = review && validTenant && validClient ? format(review) : null
+  // Explicit IDs always stay in advanced mode, even if the user edits or clears them.
+  const quick = urlSignIn && review?.tenantId === undefined && review?.clientId === undefined
+  const reusable = review && (quick || (validTenant && validClient)) ? format(review) : null
 
   function back() {
     reset()
@@ -104,13 +106,13 @@ export function ConnectionStringForm({ onBack, onChange, onConnect, onCancel, wa
   function connect(event: FormEvent) {
     event.preventDefault()
     if (waiting || !review || !approved) return
-    if (!validTenant || !validClient) {
+    if (!quick && (!validTenant || !validClient)) {
       setMessage('Enter the tenant and client IDs as nonzero GUIDs, including hyphens.')
       return
     }
     onConnect({
-      mode: 'connectionString', approved: true, origin: review.origin,
-      tenantId, clientId,
+      approved: true, origin: review.origin,
+      ...(quick ? { mode: 'url' as const } : { mode: 'connectionString' as const, tenantId, clientId }),
       ...(review.organizationId ? { organizationId: review.organizationId } : {})
     })
   }
@@ -124,7 +126,8 @@ export function ConnectionStringForm({ onBack, onChange, onConnect, onCancel, wa
       </div>
       {!review ? <form key="paste" onSubmit={read} autoComplete="off">
         <h1 id="desktop-title">Use a connection string</h1>
-        <p>Paste an OAuth connection string or just the sandbox URL. You can fill in missing IDs on the next screen.</p>
+        <p>Paste an OAuth connection string or just the sandbox URL. {urlSignIn
+          ? 'Leave both IDs out to sign in through Studio.' : 'You can fill in missing IDs on the next screen.'}</p>
         <fieldset>
           <div className="dp-topline">
             <label htmlFor="dp-string">Connection string</label>
@@ -155,7 +158,8 @@ export function ConnectionStringForm({ onBack, onChange, onConnect, onCancel, wa
         </fieldset>
       </form> : <form key="review" onSubmit={connect} autoComplete="off">
         <h1 id="desktop-title" ref={focusHeading} tabIndex={-1}>Review connection</h1>
-        <p>Verify the URL and IDs against your sandbox and approved Entra app registration. Microsoft sign-in opens in your browser.</p>
+        <p>{quick ? 'Check your sandbox URL. Studio finds the Microsoft directory automatically.' :
+          'Verify the URL and IDs against your sandbox and approved Entra app registration.'} Microsoft sign-in opens in your browser.</p>
         <fieldset disabled={waiting}>
           <div className="dp-target">
             <Database20Regular />
@@ -164,14 +168,14 @@ export function ConnectionStringForm({ onBack, onChange, onConnect, onCancel, wa
                 'Studio will look up the organization ID during sign-in.'}</p>
             </div>
           </div>
-          <label>Directory (tenant) ID
+          {!quick && <><label>Directory (tenant) ID
             <input required value={review.tenantId ?? ''} spellCheck={false} placeholder="Tenant GUID"
               onChange={e => { reset(); setReview({ ...review, tenantId: e.target.value.trim() }) }} />
           </label>
           <label>Application (client) ID
             <input required value={review.clientId ?? ''} spellCheck={false} placeholder="Public client GUID"
               onChange={e => { reset(); setReview({ ...review, clientId: e.target.value.trim() }) }} />
-          </label>
+          </label></>}
           {reusable ? <CopySettings key={reusable} value={reusable} /> :
             <p>Find both IDs in Microsoft Entra under App registrations → your desktop app → Overview.</p>}
           <label className="dp-approve">

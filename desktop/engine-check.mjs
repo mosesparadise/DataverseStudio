@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { resolve } from 'node:path'
+import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 
 if (!process.argv[2]) throw new Error('Supply the published engine directory')
@@ -22,7 +23,7 @@ try {
   const call = (path, fields, body) => fetch(origin + path, {
     headers: fields, method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined
   })
-  for (const path of ['/', '/api/v1/session']) {
+  for (const path of ['/', '/api/v1/session', '/desktop/options']) {
     assert.equal((await call(path, {})).status, 403)
     assert.equal((await call(path, { ...native, 'X-Forwarded-Host': 'test.invalid' })).status, 403)
   }
@@ -35,6 +36,14 @@ try {
   assert.equal(home.headers.get('cache-control'), 'no-store')
   assert(!(await home.text()).includes(secret))
   assert.equal((await call('/api/v1/session', native)).status, 401)
+  const configured = existsSync(resolve(dir, 'Studio.Desktop.clientid'))
+  assert.deepEqual(await (await call('/desktop/options', native)).json(), { urlSignIn: configured })
+  const quick = { mode: 'url', origin: 'https://sales-uat.crm4.dynamics.com', approved: true }
+  if (!configured) {
+    const result = await call('/desktop/start', headers, quick)
+    assert.equal(result.status, 403)
+    assert.equal((await result.json()).code, 'publisher_unavailable')
+  }
   const target = {
     mode: 'connectionString', origin: 'https://sales-uat.crm4.dynamics.com',
     tenantId: 'aaaaaaaa-1111-4111-8111-123456789abc',
@@ -42,6 +51,10 @@ try {
   }
   // Invalid requests must stop before Microsoft sign-in. The raw string is never part of the wire format.
   for (const [body, status] of [
+    [{ ...quick, approved: false }, 400],
+    [{ ...quick, clientId: target.clientId }, 400],
+    [{ ...quick, tenantId: target.tenantId }, 400],
+    [{ ...quick, origin: 'https://example.invalid/' }, 403],
     [target, 400],
     [{ ...target, approved: true, connectionString: 'Password=fixture-private' }, 400],
     [{ ...target, approved: true, organizationId: null }, 400],

@@ -27,26 +27,33 @@ Keep the engine and resources beside the app. The shell starts and stops its own
 
 Live Microsoft sign-in and Dataverse access still need verification. The sample is the tested starting point.
 
-1. In Microsoft Entra, register a single-tenant application for your organization. In **Authentication**, add **Mobile and desktop applications** and register `http://localhost`. Under **API permissions**, add **Dynamics CRM** → **Delegated permissions** → `user_impersonation`. Follow your organization's consent and assignment policy. No secret or certificate is needed.
-2. Use an authorized sandbox user with Dataverse access and Read privilege on Plug-in Trace Log. Arrange a recent test execution with tracing enabled in that sandbox. Studio never changes tracing settings.
+1. Paste your sandbox **Environment URL** on the Studio home screen, for example `https://contoso.crm4.dynamics.com`. Use the HTTPS root without a page path, query or fragment.
+2. Confirm that you have permission to read plug-in traces. Select **Sign in with Microsoft**. Sign in with your work or school account in the browser and complete any MFA or consent prompts. If your organization requires approval, contact its administrator.
+3. Studio determines the directory, matches the sandbox to your account, checks its organization ID and verifies trace-read access. You need no app registration of your own and no IDs in a configured copy.
+4. Open **Trace Explorer** and look for a known correlation ID. Your account needs Read access to Plug-in Trace Log and a recent traced execution. Studio never changes tracing settings. Disconnect before switching tenants.
+
+If your copy shows a publisher setup message, obtain a configured package from the publisher. **Publishers** can follow [one-time setup](PUBLISHER-SETUP.md) for both editions. The offline sample and advanced options remain available in unconfigured copies.
 
 ### Quick connection with a string or URL
 
-1. Choose **Use a connection string**. Paste your sandbox root URL, such as `https://contoso.crm4.dynamics.com`, or paste the following example after replacing the URL and both GUIDs with your own.
+Select **Use a connection string** and paste a URL or this form with your actual sandbox.
 
-   ```text
-   AuthType=OAuth;Url=https://contoso.crm4.dynamics.com;TenantId=<tenant-guid>;ClientId=<client-guid>;
-   ```
+```text
+AuthType=OAuth;Url=https://contoso.crm4.dynamics.com;
+```
 
-2. Choose **Review connection**. Check the displayed destination. Fill in any missing IDs from **Microsoft Entra → App registrations → your desktop app → Overview**. Studio looks up the organization ID automatically. If you supply `OrganizationId`, it must match the discovered organization.
-3. Optionally choose **Copy connection string** to reuse the URL and IDs later. Keep these details private. Studio does not save the string. Copying places the normalized settings on your device clipboard.
-4. Confirm your authorization, choose **Sign in and connect**, and complete Microsoft sign-in in your browser. Studio checks the sandbox and trace-read permission before opening the connection.
-5. Open **Trace Explorer** and search for the known correlation ID. Disconnect before changing tenants. The system browser may keep its own Microsoft session after Studio closes.
+Choose **Review connection**. In a configured copy, Studio handles both IDs. If you paste an explicit tenant or client ID, Studio keeps the custom registration and asks for the other ID. Unconfigured packages also require both IDs here.
 
-Use delegated OAuth only. Leave out usernames, passwords, tokens, certificates and client secrets. The app checks the format locally, so you can try **Review connection** without signing in. Live diagnostic text remains masked.
+```text
+AuthType=OAuth;Url=https://contoso.crm4.dynamics.com;TenantId=<tenant-guid>;ClientId=<client-guid>;
+```
+
+Optionally supply an `OrganizationId` to require that exact discovered organization. Choose **Copy connection string** for later reuse. Studio does not save the string. Confirm access and select **Sign in and connect**.
+
+Use delegated OAuth only. Leave out usernames, passwords, tokens, certificates and client secrets. Studio checks the format locally. The system browser may retain its own Microsoft session after disconnect.
 
 ### Other ways to connect
 
-Choose **Sign in with Microsoft** and enter the directory and application IDs. **Discover my sandboxes** lets you choose among accessible environments. **Enter a sandbox URL** asks for an organization root URL and organization GUID. The Power Platform environment ID is a different identifier. All three paths require a matching sandbox in Microsoft discovery.
+Choose **Advanced sign-in** for an approved custom desktop registration. Enter the directory and application IDs. **Discover my sandboxes** lists accessible environments. **Enter a sandbox URL** asks for a root URL and organization GUID. The Power Platform environment ID is a different identifier. All live paths require Microsoft discovery, the desktop `http://localhost` redirect and Dynamics CRM delegated `user_impersonation`.
 
-This evaluation supports commercial-cloud sandboxes. Production environments, live unmasking and diagnostic export are outside its scope. See the desktop guide in the source archive for architecture, test commands and verification limits.
+This evaluation supports commercial-cloud sandboxes. Live diagnostic text stays masked. Production environments, live unmasking and diagnostic export are outside its scope.

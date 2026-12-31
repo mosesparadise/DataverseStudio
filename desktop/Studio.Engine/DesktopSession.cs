@@ -7,7 +7,8 @@ namespace Studio.Web;
 
 // Invalidate the former generation and cancel its pending operations before
 // acquiring credentials for any new account or organization.
-internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDesktopIdentity> createIdentity) : IDisposable
+internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDesktopIdentity> createIdentity,
+    Guid publisherId, Func<Uri, CancellationToken, Task<Guid>> resolveTenant) : IDisposable
 {
     private readonly SemaphoreSlim changes = new(1, 1);
     private readonly SavedViews views = new();
@@ -20,7 +21,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
     };
 
     // The desktop form sends approved fields only. No raw connection string is accepted.
-    private sealed record Setup(string Mode, Guid TenantId = default, Guid ClientId = default,
+    private sealed record Setup(string Mode, JsonElement TenantId = default, JsonElement ClientId = default,
         string? Origin = null, JsonElement OrganizationId = default, bool Approved = false);
     private sealed record Choice(string ProfileKey);
 
@@ -51,33 +52,52 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
         return null;
     }
 
+    // Only omitted IDs may be resolved automatically. Reject explicit nulls and malformed IDs.
+    private static Guid? ReadId(JsonElement field) => field.ValueKind switch
+    {
+        JsonValueKind.Undefined => null,
+        JsonValueKind.String when field.TryGetGuid(out var id) => id,
+        _ => throw new QueryException()
+    };
+
     private async Task<Scope> Start(Setup setup, CancellationToken token)
     {
-        // Only an omitted ID may be resolved from the URL. Reject explicit nulls and malformed IDs.
-        Guid? organizationId = setup.OrganizationId.ValueKind switch
-        {
-            JsonValueKind.Undefined => null,
-            JsonValueKind.String when setup.OrganizationId.TryGetGuid(out var id) => id,
-            _ => throw new QueryException()
-        };
+        var organizationId = ReadId(setup.OrganizationId);
+        var requestedTenant = ReadId(setup.TenantId);
+        var requestedClient = ReadId(setup.ClientId);
         if (setup.Mode == "sample") return new(DirectoryState.Samples(), null);
-        if (!setup.Approved || setup.TenantId == Guid.Empty || setup.ClientId == Guid.Empty)
-            throw new QueryException();
+        if (!setup.Approved) throw new QueryException();
         Uri? origin = setup.Mode switch
         {
             "discover" => null,
-            "manual" or "connectionString" when setup.Origin != null => Sandbox.ParseOrigin(setup.Origin),
+            "manual" or "connectionString" or "url" when setup.Origin != null => Sandbox.ParseOrigin(setup.Origin),
             _ => throw new QueryException()
         };
         if (origin != null && (organizationId == Guid.Empty || (setup.Mode == "manual" && organizationId == null)))
             throw new IdentityFailure("profile_denied");
-        var identity = createIdentity(setup.TenantId, setup.ClientId);
+        Guid tenant, app;
+        if (setup.Mode == "url")
+        {
+            if (requestedTenant.HasValue || requestedClient.HasValue) throw new QueryException();
+            if (publisherId == Guid.Empty) throw new IdentityFailure("publisher_unavailable");
+            app = publisherId;
+            tenant = await resolveTenant(origin!, token);
+            token.ThrowIfCancellationRequested();
+            if (tenant == Guid.Empty) throw new IdentityFailure("tenant_discovery_failed");
+        }
+        else
+        {
+            tenant = requestedTenant.GetValueOrDefault();
+            app = requestedClient.GetValueOrDefault();
+            if (tenant == Guid.Empty || app == Guid.Empty) throw new QueryException();
+        }
+        var identity = createIdentity(tenant, app);
         var options = await identity.DiscoverAsync(token);
         if (options.Count == 0) throw new IdentityFailure("discovery_failed");
         if (origin == null)
-            return new(DirectoryState.Live(setup.TenantId, setup.ClientId, identity, true, options), null);
+            return new(DirectoryState.Live(tenant, app, identity, true, options), null);
         var pinned = ResolveSandbox(options, origin, organizationId);
-        var directory = DirectoryState.Live(setup.TenantId, setup.ClientId, identity, false, [pinned]);
+        var directory = DirectoryState.Live(tenant, app, identity, false, [pinned]);
         return await Activate(directory, directory.Environments.Keys.Single(), false, token);
     }
 
@@ -164,6 +184,8 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
         var path = req.Path.Value!;
         try
         {
+            if (req.Method == "GET" && path == "/desktop/options")
+                return Results.Json(new { urlSignIn = publisherId != Guid.Empty });
             if (req.Method == "POST" && path == "/desktop/start")
                 return scope != null ? Error(409, "stale_generation") : await Change(ctx, null, path);
             if (scope == null) return Error(401, "authentication_required");

@@ -48,8 +48,7 @@ internal static class GlobalDiscovery
             HashSet<Uri> origins = [];
             foreach (var row in rows.EnumerateArray())
             {
-                // Microsoft.Xrm.Sdk.OrganizationType.CustomerTest = 5, OrganizationState.Enabled = 0.
-                if (row.ValueKind != JsonValueKind.Object || !Number(row, "OrganizationType", 5) ||
+                if (row.ValueKind != JsonValueKind.Object || !IsSandbox(row) ||
                     !Number(row, "State", 0) || Id(row, "TenantId") != tenantId) continue;
                 Sandbox sandbox;
                 try { sandbox = Sandbox.Manual(Text(row, "FriendlyName"), Text(row, "Url"), Id(row, "Id")); }
@@ -67,6 +66,11 @@ internal static class GlobalDiscovery
             throw new IdentityFailure("discovery_failed");
         }
     }
+
+    // Microsoft's REST sample uses an integer and the SDK model uses a string.
+    // Both must denote exactly OrganizationType.CustomerTest (5).
+    private static bool IsSandbox(JsonElement row) =>
+        Number(row, "OrganizationType", 5) || Text(row, "OrganizationType") is "5" or "CustomerTest";
 
     private static bool Number(JsonElement row, string key, int expected) =>
         row.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Number &&

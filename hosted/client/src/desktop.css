@@ -1,4 +1,17 @@
-.dp-actions { display: grid; gap: 10px; margin-top: 26px; }
+.dp-quick { display: grid; gap: 14px; }
+.ds-copy .dp-quick p { margin: 10px 0 6px; font-size: 14px; }
+.dp-quick label[for] { margin-bottom: -8px; font-weight: 600; }
+.dp-quick .ds-notice { margin-top: 0; }
+.ds-copy .dp-quick .fui-Button { margin: 0; }
+.ds-copy .dp-quick button[type="submit"] { min-height: 42px; font-size: 14px; }
+.dp-setup { margin-top: 20px; background: var(--wash); padding: 14px; border-radius: 8px; }
+.dp-actions { display: grid; gap: 12px; margin-top: 8px; }
+.dp-alternatives { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-inline: -6px; }
+.ds-shell .dp-actions .dp-alternatives .fui-Button { font-size: 13px; min-height: 36px; padding: 4px 6px; color: var(--teal); }
+@media (max-height: 750px) {
+  .ds-landing:has(.dp-actions) { padding-block: 14px; }
+  .ds-welcome:has(.dp-actions) .ds-copy { padding-block: 24px; }
+}
 .ds-shell .dp-actions .fui-Button { min-height: 42px; margin: 0; font-size: 14px; }
 .dp-icon { display: flex; background: #fff; padding: 2px; margin-right: 8px; border-radius: 2px; }
 .ds-copy .dp-hint, .dp-pending { display: flex; align-items: center; gap: 8px; font-size: 12px; }
@@ -9,12 +22,12 @@
 .dp-settings h1 { margin: 14px 0 8px; }
 .dp-settings fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; display: grid; gap: 14px; }
 .dp-settings label { display: grid; gap: 5px; font-weight: 600; }
-.dp-settings input:not([type=checkbox]), .dp-settings select {
+.dp-quick input:not([type=checkbox]), .dp-settings input:not([type=checkbox]), .dp-settings select {
   width: 100%; background: white; color: #182533; padding: 9px 10px; border: 1px solid #98adbb;
   font: inherit; font-weight: normal; border-radius: 6px;
 }
-.dp-settings :is(input,select):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
-.dp-settings label.dp-approve { display: flex; gap: 10px; align-items: flex-start; font-weight: normal; }
+.dp-quick input:focus-visible, .dp-settings :is(input,select):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.dp-quick .dp-approve, .dp-settings label.dp-approve { display: flex; gap: 10px; align-items: flex-start; font-weight: normal; }
 .dp-approve input { width: 16px; height: 16px; margin: 2px; accent-color: var(--teal); flex-shrink: 0; }
 .dp-settings button[type=submit] { min-height: 40px; }
 .dp-pending { margin-top: 12px; }

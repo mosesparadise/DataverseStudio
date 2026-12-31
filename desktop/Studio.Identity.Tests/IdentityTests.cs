@@ -108,18 +108,35 @@ public sealed class IdentityTests
         Assert.Empty(flow.Scopes);
     }
 
-    private static string Row(int type = 5, int state = 0, Guid? tenant = null, string origin = Url,
+    private static string Row(object? type = null, int state = 0, Guid? tenant = null, string origin = Url,
         Guid? organizationId = null) => JsonSerializer.Serialize(new
         {
             Url = origin,
             FriendlyName = "Test",
             TenantId = tenant ?? Tenant,
             Id = organizationId ?? Organization,
-            OrganizationType = type,
+            OrganizationType = type ?? 5,
             State = state,
             EnvironmentId = Guid.NewGuid(),
             ApiUrl = "https://other.invalid"
         });
+
+    [Fact]
+    public async Task Discovery_accepts_only_the_exact_sandbox_enum_in_sdk_string_fields()
+    {
+        foreach (var kind in new[] { "5", "CustomerTest" })
+        {
+            var body = JsonSerializer.Serialize(new
+            {
+                value = new[] { kind, "Customer", "0", "Production", "Developer", "Trial", "5,0", "05" }
+                    .Select(t => JsonSerializer.Deserialize<JsonElement>(Row(t)))
+                    .Append(JsonSerializer.Deserialize<JsonElement>(Row(kind, state: 1)))
+            });
+            using var client = new HttpClient(new Discovery(body));
+            var identity = new DesktopIdentity(Tenant, new Tokens(), client);
+            Assert.Equal(Target, Assert.Single(await identity.DiscoverAsync(default)));
+        }
+    }
 
     [Fact]
     public async Task Discovery_filters_organizations_and_pins_the_account_on_connection()

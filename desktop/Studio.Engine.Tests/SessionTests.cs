@@ -23,6 +23,7 @@ public sealed class SessionTests : IDisposable
         mode = "manual", tenantId = Tenant, clientId = ClientId, approved = true, origin = Origin, organizationId = Org
     };
     private static readonly object Discover = new { mode = "discover", tenantId = Tenant, clientId = ClientId, approved = true };
+    private static readonly object UrlOnly = new { mode = "url", approved = true, origin = Origin.ToUpperInvariant() + "/" };
     private static readonly object Search = new { kind = "traceLogId", id = Id };
 
     private static Dictionary<string, object?> Connection() => new()
@@ -98,7 +99,8 @@ public sealed class SessionTests : IDisposable
     private readonly HttpClient http;
     private readonly DesktopSession engine;
     private string? generation, csrf;
-    private int logins;
+    private int logins, probes;
+    private Guid resolvedTenant = Tenant;
 
     public SessionTests()
     {
@@ -109,6 +111,12 @@ public sealed class SessionTests : IDisposable
             Assert.Equal(ClientId, client);
             logins++;
             return login;
+        }, ClientId, (origin, token) =>
+        {
+            Assert.Equal(Target.Origin, origin);
+            token.ThrowIfCancellationRequested();
+            probes++;
+            return Task.FromResult(resolvedTenant);
         });
     }
 
@@ -123,8 +131,8 @@ public sealed class SessionTests : IDisposable
     {
         var context = new DefaultHttpContext { RequestServices = services };
         var request = context.Request;
-        request.Path = route == "start" ? "/desktop/start" : "/api/v1/" + route;
-        request.Method = route == "session" ? "GET" : "POST";
+        request.Path = route is "start" or "options" ? "/desktop/" + route : "/api/v1/" + route;
+        request.Method = route is "session" or "options" ? "GET" : "POST";
         if (body != null)
         {
             request.ContentType = "application/json";
@@ -151,6 +159,83 @@ public sealed class SessionTests : IDisposable
             csrf = context.Response.Headers["X-CSRF-Token"];
         }
         return reply;
+    }
+
+    [Fact]
+    public async Task Url_uses_publisher_and_resolved_directory_pins_one_sandbox_and_rechecks_on_switch()
+    {
+        var options = await Send("options");
+        Assert.True(Assert.Single(options.EnumerateObject()).Value.GetBoolean());
+        login.Options = [Other, Target];
+        await Send("start", UrlOnly, 204);
+        Assert.Equal(1, probes);
+        Assert.Equal(1, logins);
+        Assert.EndsWith("/WhoAmI", wire.Reads[0]);
+        Assert.Contains("plugintracelogs", wire.Reads[1]);
+        var session = await Send("session");
+        var profile = Assert.Single(session.GetProperty("profiles").EnumerateArray());
+        Assert.Equal(Target.Name, profile.GetProperty("label").GetString());
+        Assert.Equal(Org, session.GetProperty("activeScope").GetProperty("organizationId").GetGuid());
+        Assert.False(session.GetProperty("capabilities").GetProperty("revealOriginal").GetBoolean());
+        login.Options = [Target with { OrganizationId = Guid.NewGuid() }];
+        await Send("connections", new { profileKey = profile.GetProperty("profileKey").GetString() }, 403);
+        Assert.Equal(1, probes);
+        Assert.Equal(2, logins);
+        await Send("session", expected: 401);
+    }
+
+    [Theory]
+    [InlineData("tenantId", "aaaaaaaa-1111-4111-8111-123456789abc", 400)]
+    [InlineData("clientId", "bbbbbbbb-2222-4222-8222-123456789abc", 400)]
+    [InlineData("clientId", "00000000-0000-0000-0000-000000000000", 400)]
+    [InlineData("clientId", null, 400)]
+    [InlineData("organizationId", null, 400)]
+    [InlineData("authority", "https://malformed.invalid", 400)]
+    [InlineData("accessToken", Secret, 400)]
+    [InlineData("origin", "https://test.crm4.dynamics.com:443/", 403)]
+    [InlineData("origin", "https://test.crm4.dynamics.com/?token=" + Secret, 403)]
+    [InlineData("origin", null, 400)]
+    public async Task Url_rejects_overrides_and_invalid_requests_before_any_probe(string key, string? value, int status)
+    {
+        var body = new Dictionary<string, object?> { ["mode"] = "url", ["origin"] = Origin, ["approved"] = true };
+        body[key] = value;
+        await Send("start", body, status);
+        Assert.Equal(0, probes);
+        Assert.Equal(0, logins);
+        Assert.Empty(wire.Reads);
+    }
+
+    [Fact]
+    public async Task Url_requires_permission_and_an_unambiguous_tenant_before_opening_the_browser()
+    {
+        await Send("start", new { mode = "url", origin = Origin }, 400);
+        Assert.Equal(0, probes);
+        resolvedTenant = Guid.Empty;
+        var error = await Send("start", UrlOnly, 403);
+        Assert.Equal("tenant_discovery_failed", error.GetProperty("code").GetString());
+        Assert.Equal(1, probes);
+        Assert.Equal(0, logins);
+        Assert.Empty(wire.Reads);
+        await Send("session", expected: 401);
+    }
+
+    [Fact]
+    public async Task Url_stops_on_ambiguous_discovery_supplied_org_mismatch_verification_failure_or_denied_read()
+    {
+        login.Options = [Target, Other with { Origin = Target.Origin }];
+        await Send("start", UrlOnly, 403);
+        login.Options = [Target];
+        await Send("start", new { mode = "url", approved = true, origin = Origin, organizationId = Other.OrganizationId }, 403);
+        Assert.Empty(login.Connections);
+        Assert.Empty(wire.Reads);
+        wire.Expected = Guid.NewGuid();
+        await Send("start", UrlOnly, 403);
+        Assert.Single(wire.Reads);
+        wire.Expected = Org;
+        wire.Denied = true;
+        var result = await Send("start", UrlOnly, 403);
+        Assert.Equal("trace_access_revoked", result.GetProperty("code").GetString());
+        await Send("session", expected: 401);
     }
 
     [Fact]
