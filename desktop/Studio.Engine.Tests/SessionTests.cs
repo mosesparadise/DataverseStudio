@@ -16,6 +16,8 @@ public sealed class SessionTests : IDisposable
     private const string Origin = "https://test.crm4.dynamics.com";
     private static readonly Guid Org = Guid.NewGuid(), Tenant = Guid.NewGuid(), ClientId = Guid.NewGuid();
     private static readonly Guid Id = Guid.NewGuid(), Correlation = Guid.NewGuid();
+    private static readonly Sandbox Target = Sandbox.Manual("Example", Origin, Org);
+    private static readonly Sandbox Other = Sandbox.Manual("Other", "https://other.crm.dynamics.com", Guid.NewGuid());
     private static readonly object Manual = new
     {
         mode = "manual", tenantId = Tenant, clientId = ClientId, approved = true, origin = Origin, organizationId = Org
@@ -23,18 +25,26 @@ public sealed class SessionTests : IDisposable
     private static readonly object Discover = new { mode = "discover", tenantId = Tenant, clientId = ClientId, approved = true };
     private static readonly object Search = new { kind = "traceLogId", id = Id };
 
+    private static Dictionary<string, object?> Connection() => new()
+    {
+        ["mode"] = "connectionString", ["tenantId"] = Tenant, ["clientId"] = ClientId,
+        ["origin"] = Origin, ["approved"] = true
+    };
+
     private sealed class Login : IDesktopIdentity
     {
         public Account? Current { get; private set; }
-        public bool Empty;
+        public IReadOnlyList<Sandbox> Options = [Target];
+        public List<Sandbox> Connections { get; } = [];
         public bool Cancel;
         public Task<IReadOnlyList<Sandbox>> DiscoverAsync(CancellationToken token)
         {
             Current = new Account("Demo", Guid.NewGuid());
-            return Task.FromResult<IReadOnlyList<Sandbox>>(Empty ? [] : [Sandbox.Manual("Example", Origin, Org)]);
+            return Task.FromResult(Options);
         }
         public Task<AccessGrant> ConnectAsync(Sandbox target, bool changeAccount, CancellationToken token)
         {
+            Connections.Add(target);
             if (Cancel) throw new IdentityFailure("cancelled");
             Current ??= new Account("Demo", Guid.NewGuid());
             return Task.FromResult(new AccessGrant(Current, Secret, DateTimeOffset.UtcNow.AddMinutes(20)));
@@ -169,21 +179,100 @@ public sealed class SessionTests : IDisposable
         await Send("session", expected: 401);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Connection_string_pins_only_the_requested_origin_and_rechecks_on_account_change(bool includeId)
+    {
+        login.Options = [Other, Target];
+        var input = Connection();
+        input["origin"] = Origin.ToUpperInvariant() + "/";
+        if (includeId) input["organizationId"] = Org;
+        await Send("start", input, 204);
+        Assert.EndsWith("/WhoAmI", wire.Reads[0]);
+        Assert.Contains("plugintracelogs", wire.Reads[1]);
+        var session = await Send("session");
+        var profile = Assert.Single(session.GetProperty("profiles").EnumerateArray());
+        Assert.Equal(Target.Name, profile.GetProperty("label").GetString());
+        Assert.Equal(Org, session.GetProperty("activeScope").GetProperty("organizationId").GetGuid());
+        Assert.False(session.GetProperty("capabilities").GetProperty("revealOriginal").GetBoolean());
+        await Send("connections", new { profileKey = "org-" + Other.OrganizationId.ToString("N") }, 403);
+        login.Options = [Target with { OrganizationId = Guid.NewGuid() }];
+        await Send("connections", new { profileKey = profile.GetProperty("profileKey").GetString() }, 403);
+        Assert.Equal(2, logins);
+        Assert.Equal(Target, Assert.Single(login.Connections));
+        await Send("session", expected: 401);
+    }
+
+    [Theory]
+    [InlineData("tenantId", "00000000-0000-0000-0000-000000000000", 400)]
+    [InlineData("clientId", "invalid", 400)]
+    [InlineData("organizationId", null, 400)]
+    [InlineData("organizationId", "invalid", 400)]
+    [InlineData("organizationId", "00000000-0000-0000-0000-000000000000", 403)]
+    [InlineData("connectionString", "AuthType=OAuth;Password=" + Secret, 400)]
+    [InlineData("clientSecret", Secret, 400)]
+    [InlineData("origin", null, 400)]
+    [InlineData("origin", "https://test.crm4.dynamics.com:443", 403)]
+    [InlineData("origin", "https://test.crm4.dynamics.com/../", 403)]
+    [InlineData("origin", "https://globaldisco.crm.dynamics.com", 403)]
+    [InlineData("origin", "https://test.crm4.dynamics.com/?secret=" + Secret, 403)]
+    [InlineData("mode", "manual", 403)]
+    public async Task Invalid_or_unexpected_connection_fields_are_rejected_before_auth(string key, string? value, int status)
+    {
+        var input = Connection();
+        input[key] = value;
+        await Send("start", input, status);
+        Assert.Equal(0, logins);
+        Assert.Empty(wire.Reads);
+    }
+
     [Fact]
-    public async Task Mismatch_stops_before_probe()
+    public async Task Connection_string_requires_approval_and_an_unambiguous_discovered_match()
+    {
+        var input = Connection();
+        input.Remove("approved");
+        await Send("start", input, 400);
+        Assert.Equal(0, logins);
+        input["approved"] = true;
+        login.Options = [Other];
+        await Send("start", input, 403);
+        login.Options = [Target];
+        input["organizationId"] = Other.OrganizationId;
+        await Send("start", input, 403);
+        input["organizationId"] = Org;
+        login.Options = [Target, Other with { Origin = Target.Origin }];
+        await Send("start", input, 403);
+        input.Remove("organizationId");
+        await Send("start", input, 403);
+        login.Options = [Target, Other with { OrganizationId = Org }];
+        await Send("start", input, 403);
+        login.Options = [Target with { OrganizationId = Guid.Empty }];
+        await Send("start", input, 403);
+        Assert.Empty(login.Connections);
+        Assert.Empty(wire.Reads);
+        await Send("session", expected: 401);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Mismatch_stops_before_probe(bool useConnectionString)
     {
         wire.Expected = Guid.NewGuid();
-        var result = await Send("start", Manual, 403);
+        var result = await Send("start", useConnectionString ? Connection() : Manual, 403);
         Assert.Equal("scope_denied", result.GetProperty("code").GetString());
         Assert.Single(wire.Reads);
         await Send("session", expected: 401);
     }
 
-    [Fact]
-    public async Task Denied_probe_never_activates()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Denied_probe_never_activates(bool useConnectionString)
     {
         wire.Denied = true;
-        await Send("start", Manual, 403);
+        await Send("start", useConnectionString ? Connection() : Manual, 403);
         Assert.Equal(2, wire.Reads.Count);
         await Send("session", expected: 401);
     }
@@ -200,16 +289,18 @@ public sealed class SessionTests : IDisposable
         await Send("connections", new { profileKey = profile }, 204);
         var connected = await Send("session");
         Assert.Equal("unknown", connected.GetProperty("activeScope").GetProperty("loggingSetting").GetString());
-        login.Empty = true;
+        login.Options = [];
         await Send("connections", new { profileKey = profile }, 403);
         await Send("session", expected: 401);
         Assert.Equal(2, logins);
     }
 
-    [Fact]
-    public async Task Live_adapter_keeps_details_masked_and_scoped_to_members()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Live_adapter_keeps_details_masked_and_scoped_to_members(bool useConnectionString)
     {
-        await Send("start", Manual, 204);
+        await Send("start", useConnectionString ? Connection() : Manual, 204);
         await Send("session");
         var search = await Send("searches", Search);
         var searchRef = search.GetProperty("readRef").GetString();

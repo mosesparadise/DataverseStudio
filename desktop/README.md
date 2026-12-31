@@ -16,6 +16,23 @@ Pilot **WPF with WebView2** first if your testers use managed Windows machines. 
 
 For a fair comparison, use the same Windows machine, user, display scale and sample. Record time to a usable window on three cold launches, combined memory for the shell, renderer and engine, reader scrolling, keyboard focus, and whether the child process exits on close. Repeat the Microsoft flow only after the sandbox owner authorizes testing. No comparative runtime performance claim has been made.
 
+## Desktop connection strings
+
+The [walkthrough](START-HERE.md#quick-connection-with-a-string-or-url) covers both a bare URL and a reusable OAuth string. These public settings choose a sandbox and a desktop app registration. Entra handles authentication. Keep the registration single-tenant and use the registered `http://localhost` desktop redirect.
+
+| Field | Interpretation |
+| --- | --- |
+| `Url` | Required commercial Dataverse HTTPS root. Accepts `Server`, `ServiceUri` or `ServiceUrl`. A bare root URL also works. |
+| `TenantId`, `ClientId` | Required before sign-in. The review form asks for missing values. Aliases include `DirectoryId`, `AppId` and `ApplicationId`. |
+| `OrganizationId` | Optional additional constraint, also `OrgId`. Without it the engine resolves exactly one enabled sandbox by URL. |
+| `AuthType` | Optional. Only `OAuth` is supported. `AuthenticationType` is also recognized. |
+| `RedirectUri`, `LoginPrompt` | Optional compatibility settings. `RedirectUri` or `ReplyUrl` must be `http://localhost`. `Auto`, `Always` and `SelectAccount` keep interactive Microsoft account selection. |
+| `SkipDiscovery`, `RequireNewInstance` | Optional. Studio always checks discovery and creates a new identity session. Only `false` and `true` respectively are compatible. |
+
+Use semicolon-separated fields, up to 4,096 characters. Names are case insensitive. The parser rejects duplicate aliases, unsupported keys, zero or malformed GUIDs, credential fields, URL paths, user info, explicit ports, query strings and fragments. **Copy connection string** rebuilds only the validated OAuth settings. The app does not persist the input. The device clipboard may retain what you explicitly copy.
+
+The desktop client parses the string locally. On approval it posts only `mode=connectionString`, `approved`, `origin`, `tenantId`, `clientId` and the optional `organizationId` to the private engine. The engine validates the destination independently, rejects unknown JSON properties, checks for ambiguous discovery matches and pins the selected organization. Switching accounts repeats discovery. The existing manual mode still requires an explicit organization ID.
+
 ## How a read works
 
 1. The host starts its bundled self-contained .NET 10 `Studio.Engine` process. That process listens on an ephemeral IPv4 loopback port. A private pipe carries the chosen origin and a fresh random value. The host adds that value only to requests for the exact origin. The engine checks the host, request origin, session generation and anti-forgery token as applicable. It stops when its input pipe closes.
@@ -37,11 +54,11 @@ For a fair comparison, use the same Windows machine, user, display scale and sam
 
 | Check | Result |
 | --- | --- |
-| Native tests | 19 identity, 8 session and 19 Windows process and origin policy tests passed. Identity and Dataverse responses were simulated |
+| Native tests | 19 identity, 27 session and 19 Windows process and origin policy tests passed. Identity and Dataverse responses were simulated |
 | Electron tests | 3 policy tests and the Linux navigation, worker and shutdown smoke check passed |
-| Real desktop flow | Linux Electron opened the sign-in form, inspected the offline Sales UAT failure, navigated the diagnostic reader, switched to Service QA and disconnected |
+| Real desktop flow | Linux Electron exercised paste, review, validation, approval, copying and a simulated sign-in rejection and cancellation. The offline flow inspected a Sales UAT failure, navigated the diagnostic reader, switched to Service QA and disconnected |
 | Engine process | Local authorization, cache headers, paging, stale state and disconnect passed |
-| Web regression | 478 hosted .NET tests, 106 client unit tests and 100 browser tests passed |
+| Web regression | 478 hosted .NET tests, 114 client unit tests including the desktop parser, and 100 browser tests passed |
 
 ### Live checks still pending
 
@@ -88,7 +105,7 @@ cp -R ../studio-electron-linux/engine desktop/electron/engine
 node hosted/client/desktop-check.mjs
 ```
 
-The real desktop check exercises the sign-in form without submitting credentials. Set `STUDIO_SHOTS` to an existing directory to capture the four sample screens. See the [web verification guide](../hosted/README.md) for the independent hosted checks.
+The real desktop check exercises the sign-in form without submitting credentials. Set `STUDIO_SHOTS` to an existing directory to capture the sample and connection screens. See the [web verification guide](../hosted/README.md) for the independent hosted checks.
 
 ## Troubleshooting
 

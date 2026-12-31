@@ -35,6 +35,23 @@ try {
   assert.equal(home.headers.get('cache-control'), 'no-store')
   assert(!(await home.text()).includes(secret))
   assert.equal((await call('/api/v1/session', native)).status, 401)
+  const target = {
+    mode: 'connectionString', origin: 'https://sales-uat.crm4.dynamics.com',
+    tenantId: 'aaaaaaaa-1111-4111-8111-123456789abc',
+    clientId: 'bbbbbbbb-2222-4222-8222-123456789abc'
+  }
+  // Invalid requests must stop before Microsoft sign-in. The raw string is never part of the wire format.
+  for (const [body, status] of [
+    [target, 400],
+    [{ ...target, approved: true, connectionString: 'Password=fixture-private' }, 400],
+    [{ ...target, approved: true, organizationId: null }, 400],
+    [{ ...target, approved: true, origin: target.origin + '/?token=fixture-private' }, 403]
+  ]) {
+    const response = await call('/desktop/start', headers, body)
+    assert.equal(response.status, status)
+    assert.doesNotMatch(await response.text(), /fixture-private|sales-uat/)
+  }
+  assert.equal((await call('/api/v1/session', native)).status, 401)
   assert.equal((await call('/desktop/start', headers, sample)).status, 204)
   async function refresh() {
     const session = await call('/api/v1/session', native)

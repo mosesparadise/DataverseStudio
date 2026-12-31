@@ -29,8 +29,24 @@ Live Microsoft sign-in and Dataverse access still need verification. The sample 
 
 1. In Microsoft Entra, register a single-tenant application for your organization. In **Authentication**, add **Mobile and desktop applications** and register `http://localhost`. Under **API permissions**, add **Dynamics CRM** → **Delegated permissions** → `user_impersonation`. Follow your organization's consent and assignment policy. No secret or certificate is needed.
 2. Use an authorized sandbox user with Dataverse access and Read privilege on Plug-in Trace Log. Arrange a recent test execution with tracing enabled in that sandbox. Studio never changes tracing settings.
-3. Choose **Sign in with Microsoft**, enter the directory and application IDs, select **Discover my sandboxes**, confirm authorization, and choose **Sign in and discover**. Complete Microsoft sign-in in the system browser. Select the desired sandbox in Studio.
-4. Alternatively, **Enter a sandbox URL** accepts the organization root URL and Dataverse organization GUID. The Power Platform environment ID is a different identifier. Both paths require a match in Microsoft discovery.
-5. Search for the known correlation ID. Live diagnostic text is masked. The full sample reader uses fictional text. Disconnect before changing tenants. Closing Studio ends its session and leaves the system browser's Microsoft session alone.
+
+### Quick connection with a string or URL
+
+1. Choose **Use a connection string**. Paste your sandbox root URL, such as `https://contoso.crm4.dynamics.com`, or paste the following example after replacing the URL and both GUIDs with your own.
+
+   ```text
+   AuthType=OAuth;Url=https://contoso.crm4.dynamics.com;TenantId=<tenant-guid>;ClientId=<client-guid>;
+   ```
+
+2. Choose **Review connection**. Check the displayed destination. Fill in any missing IDs from **Microsoft Entra → App registrations → your desktop app → Overview**. Studio looks up the organization ID automatically. If you supply `OrganizationId`, it must match the discovered organization.
+3. Optionally choose **Copy connection string** to reuse the URL and IDs later. Keep these details private. Studio does not save the string. Copying places the normalized settings on your device clipboard.
+4. Confirm your authorization, choose **Sign in and connect**, and complete Microsoft sign-in in your browser. Studio checks the sandbox and trace-read permission before opening the connection.
+5. Open **Trace Explorer** and search for the known correlation ID. Disconnect before changing tenants. The system browser may keep its own Microsoft session after Studio closes.
+
+Use delegated OAuth only. Leave out usernames, passwords, tokens, certificates and client secrets. The app checks the format locally, so you can try **Review connection** without signing in. Live diagnostic text remains masked.
+
+### Other ways to connect
+
+Choose **Sign in with Microsoft** and enter the directory and application IDs. **Discover my sandboxes** lets you choose among accessible environments. **Enter a sandbox URL** asks for an organization root URL and organization GUID. The Power Platform environment ID is a different identifier. All three paths require a matching sandbox in Microsoft discovery.
 
 This evaluation supports commercial-cloud sandboxes. Production environments, live unmasking and diagnostic export are outside its scope. See the desktop guide in the source archive for architecture, test commands and verification limits.

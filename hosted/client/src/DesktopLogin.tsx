@@ -1,11 +1,10 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Spinner } from '@fluentui/react-components'
-import { ArrowLeft20Regular, Database20Regular, ShieldCheckmark20Regular } from '@fluentui/react-icons'
+import { ArrowLeft20Regular, Database20Regular, Link20Regular, ShieldCheckmark20Regular } from '@fluentui/react-icons'
 import { safeMessage } from './session.ts'
+import { isDesktopGuid } from './desktopConnection.ts'
+import { ConnectionStringForm } from './ConnectionStringForm.tsx'
 import './desktop.css'
-
-const guid = (value: string) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
-  && !/^0{8}-(0{4}-){3}0{12}$/.test(value)
 
 function Microsoft() {
   return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -17,7 +16,7 @@ function Microsoft() {
 export default function DesktopLogin({ illustration, refresh, message }: {
   illustration: ReactNode, refresh: () => void, message: string | null
 }) {
-  const [settings, setSettings] = useState(false)
+  const [screen, setScreen] = useState<'home' | 'settings' | 'string'>('home')
   const [manual, setManual] = useState(false)
   const [error, setError] = useState(message)
   const [waiting, setWaiting] = useState(false)
@@ -38,13 +37,17 @@ export default function DesktopLogin({ illustration, refresh, message }: {
       if (request.signal.aborted) return
       if (response.status === 204 || response.status === 409) return refresh()
       const { code } = await response.json()
-      setError(code === 'discovery_failed'
-        ? 'No eligible sandboxes could be listed. Check your tenant ID, delegated consent and sandbox access.'
-        : code === 'authentication_required'
-          ? 'Sign-in failed. Check the directory, app ID and localhost redirect in Entra.'
-          : code === 'profile_denied'
-            ? 'Check the sandbox URL and organization ID, then try again.'
-            : safeMessage(code))
+      if (code === 'discovery_failed') {
+        setError('No eligible sandboxes could be listed. Check your tenant ID, delegated consent and sandbox access.')
+      } else if (code === 'authentication_required') {
+        setError('Sign-in failed. Check the directory, app ID and localhost redirect in Entra.')
+      } else if (code === 'profile_denied') {
+        setError(config.mode === 'connectionString'
+          ? 'No approved sandbox matched this URL and account. Check the tenant, URL and any organization ID in the string.'
+          : 'Check the sandbox URL and organization ID, then try again.')
+      } else {
+        setError(safeMessage(code))
+      }
     } catch {
       setError(request.signal.aborted ? 'Sign-in cancelled. You can close the Microsoft browser tab.' :
         'Studio could not finish connecting. Check your connection and try again.')
@@ -59,7 +62,7 @@ export default function DesktopLogin({ illustration, refresh, message }: {
     const inputs = new FormData(event.currentTarget)
     const read = (key: string) => String(inputs.get(key) ?? '').trim()
     const tenantId = read('tenant'), clientId = read('client'), organizationId = read('org')
-    if (!guid(tenantId) || !guid(clientId) || (manual && !guid(organizationId))) {
+    if (!isDesktopGuid(tenantId) || !isDesktopGuid(clientId) || (manual && !isDesktopGuid(organizationId))) {
       return setError('Enter each ID as a nonzero GUID, including hyphens.')
     }
     void start({
@@ -69,7 +72,14 @@ export default function DesktopLogin({ illustration, refresh, message }: {
   }
 
   const notice = error && <div role="alert" className="ds-notice">{error}</div>
-  if (!settings) return <div className="ds-landing">
+  if (screen === 'string') return <ConnectionStringForm
+    onBack={() => { setError(null); setScreen('home') }}
+    onChange={() => setError(null)}
+    onConnect={config => void start(config)}
+    onCancel={() => pending.current?.abort()}
+    waiting={waiting} error={error}
+  />
+  if (screen === 'home') return <div className="ds-landing">
     <section className="ds-welcome" aria-labelledby="desktop-title">
       <div className="ds-copy">
         <div className="ds-kicker">Trace Explorer</div>
@@ -77,8 +87,11 @@ export default function DesktopLogin({ illustration, refresh, message }: {
         <p>Follow plug-in executions across requests, inspect exceptions and compare timings.</p>
         {notice}
         <div className="dp-actions">
-          <Button appearance="primary" disabled={waiting} onClick={() => { setError(null); setSettings(true) }}>
+          <Button appearance="primary" disabled={waiting} onClick={() => { setError(null); setScreen('settings') }}>
             <span className="dp-icon"><Microsoft /></span>Sign in with Microsoft
+          </Button>
+          <Button icon={<Link20Regular />} disabled={waiting} onClick={() => { setError(null); setScreen('string') }}>
+            Use a connection string
           </Button>
           <Button icon={<Database20Regular />} disabled={waiting} onClick={() => void start({ mode: 'sample' })}>
             Explore sample data
@@ -93,7 +106,7 @@ export default function DesktopLogin({ illustration, refresh, message }: {
   return <div className="ds-landing">
     <section className="dp-settings" aria-labelledby="desktop-title">
       <Button appearance="subtle" disabled={waiting} icon={<ArrowLeft20Regular />}
-        onClick={() => { setError(null); setSettings(false) }}>Back</Button>
+        onClick={() => { setError(null); setScreen('home') }}>Back</Button>
       <h1 id="desktop-title">Microsoft sign-in</h1>
       <p>Use your organization's Entra desktop registration. Microsoft opens in your default browser.</p>
       <form onSubmit={connect} autoComplete="off">

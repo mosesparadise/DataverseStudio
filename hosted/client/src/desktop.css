@@ -19,3 +19,31 @@
 .dp-settings button[type=submit] { min-height: 40px; }
 .dp-pending { margin-top: 12px; }
 .dp-pending button { margin-left: auto; }
+.dp-topline, .dp-copy-string { display: flex; align-items: center; gap: 8px; }
+.dp-topline { justify-content: space-between; }
+.dp-string .dp-topline > button:first-child, .dp-copy-string > button { margin-left: -9px; }
+.dp-string h1 { margin: 16px 0 8px; font-size: 26px; }
+.dp-string h1:focus { outline: none; }
+.dp-string .dp-topline + textarea { margin-top: -9px; }
+.dp-string textarea {
+  width: 100%; min-height: 128px; padding: 12px; background: #f8fafc; color: #182533;
+  border: 1px solid #98adbb; border-radius: 7px; resize: vertical;
+  font: 13px/1.65 Consolas, 'Liberation Mono', monospace; overflow-wrap: anywhere;
+}
+.dp-string textarea::placeholder { color: #5b6e83; }
+.dp-string textarea:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.dp-string .ds-notice { margin-top: 0; }
+.dp-string .dp-topline button:last-child, .dp-string .dp-copy-string button { color: var(--teal); }
+.dp-string fieldset, .dp-string fieldset > * { min-width: 0; }
+.dp-target, .dp-privacy { display: flex; align-items: flex-start; gap: 10px; }
+.dp-target { border: 1px solid #bfdfd8; background: var(--wash); border-radius: 8px; padding: 12px; }
+.dp-target svg, .dp-privacy svg, .dp-copy-string { color: var(--teal); }
+.dp-target p { font-size: 12px; margin-top: 2px; }
+.dp-copy-string { flex-wrap: wrap; margin-top: -6px; }
+.dp-copy-string label { flex-basis: 100%; min-width: 0; }
+@media (max-height: 750px) {
+  .ds-landing:has(.dp-settings) { padding-block: 14px; }
+  .dp-settings { padding: 16px 26px 20px; }
+  .dp-settings fieldset { gap: 10px; margin-top: 12px; }
+  .dp-settings h1 { margin-top: 8px; }
+}

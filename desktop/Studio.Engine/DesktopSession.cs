@@ -19,8 +19,9 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
         PropertyNameCaseInsensitive = false
     };
 
+    // The desktop form sends approved fields only. No raw connection string is accepted.
     private sealed record Setup(string Mode, Guid TenantId = default, Guid ClientId = default,
-        string? Origin = null, Guid OrganizationId = default, bool Approved = false);
+        string? Origin = null, JsonElement OrganizationId = default, bool Approved = false);
     private sealed record Choice(string ProfileKey);
 
     internal static IResult Error(int status, string code) =>
@@ -52,25 +53,43 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
 
     private async Task<Scope> Start(Setup setup, CancellationToken token)
     {
+        // Only an omitted ID may be resolved from the URL. Reject explicit nulls and malformed IDs.
+        Guid? organizationId = setup.OrganizationId.ValueKind switch
+        {
+            JsonValueKind.Undefined => null,
+            JsonValueKind.String when setup.OrganizationId.TryGetGuid(out var id) => id,
+            _ => throw new QueryException()
+        };
         if (setup.Mode == "sample") return new(DirectoryState.Samples(), null);
         if (!setup.Approved || setup.TenantId == Guid.Empty || setup.ClientId == Guid.Empty)
             throw new QueryException();
-        Sandbox? manual = setup.Mode switch
+        Uri? origin = setup.Mode switch
         {
             "discover" => null,
-            "manual" when setup.Origin != null => Sandbox.Manual("Sandbox", setup.Origin, setup.OrganizationId),
+            "manual" or "connectionString" when setup.Origin != null => Sandbox.ParseOrigin(setup.Origin),
             _ => throw new QueryException()
         };
+        if (origin != null && (organizationId == Guid.Empty || (setup.Mode == "manual" && organizationId == null)))
+            throw new IdentityFailure("profile_denied");
         var identity = createIdentity(setup.TenantId, setup.ClientId);
         var options = await identity.DiscoverAsync(token);
         if (options.Count == 0) throw new IdentityFailure("discovery_failed");
-        if (manual == null)
+        if (origin == null)
             return new(DirectoryState.Live(setup.TenantId, setup.ClientId, identity, true, options), null);
-        // An organization ID alone cannot distinguish a sandbox from production.
-        var pinned = options.SingleOrDefault(s => s.OrganizationId == manual.OrganizationId && s.Origin == manual.Origin)
-            ?? throw new IdentityFailure("profile_denied");
+        var pinned = ResolveSandbox(options, origin, organizationId);
         var directory = DirectoryState.Live(setup.TenantId, setup.ClientId, identity, false, [pinned]);
         return await Activate(directory, directory.Environments.Keys.Single(), false, token);
+    }
+
+    private static Sandbox ResolveSandbox(IReadOnlyList<Sandbox> options, Uri origin, Guid? organizationId)
+    {
+        // Resolve the URL before checking a supplied ID. An ID must never disambiguate duplicate origins.
+        if (options.Where(s => s.Origin == origin).ToArray() is not [var match] ||
+            match.OrganizationId == Guid.Empty ||
+            (organizationId.HasValue && match.OrganizationId != organizationId) ||
+            options.Count(s => s.OrganizationId == match.OrganizationId) != 1)
+            throw new IdentityFailure("profile_denied");
+        return match;
     }
 
     private async Task<Scope> Activate(DirectoryState directory, string key, bool change, CancellationToken token)
@@ -82,7 +101,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDeskto
             var identity = createIdentity(directory.Tenant, directory.Client);
             var options = await identity.DiscoverAsync(token);
             if (!directory.Discover)
-                options = options.Where(s => s.OrganizationId == sandbox.OrganizationId).ToArray();
+                options = [ResolveSandbox(options, sandbox.Origin, sandbox.OrganizationId)];
             directory = DirectoryState.Live(directory.Tenant, directory.Client, identity, directory.Discover, options);
             if (!directory.Environments.TryGetValue(key, out var replacement) || replacement.Origin != sandbox.Origin)
                 throw new IdentityFailure("profile_denied");
