@@ -1,0 +1,79 @@
+// Exercise the process boundary with synthetic data. Node 24+, no credentials.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { resolve } from 'node:path'
+import { createInterface } from 'node:readline'
+
+if (!process.argv[2]) throw new Error('Supply the published engine directory')
+const dir = resolve(process.argv[2])
+const host = spawn(resolve(dir, process.platform === 'win32' ? 'Studio.Engine.exe' : 'Studio.Engine'),
+  [], { cwd: dir, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
+const timeout = setTimeout(() => host.kill(), 30000)
+const closed = once(host, 'close')
+
+try {
+  const pipe = createInterface({ input: host.stdout })
+  const [line] = await Promise.race([once(pipe, 'line'), closed.then(() => { throw new Error('Engine ended') })])
+  const { origin, secret } = JSON.parse(line)
+  assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin) && /^[\w-]{43}$/.test(secret))
+  const native = { 'X-Studio-Desktop': secret }
+  const headers = { ...native, Origin: origin, 'Content-Type': 'application/json' }
+  const call = (path, fields, body) => fetch(origin + path, {
+    headers: fields, method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined
+  })
+  for (const path of ['/', '/api/v1/session']) {
+    assert.equal((await call(path, {})).status, 403)
+    assert.equal((await call(path, { ...native, 'X-Forwarded-Host': 'test.invalid' })).status, 403)
+  }
+  const sample = { mode: 'sample' }
+  for (const fields of [native, { ...headers, Origin: 'https://other.invalid' }]) {
+    assert.equal((await call('/desktop/start', fields, sample)).status, 403)
+  }
+  const home = await call('/', native)
+  assert.equal(home.status, 200)
+  assert.equal(home.headers.get('cache-control'), 'no-store')
+  assert(!(await home.text()).includes(secret))
+  assert.equal((await call('/api/v1/session', native)).status, 401)
+  assert.equal((await call('/desktop/start', headers, sample)).status, 204)
+  async function refresh() {
+    const session = await call('/api/v1/session', native)
+    assert.equal(session.status, 200)
+    const data = await session.json()
+    headers['X-CSRF-Token'] = session.headers.get('x-csrf-token')
+    headers['X-Studio-Generation'] = data.generation
+    return data
+  }
+  assert.equal((await refresh()).profiles.length, 2)
+  const stale = { ...headers }
+  assert.equal((await call('/api/v1/connections', headers, { profileKey: 'sales-uat' })).status, 204)
+  assert.equal((await refresh()).activeScope.profileKey, 'sales-uat')
+  assert.equal((await call('/api/v1/disconnect', stale, {})).status, 403)
+  headers['X-Request-Revision'] = '1'
+  const search = await call('/api/v1/searches', headers, {
+    kind: 'createdOn', from: new Date(Date.now() - 3600000).toISOString(), to: new Date().toISOString()
+  })
+  assert.equal(search.status, 200)
+  let batch = await search.json()
+  let count = batch.rows.length
+  const first = batch.nextCursor
+  assert(first)
+  while (batch.nextCursor) {
+    const next = await call('/api/v1/pages', headers, { cursor: batch.nextCursor })
+    assert.equal(next.status, 200)
+    batch = await next.json()
+    count += batch.rows.length
+  }
+  assert(count > 8 && count === batch.retrievedCount && batch.exceptionState === 'complete')
+  assert.equal((await call('/api/v1/connections', headers, { profileKey: 'service-qa' })).status, 204)
+  await refresh()
+  assert.equal((await call('/api/v1/pages', headers, { cursor: first })).status, 410)
+  assert.equal((await call('/api/v1/disconnect', headers, {})).status, 204)
+  assert.equal((await call('/api/v1/session', native)).status, 401)
+  console.log('Passed local authorization, no-store, session rotation, paging, stale cursor and disconnect.')
+} finally {
+  host.stdin.end()
+  const [status] = await closed
+  clearTimeout(timeout)
+  assert.equal(status, 0)
+}

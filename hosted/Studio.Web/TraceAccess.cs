@@ -209,32 +209,30 @@ public static partial class StudioHost
         }
     }
 
-    private sealed record DetailRequest(string InvestigationRef, Guid TraceLogId, string Field);
-
-    private static async Task<DetailRequest?> ReadDetail(HttpRequest request)
+    private static async Task<IResult> ManageViews(HttpContext ctx, Deployment deployment)
     {
-        if (!request.HasJsonContentType() || request.ContentLength is > 1024) return null;
-        var bytes = new byte[1025];
-        var count = await request.Body.ReadAtLeastAsync(bytes, bytes.Length, false, request.HttpContext.RequestAborted);
-        if (count > 1024) return null;
-        try
-        {
-            using var json = JsonDocument.Parse(bytes.AsMemory(0, count),
-                new JsonDocumentOptions { MaxDepth = 2, AllowDuplicateProperties = false });
-            var body = json.RootElement;
-            if (body.ValueKind == JsonValueKind.Object && body.EnumerateObject().Count() == 3 &&
-                body.TryGetProperty("field", out var field) && field.ValueKind == JsonValueKind.String &&
-                field.GetString() is "messageBlock" or "exceptionDetails" &&
-                body.TryGetProperty("traceLogId", out var id) && id.ValueKind == JsonValueKind.String &&
-                id.TryGetGuid(out var row) && row != Guid.Empty &&
-                body.TryGetProperty("investigationRef", out var reference) && reference.ValueKind == JsonValueKind.String &&
-                OpaqueHandle().IsMatch(reference.GetString()!))
-                return new DetailRequest(reference.GetString()!, row, field.GetString()!);
-            return null;
-        }
-        catch (JsonException) { return null; }
-    }
+        var user = await OperatorFor(ctx, deployment);
+        if (user is null) return Fault(401, "authentication_required");
+        if (CheckPost(ctx.Request, deployment, user) is { } invalid) return invalid;
+        if (!deployment.EnableTraceReads || !deployment.EnableSavedViews || user.State.Active is not { } active)
+            return Fault(403, "capability_denied");
+        if (!Permissions(user, deployment).Investigate) return RevokeAccess(ctx, user);
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"\A[A-Za-z0-9_-]{16,256}\z")]
-    private static partial System.Text.RegularExpressions.Regex OpaqueHandle();
+        SavedViews.Command command;
+        try { command = await ReadViewCommand(ctx.Request); }
+        catch (QueryException error) { return Fault(400, error.Code); }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or ArgumentException)
+        {
+            return Fault(400, "invalid_request");
+        }
+
+        // No cached names or criteria are disclosed without a fresh privilege check.
+        if (!active.CanProbe(DateTimeOffset.UtcNow)) return Fault(503, "service_unavailable");
+        if (await RecheckAccess(ctx, deployment, user, active) is { } denied) return denied;
+        ctx.RequestAborted.ThrowIfCancellationRequested();
+        var owner = new SavedViews.Owner(active.Target.TenantId, active.Organization.OrganizationId,
+            active.Target.Profile.ProfileKey, user.Id, active.Organization.UserId);
+        return ctx.RequestServices.GetRequiredService<SavedViews>().Apply(owner, command,
+            NewHandle, (status, code) => Fault(status, code), user.State.Lifetime.Token);
+    }
 }

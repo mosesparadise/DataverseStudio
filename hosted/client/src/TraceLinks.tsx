@@ -59,6 +59,9 @@ function CopySelection({ target }: { target: TraceTarget }) {
     let link: string
     try {
       link = traceLink(location.origin, target)
+      // The desktop loopback port changes on each launch. Open link accepts a
+      // portable fragment and always rechecks the recipient's active scope.
+      if (import.meta.env.MODE === 'desktop') link = new URL(link).hash
     } catch {
       setState('unavailable')
       return
@@ -81,7 +84,9 @@ function CopySelection({ target }: { target: TraceTarget }) {
     <Button ref={trigger} type="button" size="small" aria-disabled={state === 'pending'}
       icon={<Copy16Regular />} aria-describedby={id} onClick={copy}>Copy link</Button>
     <span className="tl-note" id={id}><Shield16Regular />
-      Share sensitive identifiers only with authorized recipients. Each recipient needs their own access.</span>
+      {import.meta.env.MODE === 'desktop'
+        ? 'Paste this identifier into Open link in an authorized Studio session. Treat it as sensitive.'
+        : 'Share sensitive identifiers only with authorized recipients. Each recipient needs their own access.'}</span>
     <span className="tl-feedback" role="status">
       {state === 'pending' ? 'Copying…' : state === 'copied' ? 'Link copied.' :
         state === 'unavailable' ? 'This execution cannot be linked.' :

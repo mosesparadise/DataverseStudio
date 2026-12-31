@@ -47,6 +47,7 @@ type Browser = {
   invalidate: (generation?: string) => void
   navigate: () => void
   request: typeof fetch
+  desktop?: boolean
 }
 const privateRequest: RequestInit = {
   credentials: 'same-origin', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer'
@@ -298,7 +299,7 @@ export class StudioController {
     try {
       const response = await this.browser.request(target ? '/api/v1/connections' : '/api/v1/disconnect', {
         ...privateRequest, method: 'POST',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(this.browser.desktop && target ? 310_000 : 20_000)]),
         headers: {
           'X-CSRF-Token': current.csrf,
           'X-Studio-Generation': current.session.generation,
@@ -310,6 +311,7 @@ export class StudioController {
       // generation after the initial invalidation. Close that window on acknowledgment.
       if (response.status === 202 || response.status === 204) this.browser.invalidate()
       if (signal.aborted) return
+      if (this.browser.desktop && target && response.status === 204) return this.refresh()
       if (!target && response.status === 204) return this.show('anonymous')
       if ([401, 409].includes(response.status)) return this.revoke()
       const body = await response.json()

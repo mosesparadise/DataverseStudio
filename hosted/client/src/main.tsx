@@ -25,6 +25,7 @@ const controller = new StudioController({
         disconnect={() => void controller.change(null)} />
     ))
   },
+  desktop: import.meta.env.MODE === 'desktop',
   request: (url, options) => fetch(url, options),
   navigate: () => location.replace('/auth/continue'),
   invalidate: generation => channel.postMessage(generation ? { expired: generation } : 'invalidate')

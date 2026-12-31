@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { lazy, Suspense, useState, type MouseEvent } from 'react'
 import { Button, FluentProvider, Input, Select, Spinner, webLightTheme } from '@fluentui/react-components'
 import {
   ArrowClockwise20Regular, ArrowRight20Regular, Building20Regular, CheckmarkCircle20Regular,
@@ -11,6 +11,8 @@ import type { StudioController } from './controller.ts'
 import './studio.css'
 import type { Bookmark } from './Bookmarks.tsx'
 import { Explorer } from './Explorer.tsx'
+
+const DesktopLogin = import.meta.env.MODE === 'desktop' ? lazy(() => import('./DesktopLogin')) : null
 
 const theme = {
   ...webLightTheme,
@@ -119,6 +121,11 @@ function Layers() {
 
 function Landing({ state, target, message, refresh }: StudioProps) {
   const anonymous = state === 'anonymous'
+  if (DesktopLogin && anonymous) return (
+    <Suspense fallback={<Spinner label="Opening Studio" />}>
+      <DesktopLogin illustration={<Layers />} message={message} refresh={refresh} />
+    </Suspense>
+  )
   const retry = state === 'revoked' || state === 'error'
   const title = {
     anonymous: 'Sign in to Dataverse Studio',
@@ -159,6 +166,10 @@ function Landing({ state, target, message, refresh }: StudioProps) {
           ) : (
             <div className="ds-wait" role="status"><Spinner size="tiny" />{title}…</div>
           )}
+          {DesktopLogin && target && state === 'connecting' && <>
+            <p>Complete Microsoft sign-in in your browser if prompted.</p>
+            <Button onClick={refresh}>Cancel connection</Button>
+          </>}
         </div>
         <div className="ds-art"><Layers /></div>
       </section>
@@ -294,6 +305,9 @@ export function Studio(props: StudioProps & { controller: StudioController, init
           <span className="ds-location">{exploring ? 'Trace Explorer' : 'Environments'}</span>
           {current && <div className="ds-summary"><Database20Regular /><strong>{current.label}</strong><EnvironmentType profile={current} /></div>}
           {account && <div className="ds-account"><Person20Regular /><div><small>Account</small><strong>{account}</strong></div></div>}
+          {DesktopLogin && <span className="ds-kind" data-kind="Sandbox">
+            {!session ? 'Desktop' : session.profiles[0]?.profileKey.startsWith('org-') ? 'Live sandbox' : 'Sample data'}
+          </span>}
           <span className="ds-readonly"><LockClosed20Regular />Read only</span>
           {session && (
             <Button onClick={disconnect} icon={active ? <PlugDisconnected20Regular /> : <SignOut20Regular />}>
@@ -316,7 +330,9 @@ export function Studio(props: StudioProps & { controller: StudioController, init
               </div>
               <p>{active
                 ? 'Changing environments or accounts clears the current investigation in all Studio tabs.'
-                : 'Choose an approved environment, then select your Microsoft account.'}</p>
+                : DesktopLogin && session.profiles[0]?.profileKey === 'sales-uat'
+                  ? 'Connect to Sales UAT to investigate a stock allocation failure, or choose Service QA for an independent dataset.'
+                  : 'Choose an approved environment, then select your Microsoft account.'}</p>
               {message && <Notice text={message} />}
               {active && current ? (
                 <ActiveConnection active={active} profile={current} />

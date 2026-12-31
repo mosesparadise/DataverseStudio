@@ -170,6 +170,10 @@ export function SearchForm({ controller, submit, disabled }: {
           </label>}
           {enhanced && <Button type="button" aria-expanded={showViews} aria-controls="te-views" icon={<FolderOpen20Regular />}
             onClick={() => setShowViews(!showViews)}>Saved views</Button>}
+          {import.meta.env.MODE === 'desktop' && controller.hasFeature('samples') &&
+            <Button type="button" onClick={() => restore({ kind: 'traceLogId', id: 'f60d32c2-d769-4d2e-ac57-9d37f1157d0d' })}>
+              Run sample trace
+            </Button>}
           <Button type="submit" disabled={disabled || opening} appearance="primary" icon={<Search20Regular />}>Search</Button>
         </div>
         {kind === 'createdOn' ? <div id="te-filters" hidden={!filters} onInvalid={e => {

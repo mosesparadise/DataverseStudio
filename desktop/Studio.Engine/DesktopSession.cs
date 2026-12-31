@@ -1,0 +1,207 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Studio.Catalog;
+using Studio.Identity;
+
+namespace Studio.Web;
+
+// Invalidate the former generation and cancel its pending operations before
+// acquiring credentials for any new account or organization.
+internal sealed class DesktopSession(HttpClient client, Func<Guid, Guid, IDesktopIdentity> createIdentity) : IDisposable
+{
+    private readonly SemaphoreSlim changes = new(1, 1);
+    private readonly SavedViews views = new();
+    private readonly CancellationTokenSource stop = new();
+    private Scope? current;
+    private static readonly JsonSerializerOptions Input = new(JsonSerializerDefaults.Web)
+    {
+        MaxDepth = 2, AllowDuplicateProperties = false, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        PropertyNameCaseInsensitive = false
+    };
+
+    private sealed record Setup(string Mode, Guid TenantId = default, Guid ClientId = default,
+        string? Origin = null, Guid OrganizationId = default, bool Approved = false);
+    private sealed record Choice(string ProfileKey);
+
+    internal static IResult Error(int status, string code) =>
+        Results.Json(new { code, diagnosticRef = Program.RandomId() }, statusCode: status);
+
+    public void Disconnect() => Interlocked.Exchange(ref current, null)?.Lifetime.Cancel();
+    private void Invalidate(Scope? scope)
+    {
+        if (scope != null && Interlocked.CompareExchange(ref current, null, scope) == scope)
+            scope.Lifetime.Cancel();
+    }
+
+    public void Dispose()
+    {
+        stop.Cancel();
+        Disconnect();
+        views.Dispose();
+        stop.Dispose();
+        changes.Dispose();
+    }
+
+    private Scope? Get()
+    {
+        var scope = Volatile.Read(ref current);
+        if (scope == null || scope.End > DateTimeOffset.UtcNow) return scope;
+        Invalidate(scope);
+        return null;
+    }
+
+    private async Task<Scope> Start(Setup setup, CancellationToken token)
+    {
+        if (setup.Mode == "sample") return new(DirectoryState.Samples(), null);
+        if (!setup.Approved || setup.TenantId == Guid.Empty || setup.ClientId == Guid.Empty)
+            throw new QueryException();
+        Sandbox? manual = setup.Mode switch
+        {
+            "discover" => null,
+            "manual" when setup.Origin != null => Sandbox.Manual("Sandbox", setup.Origin, setup.OrganizationId),
+            _ => throw new QueryException()
+        };
+        var identity = createIdentity(setup.TenantId, setup.ClientId);
+        var options = await identity.DiscoverAsync(token);
+        if (options.Count == 0) throw new IdentityFailure("discovery_failed");
+        if (manual == null)
+            return new(DirectoryState.Live(setup.TenantId, setup.ClientId, identity, true, options), null);
+        // An organization ID alone cannot distinguish a sandbox from production.
+        var pinned = options.SingleOrDefault(s => s.OrganizationId == manual.OrganizationId && s.Origin == manual.Origin)
+            ?? throw new IdentityFailure("profile_denied");
+        var directory = DirectoryState.Live(setup.TenantId, setup.ClientId, identity, false, [pinned]);
+        return await Activate(directory, directory.Environments.Keys.Single(), false, token);
+    }
+
+    private async Task<Scope> Activate(DirectoryState directory, string key, bool change, CancellationToken token)
+    {
+        var sandbox = directory.Environments[key];
+        if (change && !directory.Offline)
+        {
+            // Rediscover for the replacement account before displaying any host names.
+            var identity = createIdentity(directory.Tenant, directory.Client);
+            var options = await identity.DiscoverAsync(token);
+            if (!directory.Discover)
+                options = options.Where(s => s.OrganizationId == sandbox.OrganizationId).ToArray();
+            directory = DirectoryState.Live(directory.Tenant, directory.Client, identity, directory.Discover, options);
+            if (!directory.Environments.TryGetValue(key, out var replacement) || replacement.Origin != sandbox.Origin)
+                throw new IdentityFailure("profile_denied");
+            sandbox = replacement;
+        }
+        var target = new ConnectionTarget(directory.Display(key), sandbox.Origin, directory.Tenant,
+            directory.Client, sandbox.OrganizationId, "desktop");
+        if (directory.Offline) return new(directory, ActiveConnection.Example(target));
+        var grant = await directory.Identity!.ConnectAsync(sandbox, false, token);
+        if (grant.ExpiresAt <= DateTimeOffset.UtcNow || grant.Account.ObjectId != directory.Identity.Current?.ObjectId)
+            throw new IdentityFailure("authentication_required");
+        var verified = await new DataverseVerifier(client).VerifyAsync(target, grant.AccessToken, token);
+        return new(directory, new ActiveConnection(target, verified, grant, null));
+    }
+
+    private async Task<IResult> Change(HttpContext ctx, Scope? previous, string path)
+    {
+        if (!await changes.WaitAsync(0, ctx.RequestAborted)) return Error(409, "stale_generation");
+        try
+        {
+            if (Get() != previous) return Error(409, "stale_generation");
+            if (path == "/api/v1/disconnect")
+            {
+                Disconnect();
+                return Results.NoContent();
+            }
+            if (!ctx.Request.HasJsonContentType()) throw new QueryException();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, stop.Token);
+            deadline.CancelAfter(TimeSpan.FromMinutes(5));
+            var token = deadline.Token;
+            Scope next;
+            if (previous == null)
+            {
+                var setup = await ctx.Request.ReadFromJsonAsync<Setup>(Input, token) ?? throw new QueryException();
+                next = await Start(setup, token);
+            }
+            else
+            {
+                var selection = await ctx.Request.ReadFromJsonAsync<Choice>(Input, token);
+                if (selection?.ProfileKey is not { } key || !previous.Directory.Environments.ContainsKey(key))
+                    return Error(403, "profile_denied");
+                var change = previous.Connection?.Target.Profile.ProfileKey == key;
+                if (Interlocked.CompareExchange(ref current, null, previous) != previous)
+                    return Error(409, "stale_generation");
+                previous.Lifetime.Cancel();
+                next = await Activate(previous.Directory, key, change, token);
+            }
+            token.ThrowIfCancellationRequested();
+            if (next.End <= DateTimeOffset.UtcNow) return Error(401, "authentication_required");
+            Volatile.Write(ref current, next);
+            return Results.NoContent();
+        }
+        finally { changes.Release(); }
+    }
+
+    public async Task<IResult> Handle(HttpContext ctx)
+    {
+        var scope = Get();
+        var req = ctx.Request;
+        var path = req.Path.Value!;
+        try
+        {
+            if (req.Method == "POST" && path == "/desktop/start")
+                return scope != null ? Error(409, "stale_generation") : await Change(ctx, null, path);
+            if (scope == null) return Error(401, "authentication_required");
+            if (req.Method == "GET" && path == "/api/v1/session")
+            {
+                if (req.Headers.ContainsKey("X-Studio-Generation") &&
+                    req.Headers["X-Studio-Generation"].ToString() != scope.Generation)
+                    return Error(401, "session_expired");
+                if (scope.Connection != null && scope.Connection.CanProbe)
+                    await scope.Connection.Probe(client, ctx.RequestAborted);
+                return scope == Get() ? scope.Snapshot(ctx.Response) : Error(401, "session_expired");
+            }
+            if (req.Method != "POST") return Results.NotFound();
+            if (req.Headers["X-CSRF-Token"].ToString() != scope.Csrf) return Error(403, "invalid_csrf");
+            if (req.Headers["X-Studio-Generation"].ToString() != scope.Generation) return Error(409, "stale_generation");
+            if (path is "/api/v1/connections" or "/api/v1/disconnect") return await Change(ctx, scope, path);
+            if (scope.Connection is null) return Error(403, "capability_denied");
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, scope.Lifetime.Token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(45));
+            var result = await StudioHost.ReadDesktop(ctx, scope, scope.Connection, client, views, deadline.Token);
+            deadline.Token.ThrowIfCancellationRequested();
+            return scope == Get() ? result : Error(409, "stale_generation");
+        }
+        catch (IdentityFailure e) { return Error(403, e.Code); }
+        catch (VerificationException e)
+        {
+            if (e.Code is "trace_access_denied" or "authentication_required") Invalidate(scope);
+            return e.Code switch
+            {
+                "trace_access_denied" => Error(403, "trace_access_revoked"),
+                "organization_mismatch" => Error(403, "scope_denied"),
+                "authentication_required" => Error(401, "authentication_required"),
+                _ => Error(503, "service_unavailable")
+            };
+        }
+        catch (TraceFailure e)
+        {
+            if (e.Status is 401 or 403) Invalidate(scope);
+            if (e.Status == 429)
+            {
+                var seconds = Math.Max(1, e.RetryAfterSeconds ?? 1);
+                scope?.Connection?.Defer(seconds);
+                ctx.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return Results.Json(new { code = "throttled", retryAfterSeconds = seconds,
+                    diagnosticRef = Program.RandomId() }, statusCode: 429);
+            }
+            return Error(e.Status, e.Code);
+        }
+        catch (OperationCanceledException) when (!ctx.RequestAborted.IsCancellationRequested)
+        {
+            return scope?.Lifetime.IsCancellationRequested is true
+                ? Error(409, "stale_generation") : Error(504, "read_timeout");
+        }
+        catch (QueryException e) { return Error(400, e.Code); }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
+        {
+            return Error(400, "invalid_request");
+        }
+    }
+}
