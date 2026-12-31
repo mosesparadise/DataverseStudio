@@ -1,0 +1,161 @@
+using Microsoft.Identity.Client;
+using System.Net;
+
+namespace Studio.Identity;
+
+/// <summary>One in-memory MSAL cache per desktop sign-in. Discard this object on disconnect.</summary>
+public sealed class DesktopIdentity : IDesktopIdentity
+{
+    private static readonly Guid PersonalTenant = Guid.Parse("9188040d-6c67-4c5b-b112-36a304b66dad");
+    private readonly Guid? configuredTenant;
+    private readonly ITokenSource tokens;
+    private readonly HttpClient discovery;
+    private readonly SemaphoreSlim operation = new(1, 1);
+    private sealed record Selected(Account Account, IAccount MsalAccount, Guid TenantId, Sandbox[]? Targets = null);
+    private volatile Selected? selected;
+
+    public Account? Current => selected?.Account;
+    public Guid? CurrentTenantId => selected?.TenantId;
+
+    // The work/school authority is used only for initial Global Discovery. The
+    // application configuration contains a public client ID, never a tenant hint.
+    public static DesktopIdentity ForOrganizations(Guid clientId) =>
+        new(null, new SystemBrowser(null, clientId), GlobalDiscovery.Client);
+
+    public DesktopIdentity(Guid tenantId, Guid clientId)
+        : this(tenantId, new SystemBrowser(tenantId, clientId), GlobalDiscovery.Client) { }
+
+    internal DesktopIdentity(Guid? tenantId, ITokenSource tokens, HttpClient discovery)
+    {
+        if (tenantId == Guid.Empty) throw new ArgumentException("A directory ID is required.", nameof(tenantId));
+        configuredTenant = tenantId;
+        this.tokens = tokens;
+        this.discovery = discovery;
+    }
+
+    public async Task<IReadOnlyList<Sandbox>> DiscoverAsync(CancellationToken token)
+    {
+        await operation.WaitAsync(token);
+        try
+        {
+            selected = null;
+            var (account, grant) = await Acquire(GlobalDiscovery.Scope, null, token);
+            var targets = await GlobalDiscovery.ReadAsync(discovery, account.TenantId, grant.AccessToken, token);
+            token.ThrowIfCancellationRequested();
+            selected = account with { Targets = targets.ToArray() };
+            return targets;
+        }
+        finally { operation.Release(); }
+    }
+
+    public async Task<AccessGrant> ConnectAsync(Sandbox target, bool changeAccount, CancellationToken token)
+    {
+        if (target?.Origin is null) throw new IdentityFailure("profile_denied");
+        var sandbox = Sandbox.Manual(target.Name, target.Origin.OriginalString, target.OrganizationId);
+        await operation.WaitAsync(token);
+        try
+        {
+            if (changeAccount) selected = null;
+            var expected = selected;
+            // A picker identity may never bypass discovery. Changing users requires
+            // a new discovery before the new user can acquire a sandbox grant.
+            if (configuredTenant is null && expected?.Targets?.Contains(sandbox) != true)
+                throw new IdentityFailure("profile_denied");
+            var scope = new Uri(sandbox.Origin, "user_impersonation").AbsoluteUri;
+            var (account, grant) = await Acquire(scope, expected, token);
+            token.ThrowIfCancellationRequested();
+            selected = account with { Targets = expected?.Targets };
+            return grant;
+        }
+        finally { operation.Release(); }
+    }
+
+    private async Task<(Selected, AccessGrant)> Acquire(string scope, Selected? expected, CancellationToken token)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromMinutes(5));
+        try
+        {
+            AuthenticationResult result;
+            if (expected is null)
+                result = await tokens.Interactive(scope, configuredTenant, deadline.Token);
+            else
+            {
+                try { result = await tokens.Silent(scope, expected.MsalAccount, expected.TenantId, deadline.Token); }
+                catch (MsalUiRequiredException)
+                {
+                    deadline.Token.ThrowIfCancellationRequested();
+                    result = await tokens.Interactive(scope, expected.TenantId, deadline.Token);
+                }
+            }
+
+            deadline.Token.ThrowIfCancellationRequested();
+            if (!Guid.TryParseExact(result.TenantId, "D", out var tenant) || tenant == Guid.Empty ||
+                tenant == PersonalTenant || (configuredTenant.HasValue && tenant != configuredTenant) ||
+                !Guid.TryParse(result.UniqueId, out var subject) || subject == Guid.Empty ||
+                string.IsNullOrWhiteSpace(result.Account?.HomeAccountId?.Identifier) ||
+                (configuredTenant is null && (!Guid.TryParseExact(result.Account.HomeAccountId.TenantId, "D", out var home) ||
+                    home == Guid.Empty || home == PersonalTenant)) ||
+                result.ExpiresOn <= DateTimeOffset.UtcNow || string.IsNullOrEmpty(result.AccessToken) ||
+                result.AccessToken.Any(c => c <= ' ' || c > '~'))
+                throw new IdentityFailure("authentication_required");
+
+            // UI-required fallback can select a different account. A switch must be explicit.
+            if (expected is not null && (tenant != expected.TenantId || subject != expected.Account.ObjectId ||
+                result.Account.HomeAccountId.Identifier != expected.MsalAccount.HomeAccountId.Identifier))
+                throw new IdentityFailure("profile_denied");
+
+            var label = result.Account.Username;
+            if (string.IsNullOrWhiteSpace(label) || label.Length > 320 || label.Any(char.IsControl))
+                label = "Microsoft account";
+            var account = new Account(label, subject);
+            return (new Selected(account, result.Account, tenant), new AccessGrant(account, result.AccessToken, result.ExpiresOn));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) { throw new IdentityFailure("cancelled"); }
+        catch (MsalException error) when (error.ErrorCode == MsalError.AuthenticationCanceledError)
+        {
+            throw new IdentityFailure("cancelled");
+        }
+        catch (Exception error) when (error is MsalException or HttpRequestException or IOException or
+            InvalidOperationException or HttpListenerException or System.ComponentModel.Win32Exception)
+        {
+            // Never surface raw Microsoft sign-in errors, callback URLs or response payloads.
+            throw new IdentityFailure("authentication_required");
+        }
+    }
+}
+
+internal interface ITokenSource
+{
+    Task<AuthenticationResult> Interactive(string scope, Guid? tenantId, CancellationToken token);
+    Task<AuthenticationResult> Silent(string scope, IAccount account, Guid tenantId, CancellationToken token);
+}
+
+internal sealed class SystemBrowser : ITokenSource
+{
+    private readonly IPublicClientApplication app;
+
+    public SystemBrowser(Guid? tenantId, Guid clientId)
+    {
+        if (tenantId == Guid.Empty || clientId == Guid.Empty)
+            throw new ArgumentException("The directory and application IDs must be nonzero.");
+        var builder = PublicClientApplicationBuilder.Create(clientId.ToString("D"))
+            .WithRedirectUri("http://localhost");
+        if (tenantId is Guid tenant)
+            builder.WithAuthority(AzureCloudInstance.AzurePublic, tenant);
+        else
+            builder.WithAuthority(AzureCloudInstance.AzurePublic, AadAuthorityAudience.AzureAdMultipleOrgs);
+        app = builder.Build();
+    }
+
+    public Task<AuthenticationResult> Interactive(string scope, Guid? tenantId, CancellationToken token)
+    {
+        var request = app.AcquireTokenInteractive([scope]).WithUseEmbeddedWebView(false).WithPrompt(Prompt.SelectAccount);
+        if (tenantId is Guid tenant) request.WithTenantId(tenant.ToString("D"));
+        return request.ExecuteAsync(token);
+    }
+
+    public Task<AuthenticationResult> Silent(string scope, IAccount account, Guid tenantId, CancellationToken token) =>
+        app.AcquireTokenSilent([scope], account).WithTenantId(tenantId.ToString("D")).ExecuteAsync(token);
+}

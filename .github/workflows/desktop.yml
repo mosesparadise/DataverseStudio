@@ -1,0 +1,162 @@
+name: Desktop Windows artifacts
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'desktop/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  NuGetAudit: 'true'
+  NuGetAuditMode: all
+  NuGetAuditLevel: high
+
+jobs:
+  verify:
+    name: Audit dependencies and test desktop components
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Audit locked dependencies including Electron and test both clients
+        shell: bash
+        run: |
+          for project in hosted/client desktop/electron; do
+            npm ci --prefix "$project" --ignore-scripts --no-audit
+            npm audit --prefix "$project" --include=dev --audit-level=high
+            npm test --prefix "$project"
+          done
+      - name: Test identity, Dataverse engine and native request policy
+        shell: bash
+        run: |
+          for project in desktop/Studio.Identity.Tests desktop/Studio.Engine.Tests desktop/Studio.Windows/tests; do
+            dotnet restore "$project" --locked-mode
+            dotnet test "$project" --no-restore -c Release
+          done
+      - name: Test the Avalonia WebKit request filter
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
+          cc -std=c11 -Wall -Wextra -Werror -o "$RUNNER_TEMP/filter-test" \
+            desktop/Studio.Avalonia/tests/StudioExtensionTests.c $(pkg-config --cflags --libs webkit2gtk-web-extension-4.1)
+          "$RUNNER_TEMP/filter-test"
+      - name: Test the packaging checks
+        run: python3 -B -m unittest discover -s desktop/ci
+
+  windows:
+    name: Build, exercise, scan and package all three editions
+    needs: verify
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Restore the locked clients
+        shell: bash
+        run: |
+          npm ci --prefix hosted/client --ignore-scripts --no-audit
+          npm ci --prefix desktop/electron --ignore-scripts --no-audit
+      - name: Build WPF, Electron and Avalonia and exercise each packaged engine
+        env:
+          STUDIO_DESKTOP_CLIENT_ID: ${{ github.event_name != 'pull_request' && vars.STUDIO_DESKTOP_CLIENT_ID || '' }}
+        run: python desktop/ci/windows.py build "$env:RUNNER_TEMP/studio"
+      - name: Exercise the environment picker and Trace Explorer with synthetic data
+        shell: pwsh
+        run: |
+          Copy-Item "$env:RUNNER_TEMP/studio/apps/DataverseStudio-win32-x64/resources/engine" desktop/electron/engine -Recurse
+          node hosted/client/desktop-check.mjs
+      - name: Scan staged applications for known vulnerabilities and secrets
+        shell: pwsh
+        run: |
+          $archive = "$env:RUNNER_TEMP/trivy.zip"
+          Invoke-WebRequest -Uri 'https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_windows-64bit.zip' -OutFile $archive
+          if ((Get-FileHash -Algorithm SHA256 $archive).Hash -ne 'a9edb7f1fa8cc1617368dc9012a949448f37e0649f3995028bf15d0915115ceb') {
+            throw 'Trivy archive checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP/trivy"
+          & "$env:RUNNER_TEMP/trivy/trivy.exe" fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 --timeout 10m --no-progress --skip-version-check --db-repository ghcr.io/aquasecurity/trivy-db:2 "$env:RUNNER_TEMP/studio/apps"
+      - name: Verify the scanned inputs, create ZIPs and check every archived file
+        run: python desktop/ci/windows.py package "$env:RUNNER_TEMP/studio"
+
+      # Direct file uploads avoid wrapping a ZIP in another ZIP. No release write access.
+      - name: Publish WPF
+        id: wpf
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/studio/dist/DataverseStudio-wpf-win-x64-${{ github.run_id }}-${{ github.run_attempt }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish Electron
+        id: electron
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/studio/dist/DataverseStudio-electron-win-x64-${{ github.run_id }}-${{ github.run_attempt }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish Avalonia
+        id: avalonia
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/studio/dist/DataverseStudio-avalonia-win-x64-${{ github.run_id }}-${{ github.run_attempt }}.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish SHA-256 checksums
+        id: checksums
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/studio/dist/SHA256SUMS-${{ github.run_id }}-${{ github.run_attempt }}.txt
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Link the verified Windows downloads
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          WPF: ${{ steps.wpf.outputs.artifact-url }}
+          ELECTRON: ${{ steps.electron.outputs.artifact-url }}
+          AVALONIA: ${{ steps.avalonia.outputs.artifact-url }}
+          SUMS: ${{ steps.checksums.outputs.artifact-url }}
+        run: |
+          @"
+          ### Windows x64 · unsigned evaluation builds
+
+          [WPF]($env:WPF) · [Electron]($env:ELECTRON) · [Avalonia]($env:AVALONIA) · [SHA-256]($env:SUMS)
+
+          Extract the entire ZIP. See START-HERE.md for the sample investigation and PUBLISHER-SETUP.md for Microsoft sign-in.
+          "@ >> $env:GITHUB_STEP_SUMMARY

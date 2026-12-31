@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { Studio } from './Studio'
 import { StudioController } from './controller.ts'
+import { desktopRequestOptions } from './desktopConnection.ts'
 import { safeMessage } from './session.ts'
 
 import { parseLink, type TraceTarget } from './links.ts'
@@ -25,7 +26,8 @@ const controller = new StudioController({
         disconnect={() => void controller.change(null)} />
     ))
   },
-  request: (url, options) => fetch(url, options),
+  desktop: import.meta.env.MODE === 'desktop',
+  request: (url, options) => fetch(url, import.meta.env.MODE === 'desktop' ? desktopRequestOptions(options) : options),
   navigate: () => location.replace('/auth/continue'),
   invalidate: generation => channel.postMessage(generation ? { expired: generation } : 'invalidate')
 })

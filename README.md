@@ -6,6 +6,10 @@ Dataverse Studio is a web workspace for investigating Microsoft Dataverse operat
 
 Open [Dataverse Studio v4](v4/Dataverse-Studio-v4.html) or see the [v4 walkthrough and test instructions](v4/README.md). The [v4 local connector](v4/server/README.md) supports switching approved Dataverse organizations, tenants and accounts. The hosted service and client live in [hosted/](hosted/README.md).
 
+## Desktop proof of concept
+
+Compare [WPF with WebView2, Electron and Avalonia](desktop/README.md) using the same Trace Explorer, correlation worker and .NET read path. After [one-time publisher setup](desktop/PUBLISHER-SETUP.md), users [sign in with Microsoft and choose a sandbox](desktop/START-HERE.md#connect-an-approved-sandbox) in their signed-in directory. No environment URL, IDs or personal app registration are required. All three editions also support URL entry, OAuth connection strings, advanced sign-in and an [offline sample](desktop/START-HERE.md#compare-editions-in-five-minutes). The desktop evaluation leaves the hosted release gates unchanged.
+
 ## Phase 0 · v4 reference
 
 Product and Engineering [approved G0](specs/001-trace-explorer/phase-0/README.md) on 2026-12-29. The v4 build, all 16 requirements, their priorities and six architecture decisions form the implementation baseline.

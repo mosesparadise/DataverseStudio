@@ -89,33 +89,6 @@ internal sealed class SavedViews : IDisposable
 
 public static partial class StudioHost
 {
-    private static async Task<IResult> ManageViews(HttpContext ctx, Deployment deployment)
-    {
-        var user = await OperatorFor(ctx, deployment);
-        if (user is null) return Fault(401, "authentication_required");
-        if (CheckPost(ctx.Request, deployment, user) is { } invalid) return invalid;
-        if (!deployment.EnableTraceReads || !deployment.EnableSavedViews || user.State.Active is not { } active)
-            return Fault(403, "capability_denied");
-        if (!Permissions(user, deployment).Investigate) return RevokeAccess(ctx, user);
-
-        SavedViews.Command command;
-        try { command = await ReadViewCommand(ctx.Request); }
-        catch (QueryException error) { return Fault(400, error.Code); }
-        catch (Exception error) when (error is JsonException or InvalidOperationException or ArgumentException)
-        {
-            return Fault(400, "invalid_request");
-        }
-
-        // No cached names or criteria are disclosed without a fresh privilege check.
-        if (!active.CanProbe(DateTimeOffset.UtcNow)) return Fault(503, "service_unavailable");
-        if (await RecheckAccess(ctx, deployment, user, active) is { } denied) return denied;
-        ctx.RequestAborted.ThrowIfCancellationRequested();
-        var owner = new SavedViews.Owner(active.Target.TenantId, active.Organization.OrganizationId,
-            active.Target.Profile.ProfileKey, user.Id, active.Organization.UserId);
-        return ctx.RequestServices.GetRequiredService<SavedViews>().Apply(owner, command,
-            NewHandle, (status, code) => Fault(status, code), user.State.Lifetime.Token);
-    }
-
     private static async Task<SavedViews.Command> ReadViewCommand(HttpRequest request)
     {
         const int limit = 8192;

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>win-x64;linux-x64;osx-arm64;osx-x64</RuntimeIdentifiers>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Shared>../../hosted/Studio.Web</Shared>
+    <Fixtures>../../hosted/Studio.Web.Tests</Fixtures>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Studio.Identity/Studio.Identity.csproj" />
+    <InternalsVisibleTo Include="Studio.Engine.Tests" />
+    <!-- Share the closed read path without the hosted confidential-client credentials. -->
+    <Compile Include="../../hosted/Studio.Catalog/ProfileCatalog.cs" Link="Shared/ProfileCatalog.cs" />
+    <Compile Include="$(Shared)/DataverseVerifier.cs;$(Shared)/TraceLedger.cs;$(Shared)/TraceQuery.cs;$(Shared)/TracePlan.cs;$(Shared)/TraceTransport.cs;$(Shared)/DetailTransport.cs;$(Shared)/DiagnosticPolicy.cs;$(Shared)/SummaryProjection.cs;$(Shared)/DetailRequest.cs;$(Shared)/SavedViews.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="$(Fixtures)/Preview/SampleDetails.cs" Link="SampleDetails.cs" />
+    <Content Include="$(Fixtures)/Fixtures/*.json;../../tools/preview/extra.json" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../hosted/client/dist-desktop/**/*" Link="client/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RequireDesktopClient" BeforeTargets="Publish">
+    <Error Condition="!Exists('../../hosted/client/dist-desktop/index.html')" Text="Build the desktop client first (npm run build:desktop in hosted/client)." />
+  </Target>
+</Project>

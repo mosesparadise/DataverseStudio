@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { lazy, Suspense, useState, type MouseEvent } from 'react'
 import { Button, FluentProvider, Input, Select, Spinner, webLightTheme } from '@fluentui/react-components'
 import {
   ArrowClockwise20Regular, ArrowRight20Regular, Building20Regular, CheckmarkCircle20Regular,
@@ -11,6 +11,9 @@ import type { StudioController } from './controller.ts'
 import './studio.css'
 import type { Bookmark } from './Bookmarks.tsx'
 import { Explorer } from './Explorer.tsx'
+
+const DesktopLogin = import.meta.env.MODE === 'desktop' ? lazy(() => import('./DesktopLogin')) : null
+const DesktopPicker = import.meta.env.MODE === 'desktop' ? lazy(() => import('./DesktopPicker')) : null
 
 const theme = {
   ...webLightTheme,
@@ -119,6 +122,11 @@ function Layers() {
 
 function Landing({ state, target, message, refresh }: StudioProps) {
   const anonymous = state === 'anonymous'
+  if (DesktopLogin && anonymous) return (
+    <Suspense fallback={<Spinner label="Opening Studio" />}>
+      <DesktopLogin illustration={<Layers />} message={message} refresh={refresh} />
+    </Suspense>
+  )
   const retry = state === 'revoked' || state === 'error'
   const title = {
     anonymous: 'Sign in to Dataverse Studio',
@@ -143,7 +151,7 @@ function Landing({ state, target, message, refresh }: StudioProps) {
             <div className="ds-destination">
               <EnvironmentType profile={target} />
               <strong>{target.label}</strong>
-              <span>{target.tenantLabel} · {target.profileKey}</span>
+              <span>{target.tenantLabel}{!DesktopLogin && ' · ' + target.profileKey}</span>
             </div>
           )}
           {anonymous ? (
@@ -159,6 +167,10 @@ function Landing({ state, target, message, refresh }: StudioProps) {
           ) : (
             <div className="ds-wait" role="status"><Spinner size="tiny" />{title}…</div>
           )}
+          {DesktopLogin && target && state === 'connecting' && <>
+            <p>Complete Microsoft sign-in in your browser if prompted.</p>
+            <Button onClick={refresh}>Cancel connection</Button>
+          </>}
         </div>
         <div className="ds-art"><Layers /></div>
       </section>
@@ -177,7 +189,7 @@ function ActiveConnection({ active, profile }: { active: ActiveScope, profile: P
       </div>
       <dl className="ds-properties">
         <div><dt>Account</dt><dd>{active.accountLabel}</dd></div>
-        <div><dt>Tenant</dt><dd>{profile.tenantLabel}</dd></div>
+        <div><dt>{DesktopLogin && profile.profileKey.startsWith('org-') ? 'Environment host' : 'Tenant'}</dt><dd>{profile.tenantLabel}</dd></div>
         <div><dt>Organization ID</dt><dd className="ds-mono">{active.organizationId}</dd></div>
         <div>
           <dt>Plug-in tracing</dt><dd>{settingNames[active.loggingSetting]}</dd>
@@ -283,6 +295,7 @@ export function Studio(props: StudioProps & { controller: StudioController, init
   const session = state === 'connected' || state === 'disconnected' ? props.session : null
   const active = state === 'connected' ? session?.activeScope : null
   const current = session?.profiles.find(p => active?.profileKey === p.profileKey)
+  const sample = session?.profiles[0]?.profileKey === 'sales-uat'
   const account = active?.accountLabel ?? session?.operatorLabel
 
   return (
@@ -294,6 +307,9 @@ export function Studio(props: StudioProps & { controller: StudioController, init
           <span className="ds-location">{exploring ? 'Trace Explorer' : 'Environments'}</span>
           {current && <div className="ds-summary"><Database20Regular /><strong>{current.label}</strong><EnvironmentType profile={current} /></div>}
           {account && <div className="ds-account"><Person20Regular /><div><small>Account</small><strong>{account}</strong></div></div>}
+          {DesktopLogin && <span className="ds-kind" data-kind="Sandbox">
+            {!session ? 'Desktop' : sample ? 'Sample data' : active ? 'Live sandbox' : 'Signed in'}
+          </span>}
           <span className="ds-readonly"><LockClosed20Regular />Read only</span>
           {session && (
             <Button onClick={disconnect} icon={active ? <PlugDisconnected20Regular /> : <SignOut20Regular />}>
@@ -309,18 +325,24 @@ export function Studio(props: StudioProps & { controller: StudioController, init
             <Explorer environment={current?.label ?? active.profileKey} initialLink={launch} entries={bookmarks} update={setBookmarks}
               canInspect={session.capabilities.inspectMaskedText} controller={props.controller} active={active} environments={() => navigate(false)} /> :
             session ? (
-            <div className="ds-content">
+            <div className={DesktopPicker ? 'ds-content dp-directory' : 'ds-content'}>
               <div className="ds-heading">
-                <div><div className="ds-kicker">Workspace</div><h1>Environments</h1></div>
-                <Button icon={<ArrowClockwise20Regular />} onClick={refresh}>Refresh</Button>
+                <div><div className="ds-kicker">Workspace</div>
+                  <h1>{DesktopPicker && !active ? 'Choose an environment' : 'Environments'}</h1></div>
+                {(!DesktopPicker || active) &&
+                  <Button icon={<ArrowClockwise20Regular />} onClick={refresh}>Refresh</Button>}
               </div>
               <p>{active
-                ? 'Changing environments or accounts clears the current investigation in all Studio tabs.'
-                : 'Choose an approved environment, then select your Microsoft account.'}</p>
+                ? DesktopPicker ? 'Changing environments or accounts clears the current investigation.'
+                  : 'Changing environments or accounts clears the current investigation in all Studio tabs.'
+                : DesktopPicker && sample
+                  ? 'Connect to Sales UAT to investigate a stock allocation failure, or choose Service QA for an independent dataset.'
+                  : DesktopPicker ? 'Choose an approved sandbox in your signed-in directory. Studio checks your trace access when you connect.'
+                    : 'Choose an approved environment, then select your Microsoft account.'}</p>
               {message && <Notice text={message} />}
               {active && current ? (
                 <ActiveConnection active={active} profile={current} />
-              ) : (
+              ) : !DesktopPicker && (
                 <div className="ds-banner">
                   <span className="ds-glyph"><Database24Regular /></span>
                   <div><strong>No active connection</strong>
@@ -328,7 +350,9 @@ export function Studio(props: StudioProps & { controller: StudioController, init
                   </div>
                 </div>
               )}
-              <Picker key={session.generation} session={session} connect={connect} />
+              {DesktopPicker ? <Suspense fallback={<Spinner label="Loading environments" />}>
+                <DesktopPicker key={session.generation} session={session} connect={connect} sample={sample} />
+              </Suspense> : <Picker key={session.generation} session={session} connect={connect} />}
             </div>
           ) : <Landing {...props} />}
         </main>

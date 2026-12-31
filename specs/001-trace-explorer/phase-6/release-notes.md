@@ -4,7 +4,7 @@
 
 ## What changed
 
-- The [current candidate](candidate.json) freezes 86 inputs at `5a365c3`. The reader supports expansion, line wrapping, text search, issue and frame navigation, and a structured exception summary. Only the [synthetic preview](../../../tools/preview/README.md) supplies readable examples. No hosted access rules changed.
+- The [current candidate](candidate.json) freezes 93 inputs at `6e04512`. The shared client adds desktop-only sign-in and environment selection. The desktop engine reuses the hosted diagnostic request parser. Hosted access rules, diagnostic masking and deployment defaults are unchanged.
 - The original [T25](t25.md) rehearsal covered 84 inputs from `288fabd`, the requirement matrix, defect review, isolated HTTPS slot, packaged client, default-off switches and anonymous denials. Its slot results are historical.
 - [T26](t26.md) rehearses replacement of both application and proxy with a distinct historical build. The test checks TLS continuity, disabled reads, access denial, invalidation of sessions and cursors, and isolation of private views. The Phase 4 image is a fixture. No approved predecessor exists.
 - [T27](t27.md) adds an offline review of eight fictional support cycles across four independent exercises. One rotation pauses for slow and throttled reads. Another stops for an incorrect report population. The simulated thresholds remain provisional.

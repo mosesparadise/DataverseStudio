@@ -4,3 +4,4 @@
 /LICENSE text eol=lf
 /prototype/engine.js text eol=lf
 /specs/001-trace-explorer/backlog.csv text eol=crlf
+/desktop/register-studio.sh text eol=lf
