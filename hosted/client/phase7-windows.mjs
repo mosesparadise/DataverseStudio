@@ -20,14 +20,17 @@ async function privatePort() {
 export async function launch(host, path, exercise) {
   const port = await privatePort()
   const flag = '--remote-debugging-port=' + port
-  const env = { ...process.env }
-  if (host !== 'electron') env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = flag + ' --disable-gpu --force-renderer-accessibility'
   const args = host === 'electron' ? [flag] : []
-  const child = spawn(path, args, { env, cwd: dirname(path), stdio: 'ignore' })
+  const child = spawn(path, args, { cwd: dirname(path), stdio: 'ignore' })
   await once(child, 'spawn')
   const closed = once(child, 'close')
   let browser
   try {
+    if (host !== 'electron') {
+      execFileSync('powershell.exe', ['-NoProfile', '-File', 'desktop/ci/phase7-window.ps1', String(child.pid)],
+        { timeout: 115000, stdio: 'inherit' })
+      return { walkthrough: 'Windows UI Automation' }
+    }
     const end = Date.now() + 45000
     while (Date.now() < end) {
       if (child.exitCode !== null) throw Error(host + ' exited before opening the sample')
@@ -45,14 +48,6 @@ export async function launch(host, path, exercise) {
       await sleep(150)
     }
     throw Error(host + (browser ? ' did not open the local page' : ' did not start its renderer'))
-  } catch (error) {
-    if (child.exitCode === null) {
-      try {
-        execFileSync('powershell.exe', ['-NoProfile', '-File', 'desktop/ci/phase7-window.ps1', String(child.pid)],
-          { timeout: 12000, stdio: 'inherit' })
-      } catch { console.error('Window inspection unavailable') }
-    }
-    throw error
   } finally {
     try {
       await browser?.close()
@@ -61,7 +56,10 @@ export async function launch(host, path, exercise) {
           '(Get-Process -Id ' + child.pid + ' -ErrorAction Stop).CloseMainWindow()'], { timeout: 8000 })
       }
       const [code] = await Promise.race([closed, sleep(10000, [], { ref: false })])
-      if (code !== 0) throw Error(host + ' failed to close cleanly')
+      if (code !== 0) {
+        console.error(host, 'exit status', code ?? 'timeout')
+        throw Error(host + ' failed to close cleanly')
+      }
     } finally {
       if (child.exitCode === null) child.kill()
     }

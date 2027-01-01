@@ -50,6 +50,15 @@ jobs:
           }
           (Get-Item $edge).VersionInfo.ProductVersion
       - name: Compare the three Windows applications using synthetic data
-        env:
-          PW_CHROMIUM_ATTACH_TO_OTHER: '1'
         run: node hosted/client/phase7-windows.mjs "$env:RUNNER_TEMP/comparison"
+
+      - name: Identify managed exceptions in the packaged test applications
+        if: failure()
+        run: |
+          $events = Get-WinEvent -FilterHashtable @{LogName='Application'; ID=1026; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue
+          foreach ($event in $events) {
+            if ($event.Message -match 'Studio\.(Avalonia|Windows|Engine)\.exe') {
+              [regex]::Matches($event.Message, '(?m)(?:[A-Za-z0-9_.]+Exception|at (?:Studio|Avalonia|Microsoft.Web.WebView2)\.[A-Za-z0-9_.<>]+)') |
+                Select-Object -First 15 -ExpandProperty Value
+            }
+          }

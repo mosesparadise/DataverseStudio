@@ -18,6 +18,7 @@
     "hosted/Studio.Web.Tests/Fixtures/wingtip.json": "415c34ecbedc278f3e78575d6a5dc5aff46393a303d1f925b07e5a1baac8c417",
     "tools/preview/extra.json": "c82d683e02ff5444e78bc1d54ff7b19bbaf1571f800c05e6907beaa8552ba0db",
     "hosted/client/phase7-sample.mjs": "c35aa08931e0b6d8a79a49bde2cbc4ae50aa4f26f75e6c151689dd77b990dd3e",
-    "hosted/client/phase7-windows.mjs": "089ce38c87fb44706193c4c05107917107d6ee6de8e10961aa61c273a2199f43"
+    "hosted/client/phase7-windows.mjs": "eb95b0436967a7ec6939653d64620ebe73fe499890f5ff47fe443f58793c2c70",
+    "desktop/ci/phase7-window.ps1": "643c49f2fa4f3f945a126eca1e8708c30e727dad64e8ab066c6c47b3282d4513"
   }
 }
