@@ -37,6 +37,8 @@ Ready means an actionable **Explore sample data** control. Working sets and CPU 
 | Pointer selection, scroll offset and late detail cancellation in the shell | Pending | Passed via Playwright | Pending |
 | Screen reader and physical mouse | Pending | Pending | Pending |
 
+A [repeat on main](https://github.com/mosesparadise/DataverseStudio/actions/runs/53199982523/job/164744677415) missed the WPF Escape result and Avalonia Tab position. The completed run above establishes observed behavior, with repeatability on managed devices still open. The harness now requires two consecutive focus observations on the expected control before proceeding. A timeout fails the run without resending the key.
+
 On both WebView2 shells the automation invoked Top, Bottom and Next frame. It did not measure the native scroll offset. The [Avalonia toolbar probe](https://github.com/mosesparadise/DataverseStudio/actions/runs/53198097336/job/164738691002) reported a disabled automation element. Recheck pointer and accessibility activation independently of keyboard zoom. The original Avalonia packaging failure was resolved in the corrected set. Separate renderer-crash recovery and temporary profile cleanup still require review on every host.
 
 ## Maintenance and cost

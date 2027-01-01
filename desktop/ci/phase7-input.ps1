@@ -18,6 +18,24 @@ function Test-ActiveShell {
         !$shell.HasExited -and $shell.MainWindowHandle -ne [IntPtr]::Zero -and
         [StudioFocus]::GetForegroundWindow() -eq $shell.MainWindowHandle
 }
+# UI Automation focus can arrive after both the DOM change and the key-up.
+# Require the expected focus to persist across two samples. Never resend a
+# key or move focus to the expected result to make a failed action pass.
+function Wait-ReaderFocus([string]$label) {
+    $limit = [datetime]::UtcNow.AddSeconds(8)
+    $stable = 0
+    do {
+        try {
+            $target = Get-ReaderControl $label
+            if ($target -and $target.Current.HasKeyboardFocus -and (Test-ActiveShell)) {
+                $stable++
+                if ($stable -eq 2) { return }
+            } else { $stable = 0 }
+        } catch [Windows.Automation.ElementNotAvailableException] { $stable = 0 }
+        Start-Sleep -Milliseconds 250
+    } until ([datetime]::UtcNow -gt $limit)
+    throw "Expected stable keyboard focus on $label"
+}
 function Send-ReaderKey([ValidateSet('{TAB}','{ESC}','^{ADD}')][string]$Key) {
     if (!(Test-ActiveShell)) { throw 'Keyboard input requires the foreground test window' }
     [System.Windows.Forms.SendKeys]::SendWait($Key)
@@ -27,6 +45,7 @@ function Set-ReaderZoom {
     $before = (Get-ReaderControl 'Trace messages').Current.BoundingRectangle.Height
     if (Test-ActiveShell) {
         (Get-ReaderControl 'Trace messages').SetFocus()
+        Wait-ReaderFocus 'Trace messages'
         foreach ($i in 1..10) { Send-ReaderKey '^{ADD}' }
     } else {
         if ($env:STUDIO_TEST_RUNNER -eq 'github-hosted') { throw 'No foreground for zoom input' }
@@ -44,9 +63,9 @@ function Test-NativeReader([int]$scale) {
     Confirm-Sample @('Requested units = 8')
     Invoke-SampleControl '^Expand$'
     if (Test-ActiveShell) {
-        if (!(Get-ReaderControl 'Collapse').Current.HasKeyboardFocus) { throw 'Missing initial reader focus' }
+        Wait-ReaderFocus 'Collapse'
         Send-ReaderKey '{TAB}'
-        if (!(Get-ReaderControl 'Hide details').Current.HasKeyboardFocus) { throw 'Unexpected reader Tab order' }
+        Wait-ReaderFocus 'Hide details'
     } elseif ($env:STUDIO_TEST_RUNNER -eq 'github-hosted') { throw 'No foreground for Tab' }
     Invoke-SampleControl '^Exception$'
     Confirm-Sample @('0x80040265', '6 frames', 'CheckQuantity')
@@ -58,10 +77,10 @@ function Test-NativeReader([int]$scale) {
     Invoke-SampleControl '^Top$'
     if (Test-ActiveShell) {
         (Get-ReaderControl 'Top').SetFocus()
-        Start-Sleep -Milliseconds 200
+        Wait-ReaderFocus 'Top'
         Send-ReaderKey '{ESC}'
         Confirm-Sample @('Expand') 'Collapse'
-        if (!(Get-ReaderControl 'Expand').Current.HasKeyboardFocus) { throw 'Reader did not return focus' }
+        Wait-ReaderFocus 'Expand'
         Write-Host "T32 $Edition $scale percent native Tab and Escape passed"
     } else {
         if ($env:STUDIO_TEST_RUNNER -eq 'github-hosted') { throw 'No foreground for Escape' }

@@ -23,7 +23,7 @@
     "desktop/ci/phase7-automation.ps1": "82cf985c1b6225109cee789ab870598c54b4cbefb67d8bd5f1ecc2f4bc5268fc",
     "desktop/ci/phase7-lifecycle.ps1": "daa3f494a07ff0a1b544595db9ee3589265b62ea98c5d8c7e5a84018b957e0b7",
     "hosted/client/phase7-boundary.mjs": "584b47679b84388ccfa9242e5d9edeaea2b802d6c3c875db464fe885e38abfa6",
-    "desktop/ci/phase7-input.ps1": "9079bf4759d02bd965a6ed7b997d0e5bc1d34e1aed2d39c36559c2b2d2881b46",
+    "desktop/ci/phase7-input.ps1": "6c0eaa91fb21954d084c872eb47c87240745c8f50725595254599a93b53f4ad6",
     "hosted/client/phase7-reader.mjs": "64adc6981dcf76d8635fff0eeacb2ecb067ef7778873221fbc8cd27c4786f184"
   }
 }
