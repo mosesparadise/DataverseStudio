@@ -7,6 +7,7 @@ import { createServer } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { readFileSync } from 'node:fs'
+import { walkthrough } from './phase7-reader.mjs'
 import { compareSample } from './phase7-sample.mjs'
 
 async function privatePort() {
@@ -17,17 +18,17 @@ async function privatePort() {
   return port
 }
 
-export async function launch(host, path, exercise) {
+export async function launch(host, path, exercise, factor = 1) {
   const port = await privatePort()
   const flag = '--remote-debugging-port=' + port
-  const args = host === 'electron' ? [flag] : []
+  const args = host === 'electron' ? [flag, '--force-device-scale-factor=' + factor] : []
   const child = spawn(path, args, { cwd: dirname(path), stdio: 'ignore' })
   await once(child, 'spawn')
   const closed = once(child, 'close')
   let browser
   try {
     if (host !== 'electron') {
-      execFileSync('powershell.exe', ['-NoProfile', '-File', 'desktop/ci/phase7-window.ps1', String(child.pid)],
+      execFileSync('powershell.exe', ['-NoProfile', '-File', 'desktop/ci/phase7-window.ps1', String(child.pid), host],
         { timeout: 210000, stdio: 'inherit' })
       return { walkthrough: 'Windows UI Automation' }
     }
@@ -43,7 +44,11 @@ export async function launch(host, path, exercise) {
       if (page) {
         page.setDefaultTimeout(12000)
         await page.getByRole('button', { name: 'Explore sample data' }).waitFor()
-        return await exercise(page, child)
+        if (await page.evaluate(() => window.devicePixelRatio) !== factor) throw Error('Unexpected renderer scale')
+        const result = await exercise(page, child)
+        await walkthrough(page)
+        console.log('T32 electron', factor, 'x scale input, focus, selection, scroll and cancellation passed')
+        return result
       }
       await sleep(150)
     }
@@ -74,6 +79,10 @@ for (const [host, path] of Object.entries(apps)) {
   try {
     const result = await launch(host, path, compareSample)
     console.log('T29', host, JSON.stringify(result))
+    if (host === 'electron') {
+      const scaled = await launch(host, path, compareSample, 2)
+      console.log('T32 electron 2x device scale', JSON.stringify(scaled))
+    }
   } catch (error) {
     failures++
     console.error(host, error.stack)

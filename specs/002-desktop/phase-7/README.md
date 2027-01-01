@@ -54,3 +54,16 @@ node hosted/client/phase7-boundary.mjs "$env:TEMP/comparison"
 ```
 
 Require two launches per packaged engine, positive controls around the denied requests and an unreachable previous endpoint. The lifecycle check independently verifies the listeners of the running native applications using a client without launch credentials. Any unauthorized response carrying session data or an open listener after exit fails the comparison.
+
+## T32 · Native reader and accessibility
+
+The Windows walkthrough now reads a single accessibility snapshot per step. If WebView2 replaces a result during activation, reacquire the element from the same window within the original timeout. No step can pass until the expected investigation appears. The [native reader](../../../desktop/ci/phase7-input.ps1) checks expansion, frame search and navigation. Keyboard input requires a disposable hosted runner and the Studio window in the foreground. Treat every unverified observation as pending.
+
+Run this sequence on each edition at 100% and again at 200%. Keep the device resolution fixed and record whether the larger view is native zoom, device scale or an equivalent viewport.
+
+1. From Sales UAT, open the depth-three Warehouse match. Verify four executions across three requests. Use a pointer to select the failing execution. Open Trace messages and expand it. Keyboard focus should move to Collapse. Tab to Hide details.
+2. Open Exception. Search for `CheckQuantity` and verify a single occurrence in the six frames. Step through frames and inspect long lines with wrapping off and on. Select text, scroll to the bottom and return to the top. The dialog must stay operable.
+3. Press Escape. Focus should return to Expand. Switch to Service QA while another Sales detail is loading. A late response must never restore Sales content. Run the same correlation and verify two Wingtip rows.
+4. Record keyboard focus, pointer operation and screen-reader output separately. WPF uses Ctrl+Add. Avalonia also offers a zoom toolbar. The WebView2 check credits doubled magnification only if the same control doubles in height. Electron removes the native menu. A second launch with a 2× device scale verifies pixel ratio and the same walkthrough. This does not establish a user-facing zoom shortcut.
+
+Run `node hosted/client/phase7-reader.mjs "$env:TEMP/comparison"` after the T31 browser installation. The [shared renderer check](../../../hosted/client/phase7-reader.mjs) uses each packaged engine and its own installed client in isolated Chromium contexts. A 1440 × 960 viewport at scale 1 and 720 × 480 at scale 2 cover equivalent layout space. A controlled delay holds a real synthetic details response across the switch. Require an aborted request and no Sales text after releasing it. Only the trusted loopback origin receives the per-launch header. These runs cannot measure a shell shortcut or announce text through assistive technology.

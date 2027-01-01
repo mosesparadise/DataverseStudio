@@ -54,12 +54,16 @@ jobs:
           ./hosted/client/node_modules/.bin/playwright.cmd install chromium --only-shell
           if ($LASTEXITCODE) { throw 'Browser restore failed' }
           node hosted/client/phase7-boundary.mjs "$env:RUNNER_TEMP/comparison"
+      - name: Exercise shared reader input, zoom-equivalent viewports and cancellation
+        run: node hosted/client/phase7-reader.mjs "$env:RUNNER_TEMP/comparison"
       - name: Measure cold process starts, idle use and shutdown on one Windows runner
         shell: powershell
         run: |
           ./desktop/ci/phase7-lifecycle.ps1 "$env:RUNNER_TEMP/comparison"
           python -B desktop/ci/phase7_metrics.py "$env:RUNNER_TEMP/comparison/lifecycle.json"
       - name: Compare the three Windows applications using synthetic data
+        env:
+          STUDIO_TEST_RUNNER: ${{ runner.environment }}
         run: node hosted/client/phase7-windows.mjs "$env:RUNNER_TEMP/comparison"
 
       - name: Identify managed exceptions in the packaged test applications
