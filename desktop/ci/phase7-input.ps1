@@ -9,6 +9,19 @@ public static class StudioFocus {
     public static extern IntPtr GetForegroundWindow();
 }
 '@
+function Select-ReaderDocument {
+    # NativeControlHost can expose many aliases for the same Chromium
+    # subtree. Only drive the document containing the verified sample entry.
+    $type = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [Windows.Automation.ControlType]::Document)
+    $doc = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $type)
+    if ($doc) {
+        $entry = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Explore sample data')
+        if ($doc.FindFirst([Windows.Automation.TreeScope]::Descendants, $entry)) {
+            $script:window = $doc
+        }
+    }
+}
 function Get-ReaderControl([string]$label) {
     $entry = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $label)
     $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $entry)
@@ -26,8 +39,14 @@ function Wait-ReaderFocus([string]$label) {
     $stable = 0
     do {
         try {
-            $target = Get-ReaderControl $label
-            if ($target -and $target.Current.HasKeyboardFocus -and (Test-ActiveShell)) {
+            # Find the focused button within the verified document. Looking up
+            # the first matching name can select a non-focused UIA alias.
+            $focused = [Windows.Automation.PropertyCondition]::new(
+                [Windows.Automation.AutomationElement]::HasKeyboardFocusProperty, $true)
+            $target = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $focused)
+            if ($target -and $target.Current.Name -ceq $label -and
+                $target.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and
+                $target.Current.HasKeyboardFocus -and (Test-ActiveShell)) {
                 $stable++
                 if ($stable -eq 2) { return }
             } else { $stable = 0 }

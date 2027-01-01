@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/phase7-input.ps1"
 $shell = Get-Process -Id $RootId
 Wait-SampleWindow $shell
+Select-ReaderDocument
 try {
     Invoke-SampleControl '^Explore sample data$'
     Invoke-SampleControl '^Connect to Sales UAT$'

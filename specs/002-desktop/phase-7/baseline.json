@@ -19,11 +19,11 @@
     "tools/preview/extra.json": "c82d683e02ff5444e78bc1d54ff7b19bbaf1571f800c05e6907beaa8552ba0db",
     "hosted/client/phase7-sample.mjs": "c35aa08931e0b6d8a79a49bde2cbc4ae50aa4f26f75e6c151689dd77b990dd3e",
     "hosted/client/phase7-windows.mjs": "dafcf47d4ea1a5662c1429cda1d772ad8ccc55fb827d890119603f0c503d4d7e",
-    "desktop/ci/phase7-window.ps1": "4022e4603d86493b759b3bdfc1b57eac414b4c062747e9fac98b6e3197d8c26d",
+    "desktop/ci/phase7-window.ps1": "3dbaece6176ce7560d32b44aa41101d0697715f41c64a4a07fd6ebbc9be5fb9d",
     "desktop/ci/phase7-automation.ps1": "82cf985c1b6225109cee789ab870598c54b4cbefb67d8bd5f1ecc2f4bc5268fc",
     "desktop/ci/phase7-lifecycle.ps1": "daa3f494a07ff0a1b544595db9ee3589265b62ea98c5d8c7e5a84018b957e0b7",
     "hosted/client/phase7-boundary.mjs": "584b47679b84388ccfa9242e5d9edeaea2b802d6c3c875db464fe885e38abfa6",
-    "desktop/ci/phase7-input.ps1": "fcb3f8c166a25e1415b31dd426f17258f2d09b237da16952e9b2afee23b1f500",
+    "desktop/ci/phase7-input.ps1": "c03124eb4e12f5d63a83cdd47a2e0f400e21cb5561e9f4cbeab5ec5a85506348",
     "hosted/client/phase7-reader.mjs": "64adc6981dcf76d8635fff0eeacb2ecb067ef7778873221fbc8cd27c4786f184"
   }
 }
