@@ -26,7 +26,15 @@ public static class StudioChildWindows {
 }
 '@
 function Get-Elements {
-    $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    # Get a coherent snapshot in one call instead of racing a rerender on
+    # every property read across the UI Automation process boundary.
+    $cache = [Windows.Automation.CacheRequest]::new()
+    $cache.Add([Windows.Automation.AutomationElement]::NameProperty)
+    $cache.Add([Windows.Automation.AutomationElement]::IsEnabledProperty)
+    $scope = $cache.Activate()
+    try {
+        $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    } finally { $scope.Dispose() }
 }
 # Avalonia can expose the embedded WebView as a separate child HWND.
 # Limit fallback discovery to descendants of the one process window.
@@ -53,20 +61,25 @@ function Wait-SampleWindow([System.Diagnostics.Process]$proc) {
 function Invoke-SampleControl([string]$pattern) {
     $limit = [datetime]::UtcNow.AddSeconds(15)
     do {
-        foreach ($node in (Get-Elements)) {
-            if ($node.Current.Name -notmatch $pattern -or !$node.Current.IsEnabled) { continue }
-            $invocation = $null
-            if ($node.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invocation)) {
-                $invocation.Invoke()
-            } elseif ($node.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$invocation)) {
-                # aria-pressed is exposed as a UIA toggle, including result rows.
-                $invocation.Toggle()
-            } elseif ($node.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$invocation)) {
-                $invocation.Select()
-            } else { continue }
-            Write-Output "Pressed $pattern"
-            Start-Sleep -Milliseconds 350
-            return
+        try {
+            foreach ($node in (Get-Elements)) {
+                if ($node.Cached.Name -notmatch $pattern -or !$node.Cached.IsEnabled) { continue }
+                $invocation = $null
+                if ($node.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invocation)) {
+                    $invocation.Invoke()
+                } elseif ($node.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$invocation)) {
+                    # aria-pressed is exposed as a UIA toggle, including result rows.
+                    $invocation.Toggle()
+                } elseif ($node.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$invocation)) {
+                    $invocation.Select()
+                } else { continue }
+                Write-Output "Pressed $pattern"
+                Start-Sleep -Milliseconds 350
+                return
+            }
+        } catch [Windows.Automation.ElementNotAvailableException] {
+            # A paged result may be replaced while UIA is activating it.
+            # Reacquire from the same window within the original deadline.
         }
         Start-Sleep -Milliseconds 200
     } until ([datetime]::UtcNow -gt $limit)
@@ -75,7 +88,7 @@ function Invoke-SampleControl([string]$pattern) {
 function Confirm-Sample([string[]]$patterns, [string]$absent = '') {
     $limit = [datetime]::UtcNow.AddSeconds(15)
     do {
-        $text = ((Get-Elements | ForEach-Object { $_.Current.Name }) -join ' ') -replace '\s+', ' '
+        $text = ((Get-Elements | ForEach-Object { $_.Cached.Name }) -join ' ') -replace '\s+', ' '
         $missing = @($patterns | Where-Object { $text -notmatch $_ })
         if (!$missing.Count -and (!$absent -or $text -notmatch $absent)) { return }
         Start-Sleep -Milliseconds 250

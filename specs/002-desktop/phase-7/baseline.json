@@ -18,10 +18,11 @@
     "hosted/Studio.Web.Tests/Fixtures/wingtip.json": "415c34ecbedc278f3e78575d6a5dc5aff46393a303d1f925b07e5a1baac8c417",
     "tools/preview/extra.json": "c82d683e02ff5444e78bc1d54ff7b19bbaf1571f800c05e6907beaa8552ba0db",
     "hosted/client/phase7-sample.mjs": "c35aa08931e0b6d8a79a49bde2cbc4ae50aa4f26f75e6c151689dd77b990dd3e",
-    "hosted/client/phase7-windows.mjs": "c071c77d314b33ad7adcc2c2a489fce8212fb8a0ef768cba65c450155eabb99b",
-    "desktop/ci/phase7-window.ps1": "e7a096ba0628ed4d3bdc8f0bc0ea0e88584aa79c150704cdaf227e7c3fbc8b94",
-    "desktop/ci/phase7-automation.ps1": "ea973a435e0f73960017e654b6bbd56f9cbe2f9c9f21563a9652a769c535c2dc",
+    "hosted/client/phase7-windows.mjs": "3f0e38ad8b4c637f9d38b84915e95873b1a206fca99ce38d6945edcb7e6ee6ed",
+    "desktop/ci/phase7-window.ps1": "821cf121a44dcee49a5f5a585bd790a20cdd7e9e7636af66b17c04980bd592ee",
+    "desktop/ci/phase7-automation.ps1": "baafc27367666ee1d3ebd06bcf3ea83a44dea2dc406a35ad15571e857c8cd928",
     "desktop/ci/phase7-lifecycle.ps1": "daa3f494a07ff0a1b544595db9ee3589265b62ea98c5d8c7e5a84018b957e0b7",
-    "hosted/client/phase7-boundary.mjs": "584b47679b84388ccfa9242e5d9edeaea2b802d6c3c875db464fe885e38abfa6"
+    "hosted/client/phase7-boundary.mjs": "584b47679b84388ccfa9242e5d9edeaea2b802d6c3c875db464fe885e38abfa6",
+    "desktop/ci/phase7-input.ps1": "e9f3cacb7a374b9c9aea9b6529016de8ccb1516ab3fa939d6e5db092b8003c91"
   }
 }

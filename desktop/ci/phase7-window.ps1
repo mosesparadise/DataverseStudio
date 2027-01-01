@@ -1,9 +1,11 @@
-# Read and invoke controls inside the specific test window. No desktop-wide
-# keystrokes, screenshots or log dumps. Only use the pinned fictional builds.
-param([int]$RootId)
+# Read and invoke controls inside the specific test window. Limit keyboard
+# tests to the foreground shell in disposable CI. Only use the pinned fictional builds.
+param([int]$RootId, [string]$Edition)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/phase7-automation.ps1"
-Wait-SampleWindow (Get-Process -Id $RootId)
+. "$PSScriptRoot/phase7-input.ps1"
+$shell = Get-Process -Id $RootId
+Wait-SampleWindow $shell
 try {
     Invoke-SampleControl '^Explore sample data$'
     Invoke-SampleControl '^Connect to Sales UAT$'
@@ -13,13 +15,8 @@ try {
     Invoke-SampleControl 'Warehouse\.ValidateAllocation'
     $correlation = 'c87dd1f8-2da3-4a71-a276-da5d1151a640'
     Confirm-Sample @($correlation, '1 original match', '3 context rows', '3 request IDs', 'Depth 3', '225 ms')
-    Invoke-SampleControl '^Trace messages$'
-    Confirm-Sample @('Requested units = 8')
-    Invoke-SampleControl '^Expand$'
-    Invoke-SampleControl '^Exception$'
-    Confirm-Sample @('0x80040265', '6 frames', 'CheckQuantity')
-    Invoke-SampleControl '^Next frame$'
-    Invoke-SampleControl '^Collapse$'
+    Test-NativeReader 100
+    if (Set-ReaderZoom) { Test-NativeReader 200 }
     Invoke-SampleControl '^Environments$'
     Invoke-SampleControl '^Connect to Service QA$'
     # Navigation belongs to the newly committed session, never the previous scope.
