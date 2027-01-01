@@ -43,3 +43,14 @@ python -B desktop/ci/phase7_metrics.py "$env:TEMP/comparison/lifecycle.json"
 * Open the sample environment picker and verify **Connect to Sales UAT**. After one second to settle, measure CPU time over at least 1.5 seconds. One core at full utilization would use the entire interval. Snapshot working set in bytes per process. Summed resident memory can count shared pages multiple times. The renderer group includes Chromium helpers, GPU and the WebView2 browser process. Require an actual renderer, engine and shell. No process arguments or user names are recorded.
 * Close the main window normally and require exit code zero. In the separate fourth round terminate just the shell. Measure until every retained process handle signals exit, with a 15 second deadline and a further check for late children. Reject changed inventory, missing groups, DPI changes and orphans. A forced exit is never included in a normal median.
 * The job log contains the raw `T30 device` and `T30 sample` records. Compare medians **within one job only**. These short tests describe the runner and sample picker. Repeat on supported client hardware before setting a performance budget.
+
+## T31 · Native and engine authorization
+
+Read the [trust review and failure criteria](trust.md). From a verified T29 directory, run the following before the T30 lifecycle check. The second browser owns an independent test origin. Only synthetic sessions are created.
+
+```powershell
+./hosted/client/node_modules/.bin/playwright.cmd install chromium --only-shell
+node hosted/client/phase7-boundary.mjs "$env:TEMP/comparison"
+```
+
+Require two launches per packaged engine, positive controls around the denied requests and an unreachable previous endpoint. The lifecycle check independently verifies the listeners of the running native applications using a client without launch credentials. Any unauthorized response carrying session data or an open listener after exit fails the comparison.
