@@ -67,3 +67,7 @@ Run this sequence on each edition at 100% and again at 200%. Keep the device res
 4. Record keyboard focus, pointer operation and screen-reader output separately. WPF uses Ctrl+Add. Avalonia also offers a zoom toolbar. The WebView2 check credits doubled magnification only if the same control doubles in height. Electron removes the native menu. A second launch with a 2× device scale verifies pixel ratio and the same walkthrough. This does not establish a user-facing zoom shortcut.
 
 Run `node hosted/client/phase7-reader.mjs "$env:TEMP/comparison"` after the T31 browser installation. The [shared renderer check](../../../hosted/client/phase7-reader.mjs) uses each packaged engine and its own installed client in isolated Chromium contexts. A 1440 × 960 viewport at scale 1 and 720 × 480 at scale 2 cover equivalent layout space. A controlled delay holds a real synthetic details response across the switch. Require an aborted request and no Sales text after releasing it. Only the trusted loopback origin receives the per-launch header. These runs cannot measure a shell shortcut or announce text through assistive technology.
+
+## T33 · Support and maintenance
+
+See the [comparison, raw results and reproducible scoring criteria](comparison.md).

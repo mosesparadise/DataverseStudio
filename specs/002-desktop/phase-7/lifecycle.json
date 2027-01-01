@@ -1,0 +1,650 @@
+{
+  "run": "53193693360-1",
+  "revision": "a4af94d829f8a89f6aa7bcaa8e765ee1e9f7498d",
+  "device": {
+    "os": "10.0.26100",
+    "cores": 4,
+    "width": 1024,
+    "height": 768,
+    "dpi": 96,
+    "webview": "158.0.4370.61"
+  },
+  "samples": [
+    {
+      "host": "wpf",
+      "attempt": 1,
+      "close": "normal",
+      "readyMs": 7244,
+      "shutdownMs": 517,
+      "idleMs": 1514,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "Studio.Windows",
+          "workingSetBytes": 132640768,
+          "cpuMs": 0
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 51142656,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 122040320,
+          "cpuMs": 15.625
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 9740288,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 49299456,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 40607744,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 20520960,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 91656192,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "electron",
+      "attempt": 1,
+      "close": "normal",
+      "readyMs": 907,
+      "shutdownMs": 1292,
+      "idleMs": 1500,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "DataverseStudio",
+          "workingSetBytes": 97402880,
+          "cpuMs": 0
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 50712576,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 68915200,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 47706112,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 108843008,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "avalonia",
+      "attempt": 1,
+      "close": "normal",
+      "readyMs": 2050,
+      "shutdownMs": 426,
+      "idleMs": 1503,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "Studio.Avalonia",
+          "workingSetBytes": 142147584,
+          "cpuMs": 781.25
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 51302400,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 121737216,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 9740288,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 49881088,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 40656896,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 20639744,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 93044736,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "electron",
+      "attempt": 2,
+      "close": "normal",
+      "readyMs": 862,
+      "shutdownMs": 1196,
+      "idleMs": 1502,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "DataverseStudio",
+          "workingSetBytes": 99733504,
+          "cpuMs": 0
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 49680384,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 67588096,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 47689728,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 104275968,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "avalonia",
+      "attempt": 2,
+      "close": "normal",
+      "readyMs": 1747,
+      "shutdownMs": 416,
+      "idleMs": 1514,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "Studio.Avalonia",
+          "workingSetBytes": 141213696,
+          "cpuMs": 1140.625
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 50810880,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 121311232,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 9781248,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 49766400,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 42196992,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 20656128,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 92868608,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "wpf",
+      "attempt": 2,
+      "close": "normal",
+      "readyMs": 1371,
+      "shutdownMs": 332,
+      "idleMs": 1510,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "Studio.Windows",
+          "workingSetBytes": 105582592,
+          "cpuMs": 0
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 50397184,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 117854208,
+          "cpuMs": 62.5
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 9728000,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 48988160,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 42209280,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 20631552,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 91430912,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "avalonia",
+      "attempt": 3,
+      "close": "normal",
+      "readyMs": 1787,
+      "shutdownMs": 446,
+      "idleMs": 1503,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "Studio.Avalonia",
+          "workingSetBytes": 141230080,
+          "cpuMs": 984.375
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 50294784,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 124219392,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 9736192,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 49782784,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 42233856,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 20676608,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 93130752,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "wpf",
+      "attempt": 3,
+      "close": "normal",
+      "readyMs": 1913,
+      "shutdownMs": 324,
+      "idleMs": 1500,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "Studio.Windows",
+          "workingSetBytes": 108240896,
+          "cpuMs": 0
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 50593792,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 114814976,
+          "cpuMs": 46.875
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 9723904,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 48979968,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 40738816,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 20635648,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 92274688,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "electron",
+      "attempt": 3,
+      "close": "normal",
+      "readyMs": 831,
+      "shutdownMs": 1170,
+      "idleMs": 1504,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "DataverseStudio",
+          "workingSetBytes": 97034240,
+          "cpuMs": 0
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 49733632,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 68227072,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 47824896,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 105009152,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "wpf",
+      "attempt": 4,
+      "close": "forced",
+      "readyMs": 1926,
+      "shutdownMs": 274,
+      "idleMs": 1515,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "Studio.Windows",
+          "workingSetBytes": 107700224,
+          "cpuMs": 0
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 50151424,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 115007488,
+          "cpuMs": 46.875
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 9723904,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 42278912,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 48975872,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 20549632,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 94388224,
+          "cpuMs": 31.25
+        }
+      ]
+    },
+    {
+      "host": "electron",
+      "attempt": 4,
+      "close": "forced",
+      "readyMs": 812,
+      "shutdownMs": 43,
+      "idleMs": 1500,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "DataverseStudio",
+          "workingSetBytes": 97222656,
+          "cpuMs": 0
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 49745920,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 67346432,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 47632384,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "DataverseStudio",
+          "workingSetBytes": 104591360,
+          "cpuMs": 0
+        }
+      ]
+    },
+    {
+      "host": "avalonia",
+      "attempt": 4,
+      "close": "forced",
+      "readyMs": 1928,
+      "shutdownMs": 238,
+      "idleMs": 1509,
+      "survivors": 0,
+      "processes": [
+        {
+          "role": "shell",
+          "name": "Studio.Avalonia",
+          "workingSetBytes": 141701120,
+          "cpuMs": 281.25
+        },
+        {
+          "role": "engine",
+          "name": "Studio.Engine",
+          "workingSetBytes": 50544640,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 121982976,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 9711616,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 50024448,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 41123840,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 21385216,
+          "cpuMs": 0
+        },
+        {
+          "role": "renderer",
+          "name": "msedgewebview2",
+          "workingSetBytes": 93065216,
+          "cpuMs": 0
+        }
+      ]
+    }
+  ]
+}
