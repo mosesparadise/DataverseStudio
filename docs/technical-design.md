@@ -1,10 +1,127 @@
-# Dataverse Studio v4 technical design
+# Dataverse Studio technical design
 
-**Trace Explorer engineering baseline and hosted architecture**
+**Desktop first delivery of Trace Explorer**
 
-Preserve the v4 investigation model and correlation engine while moving identity, authorization and sensitive field handling into a hosted service. The first hosted release reads Dataverse Online on behalf of the investigator. Each investigation belongs to one verified organization.
+Build the next release around a Windows x64 application. A Power Platform professional signs in with Microsoft, chooses an eligible Dataverse sandbox and follows a plug-in execution across requests and depths. A private .NET engine handles identity and reads directly on the workstation. The desktop path requires no Studio VPS, server certificate, shared database or managed solution in the customer organization.
 
-### Implementation decisions
+The [desktop proof of concept](../desktop/README.md) at `28f7f3c` contains three unsigned hosts, one engine and the shared Trace Explorer. The production host is undecided. The [product requirements](product-requirements.md) define DES-07 through DES-13. The [implementation plan](implementation-plan.md) tracks their tests and acceptance decisions from G7 through G13. Planned controls below require implementation or verification before release.
+
+| Decision boundary | Current evidence | Next decision |
+| --- | --- | --- |
+| Desktop | Windows builds, synthetic identity and engine tests, scripted picker and trace checks, package scans and checksums | Compare all three native shells on Windows at G7 and confirm the default after live checks at G8. |
+| Hosted | G0 approved the hosted baseline. Phases 1–6 have synthetic evidence. G1–G5 remain open and G6 is on hold. | Keep all five hosted feature switches off by default. Follow the [hosted decision record](../specs/001-trace-explorer/phase-6/decision.json) independently. |
+| v4 | The standalone sample and developer connector remain the reference for behavior and correlation examples. | Reuse the fixtures and expected outcomes. The developer connector's raw field behavior has no authority over desktop access. |
+
+## Desktop architecture and trust boundaries
+
+### DES-07 Windows host selection
+
+The host owns window lifecycle and browser isolation. The React, TypeScript and Fluent UI client owns the workspace. A worker runs the same correlation model used by the hosted client. The native engine owns network access, authentication, authorization checks and masking. Host selection must preserve those boundaries and the shared client.
+
+| Windows host | Rendering and isolation | Maintenance questions |
+| --- | --- | --- |
+| [WPF](../desktop/Studio.Windows) | Evergreen WebView2 with an InPrivate profile and host objects disabled | Measure runtime installation, native keyboard behavior and Windows support cost. |
+| [Electron](../desktop/electron) | Bundled Chromium with a sandboxed renderer, context isolation, an in-memory session and Node disabled in the page | Measure package size and combined memory. Assign ownership for Chromium security updates. |
+| [Avalonia](../desktop/Studio.Avalonia) | Native Avalonia window with WebView2 on Windows. Linux evaluation uses a separate WebKitGTK integration. | Verify focus, scale, window lifecycle and native dependency support on each proposed platform. |
+
+At G7 run the same sample, engine revision and display scale under the same account and Windows build. Record three cold starts per shell, time to usable picker, combined process memory, reader scrolling, keyboard focus, crash recovery and orphaned processes. Replay the [sample](../desktop/START-HERE.md) in Sales UAT and then Service QA. The same correlation ID must show four executions in three requests over 225 ms in the first sandbox and only two executions in the second. A shell that leaks session data or leaves a usable engine after close fails. Record the provisional choice, trade-offs, test machine and evidence. Additional platforms require their own runtime, signing and accessibility checks.
+
+### Private application startup
+
+1. The shell launches its bundled [Studio.Engine](../desktop/Studio.Engine/Program.cs) child with redirected streams. Kestrel binds an ephemeral port on `127.0.0.1`. The engine returns the exact origin and a random 32-byte capability over the private startup pipe. Reject an invalid handshake and close the child.
+2. The native request filter injects `X-Studio-Desktop` only for that origin, including worker assets. The page has no authentication bridge. Block off-origin navigation, redirects and unsolicited new windows. The system browser handles Microsoft sign-in on its own temporary callback port.
+3. The engine checks the capability and exact host on every request. It checks the origin on POST, rejects query strings and cross-site fetches, and caps requests at 8 KiB. It serves the packaged client, enumerated scripts and styles, and closed API routes. Content policy restricts scripts, workers and connections to the local origin. Responses use `no-store`.
+4. On shutdown the shell closes the input pipe. The engine invalidates the session and stops its listener. Unexpected engine termination must close the investigation and require a clean start. Test app exit, forced shell termination, interrupted sign-in and stale requests to the previous port.
+
+**Workstation trust.** The engine receives raw Dataverse fields in the signed-in user's process before masking them. The private header limits access from other origins. A compromised desktop, a modified application directory or a user with process inspection privileges can still expose data. Use devices authorized to handle the underlying fields. Environments requiring central enforcement before data reaches a device need a separate deployment decision. The hosted option retains that boundary.
+
+### DES-08 Authentication and discovery
+
+Use [one publisher registration](../desktop/PUBLISHER-SETUP.md) for normal sign-in across editions. Register a Microsoft Entra public client for organizational accounts, the desktop redirect `http://localhost` and delegated Dynamics CRM `user_impersonation`. The grant is broader than Studio's read-only behavior. Enforce a closed list of Dataverse reads in native code. Consent, Conditional Access and Dataverse privileges still apply.
+
+The publisher can supply the public ID through the Actions variable `STUDIO_DESKTOP_CLIENT_ID` or the packaged `Studio.Desktop.clientid` file. Read it once at startup. Never package a client secret. The evaluation builds from the initial merge lacked a publisher ID. Without a valid ID expose offline samples and explicit advanced registration options only. Users of a publisher-configured build need no individual registration, tenant ID or URL for the standard flow.
+
+| Transition | Engine behavior and failure handling |
+| --- | --- |
+| Signed out to authorizing | After explicit confirmation, [MSAL.NET](../desktop/Studio.Identity/DesktopIdentity.cs) opens the system browser for authorization code flow with PKCE using the organizations authority. Bound the operation to five minutes. Reject personal accounts, missing identity claims, expired grants and a tenant mismatch. |
+| Authorizing to picker | Use the discovery grant to query [Global Discovery](../desktop/Studio.Identity/GlobalDiscovery.cs). Admit enabled commercial sandboxes in the verified tenant. Reject duplicate IDs or origins, a continuation, responses over 2 MiB or more than 250 eligible entries. Explain empty and unsupported results separately. |
+| Picker to verifying | Resolve the selected profile key from this account's discovery set. Acquire a grant for that organization. If silent acquisition requires interaction, recheck tenant, subject and home account after the prompt. A changed identity requires fresh discovery. |
+| Verifying to active | Call `WhoAmI`, match the organization and bind the delegated Dataverse user. Probe one trace ID. Empty success is valid. Optional tracing-setting denial produces Unknown. A denied sandbox can return to its disconnected picker with a new generation and the original deadline. |
+| Active to signed out | Cancel work, discard the generation, clear the worker, results, notes and inspector, and invalidate handles on disconnect, expiry or revoked trace access. A browser may retain a Microsoft session. Studio must still verify the newly selected identity. |
+
+**Alternate paths.** A validated commercial HTTPS root can select a guest directory. An unauthenticated challenge supplies only a tenant hint. Reconstruct the authority, reject ambiguous challenges and require one matching discovered organization. The [connection string parser](../hosted/client/src/desktopConnection.ts) accepts allowlisted OAuth fields and rejects credential fields, duplicate aliases and unsupported options. Send only reviewed settings. The engine independently validates the origin and any organization pin. An explicit custom registration requires both IDs. No pasted value bypasses discovery or changes the publisher registration.
+
+**Planned account continuity.** Today one in-memory MSAL cache belongs to a sign-in. Active sessions expire after at most one hour or earlier on grant expiry. For opt-in persistence, use a supported MSAL cache adapter protected by the operating system for the local user. Partition by publisher client, account and directory. On corruption or unavailable protection discard the entry and require interactive sign-in. Provide a forget action that removes the protected cache and associated recent destinations. Recheck account, directory, discovery, organization and trace access on renewal. Favorites and recent entries are hints only. Never open the previous investigation automatically.
+
+**G8 evidence.** Test all three shells with two approved commercial sandboxes, two permitted identities and one denied identity. Verify MFA return, cancellation, empty discovery, a guest or wrong directory, permission withdrawal and switching during a delayed read. Compare user and organization bindings privately with administrator records. Confirm the default host only after reviewing these results. Production environments stay excluded pending a separate access decision. Desktop evidence does not close the hosted identity gate.
+
+### Private engine contract
+
+The desktop client uses [DesktopSession](../desktop/Studio.Engine/DesktopSession.cs) and [Reads](../desktop/Studio.Engine/Reads.cs). The API shares request shapes with section 15 where feasible. The hosted cookie, confidential client and redirect endpoints remain exclusive to the web deployment.
+
+| Private route | Contract |
+| --- | --- |
+| GET `/desktop/options` | Return account and URL sign-in availability. Keep the publisher configuration inside the engine. |
+| POST `/desktop/start` | Start an offline sample, publisher sign-in, URL flow or explicit registration while signed out. Require approval for live access. Reject another start while a scope exists. |
+| GET `/api/v1/session` | Return the current generation, expiry, profiles, account label, active scope and capabilities. Return the anti-forgery token and feature flags in headers. |
+| POST `/api/v1/connections` or `/api/v1/disconnect` | Serialize transitions. Select one current profile or disconnect. Invalidate the old scope before activation. A successful change returns 204 and the client refreshes its session. |
+| POST under `/api/v1` | Use `searches`, `investigations`, `pages`, `resolve` and `details` for scoped reads. Use `views` for owner-scoped templates. Reject arbitrary Web API paths and queries. |
+
+Scoped POSTs require `X-CSRF-Token` and `X-Studio-Generation`. Trace reads also require a positive `X-Request-Revision`. Check generation after asynchronous work and reject obsolete revisions in the client. A stale scope returns 409, an expired cursor 410 and a read timeout 504. On 429 honor the indicated delay and pause further reads. End the active session on lost authorization. For detail-only denial, recheck summary access before preserving any results. Expose a stable reason and diagnostic reference without upstream errors, account identifiers or tokens in logs.
+
+### DES-09 Trace Explorer verification
+
+The [engine project](../desktop/Studio.Engine/Studio.Engine.csproj) compiles shared .NET source for the Dataverse verifier, query planner, projections, paging, masked details and private views. The [desktop client build](../hosted/client/package.json) selects the desktop request policy and sign-in screens. Keep desktop authentication out of the hosted bundle. Changes to shared inputs require both client builds, shared regression tests and a reviewed hosted snapshot whenever its frozen inputs change.
+
+1. **Find an execution.** The client submits an interval or typed ID to the engine. The engine builds an allowlisted Dataverse query. Summary rows contain no message or exception bodies. The independent exception-ID projection distinguishes present, absent and unknown evidence. Preserve the original match set for counts and analytics.
+2. **Expand across plug-ins.** Use the search handle and selected row ID to recover the correlation from the engine ledger. Expand inside the same organization without the search predicates. Limit missing or invalid correlations to the original execution. The worker groups compatible request contexts, preserves peers and labels timing uncertainty as described in sections 7 and 8.
+3. **Inspect one field.** Require a current investigation reference, member trace ID and allowed field. Recheck membership after the Dataverse response. [Mask in the engine](../hosted/Studio.Web/DiagnosticPolicy.cs) before delivery and cap the response at 100,000 characters. A failed mask or mismatched response releases no body. The reader supports expansion, scrolling, wrapping, search and navigation over available literal text. Never derive a stack frame or quantity hidden by masking.
+4. **Return to the report.** Restore the submitted interval, matched IDs, measure and selection. Verify the metrics in section 10 against an independent authorized read. Pause or invalidate an investigation when its handles expire. A fresh query must disclose changes to the source population.
+
+The [shared ledger](../hosted/Studio.Web/TraceLedger.cs) admits two concurrent operations and up to eight retained read chains per connection. A chain expires after ten minutes. It allows one replay for a lost page response and never stores diagnostic bodies in that replay. Prefer pages of 250. Pause for review at 2,000-row or 24-page boundaries when more data remains. A repeated continuation or hard limit of 10,000 source rows or 120 pages ends the affected projection. Keep partial work identifiable and offer a narrower search. The desktop read budget is 45 seconds per request.
+
+**Outstanding diagnostic decision.** C06 uses literal fictional text. Live reads return masked text. Product and Security must resolve the expected live behavior and repeat C06, H03 and H09 before G9. The proof of concept advertises masked inspection for connected users and relies on delegated reads. It does not reproduce the hosted application role matrix. Specify and enforce any required summary-only policy in the engine before the first detail fetch. Verify direct denied requests, expiry, stale replies, truncation and log hygiene. Raw reveal and diagnostic export remain disabled.
+
+**Acceptance.** Compare trace IDs, exception classification, expansion and reports with independent queries for a fixed interval. Include a known nested operation, ambiguous peers, asynchronous work, deleted rows, throttling and recovery. Keep live caller inference disabled without a verified organization-specific bound. Repeat the three performance measurements in section 12 on the desktop candidate, including at least 100 warm samples per task. Record cold, throttled and failed runs separately. Record L01 access boundaries and L02 expiry and assistive technology on the native candidate. Exercise the entire path with keyboard, screen reader and 200 percent zoom.
+
+### DES-10 Desktop productivity
+
+These P1 extensions build on the current single active scope. Record included and deferred items before freezing the release candidate. Recheck access controls for every included feature.
+
+| State | Proposed owner and lifetime | Failure test |
+| --- | --- | --- |
+| Theme, column order, keyboard shortcuts and window bounds | Store only validated, versioned display preferences per local user. Support reset and accessible defaults. | Corrupt a preference and remove a monitor. Restore a usable, visible window. |
+| Investigation tabs and detached readers | The shell owns window IDs and a single engine lifetime. Bind each pane to one generation, tab, read reference and revision. Pass references through a narrow native action. Load authorized detail on demand. | Change identity during a slow read. Clear all windows and worker state, reject the stale reply and return focus to the opener on close. |
+| Saved views, bookmarks and notes | Today the engine retains up to 20 views per owner in memory for up to 24 hours or process exit. Bookmarks and notes remain tab-local. Any durable view store requires explicit retention, owner binding, deletion and migration checks. | Reopen under another identity. Require an authorized new query and reject a prior owner's view. |
+| Refresh and scheduling | Keep manual refresh available. Make auto-refresh opt-in with one active request per tab, shared concurrency budgets, cancellation and backoff. Stop on disconnect, denial or expiry. | Simulate throttling and reordered responses. Preserve the last valid snapshot with its timestamp and prevent overlapping refreshes. |
+
+Use a portable `#trace/` fragment for **Open link**. The engine rechecks profile, organization, trace and group for the recipient. Never include a port, session handle, token, note or field body. The clipboard may retain sensitive identifiers. A link grants no access. Any export proposal requires separate scope, destination and privacy review before adding a route.
+
+### DES-11 Packaging and recovery
+
+**Implemented automation.** The [Windows workflow](../.github/workflows/desktop.yml) audits locked dependencies, tests the engine and client, builds all three x64 packages, exercises each packaged engine and runs a synthetic walkthrough using the Electron development shell. It scans the staged applications for secrets and known high or critical vulnerabilities, compares shared files and checks each ZIP entry against the staged hashes. Non-PR builds upload temporary Actions artifacts and SHA-256 checksums. These checks establish build evidence. They leave native user journeys, code signing and release approval outstanding.
+
+**Proposed distribution design.** Assign one semantic version to the shell, engine, client assets, runtime dependencies and publisher configuration. Build the installer and portable package from one reviewed revision. Sign executable content with a protected signing service, scan and verify the resulting payload and sign the installer. Bind final hashes, platform, minimum runtime, channel, version and source revision in a signed release manifest. Preserve the build inventory and signatures. Untrusted pull requests have no signing or publication credentials.
+
+Allow automatic update checks only where device policy permits. Retrieve approved manifest metadata over HTTPS without sending trace data or account details. Show the verified publisher, version, prerequisites and release notes. Defer installation while an investigation is active. Verify the trusted publisher, channel, platform, version and payload digest before staging. Reject unsigned, mismatched, downgraded and interrupted downloads. After user confirmation, stop reads, clear the session and replace the complete bundle. Keep a verified compatible predecessor for controlled recovery. If the health check fails, restore that bundle and require fresh sign-in. With no safe predecessor, stop and offer repair. Test clean install, portable use, update failure, rollback, uninstall and local data cleanup on clean Windows machines.
+
+### DES-12 Beta and general availability
+
+Promote only an explicitly approved, signed candidate. Keep beta and stable channels separate. Build the beta record from G7–G11 decisions, a list of shipped capabilities, documented P1 deferrals, package digests, supported systems, known limitations and recovery instructions. Record separate authorizations for public beta distribution and version 1.0 publication. Keep the existing GitHub draft unpublished and the hosted controls unchanged.
+
+Use a named cohort and approved sandboxes. Give support a manual, sanitized reporting path with build version, shell, coarse timings, status and a diagnostic reference. Exclude customer identifiers, trace content, URLs, tokens and raw crash dumps. Suspend expansion on a disclosure, scope mismatch, invalid signature or failed recovery. Reproduce defects against the exact build, record the fix and retest the affected journeys. The release owner records beta results, remaining risks, support coverage, rollback contact and an explicit v1.0 go or hold decision before publication.
+
+### DES-13 Extensible desktop platform
+
+After v1.0, define a versioned first-party module contract. The shell supplies navigation, accessibility, current scope and cancellation. The engine maps a module identifier and approved operation to a typed read and minimal projection. Each request must carry the active generation and pass the engine's capability check. Modules receive projected results and display labels only. Keep tokens, unrestricted Web API access, arbitrary native code loading and registration writes outside the contract.
+
+Exercise a read-only example module with fictional data and use Trace Explorer as the compatibility test. Reject an unknown module version, unsupported operation, stale scope or request for another module's handles. Cancel pending work and release view state when a module is disabled. Verify Trace Explorer still operates and that disconnect clears both modules. Require each proposed explorer, query tool or report to specify its data, permissions, limits, retention, negative tests and independent rollout switch before implementation. Delivering a platform contract grants no access to additional Dataverse tables.
+
+## Hosted architecture and shared reference
+
+The [six G0 architecture decisions](../specs/001-trace-explorer/phase-0/decisions.md) remain the hosted baseline. Desktop delivery changes the execution boundary in ADR-01 and the identity mechanism in ADR-02 for the installed application. Reuse ADR-03 through ADR-05 for projections, conservative inference and bounded reads. Under ADR-06 version desktop-specific routes and fixtures independently of hosted contract changes. Test compatible changes against both builds. The VPS and confidential client requirements apply only to hosted delivery.
+
+### Hosted implementation decisions
 
 | Decision | v4 reference and hosted direction |
 | --- | --- |
@@ -17,7 +134,7 @@ Preserve the v4 investigation model and correlation engine while moving identity
 
 ### Scope and evidence
 
-Sections 1 to 12 describe the hosted target with explicit v4 implementation notes. Section 13 describes the local package. Sections 14 and 15 cover verification and the draft service contract. [G0 approval](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29 established this stack as the implementation baseline. The v4 application continues to run independently.
+Sections 1–3 describe the hosted trust boundary. Sections 4–12 cover shared evidence rules and hosted controls with explicit v4 examples. Section 13 describes the v4 local package. Sections 14 and 15 cover reference verification and the hosted service contract. [G0 approval](../specs/001-trace-explorer/phase-0/README.md#decision-log) on 2026-12-29 established this stack as the implementation baseline. The v4 application continues to run independently.
 
 No plug-in changes, Azure Monitor account or telemetry collector are required. Sovereign clouds, on-premises deployments, automatic directory onboarding, administrative writes and historical collection need separate designs.
 
@@ -33,7 +150,7 @@ The Studio shell owns navigation, identity and connection changes. Trace Explore
 
 The API enforces policy on every read, including reads made by a link. It validates the environment, selects fields and masks sensitive content before returning it. The session cache stores short-lived authorization state and paging references. Operational telemetry receives counts and latency, without diagnostic payloads.
 
-## 2. Environment catalog and session state
+## 2. Hosted environment catalog and session state
 
 **ENV-01 and ENV-02.** Resolve an approved profile key on the server. Verify the actual Dataverse OrganizationId before assigning scope. A Power Platform environment ID, a display label or a copied URL cannot replace that check.
 
@@ -66,7 +183,7 @@ Validate unique keys, HTTPS organization origins, nonzero GUIDs and credential r
 
 Check generation on both sides of each asynchronous boundary. A response from an obsolete generation cannot update the interface, even if cancellation arrived late. Browser history restores identifiers only after access checks.
 
-## 3. Authentication and authorization
+## 3. Hosted authentication and authorization
 
 **Requirements ENV-01 and SEC-01.** Use a confidential web application and the Microsoft identity platform [authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) with PKCE. Register exact redirect URIs. Configure the delegated Dynamics CRM user_impersonation permission and required consent. Avoid shared service identities for investigative reads.
 
@@ -114,9 +231,9 @@ The [SDK execution context](https://www.nuget.org/packages/Microsoft.CrmSdk.Core
 
 **Coverage rule.** Display the setting observed at sign-in as Off, Exceptions, All or Unknown, with observation time in the hosted client. Denial of this optional read leaves permitted traces available. No setting can prove the coverage of an earlier time interval. Keep operation type separate from the SDK message and from any optional system job identity.
 
-## 5. Current query and transport contracts
+## 5. Reference query and transport contracts
 
-**Requirements FND-01 and FND-02.** The prototype exposes the following same-origin contract. The hosted API should version these routes, add typed filters and return pages as they arrive. Keep the Dataverse query builder private to the service.
+**Requirements FND-01 and FND-02.** The v4 developer connector exposes the following same-origin contract. The versioned hosted routes in section 15 support typed filters and incremental paging. Keep the Dataverse query builder private to the service.
 
 | Route | Input and response |
 | --- | --- |
@@ -138,7 +255,7 @@ GET /api/data/v9.2/plugintracelogs?
 Prefer: odata.maxpagesize=250
 ```
 
-Recent queries use createdon greater than or equal to the UTC start and less than the end. Reject intervals with nonpositive duration or a range over 24 hours. Parse GUIDs before constructing literals. For future server filters accept only approved operators and columns. Double embedded apostrophes in string literals and encode the assembled expression once. Keep URLs out of request logs.
+Recent queries use createdon greater than or equal to the UTC start and less than the end. Reject intervals with nonpositive duration or a range over 24 hours. Parse GUIDs before constructing literals. For server filters accept only approved operators and columns. Double embedded apostrophes in string literals and encode the assembled expression once. Keep URLs out of request logs.
 
 
 **Input rules.** The live default is one hour, with presets of 15 minutes, one hour, six hours and 24 hours. Select either a UTC interval or exactly one nonzero GUID. The local service does not push other search predicates to the source. Demo filters use execution start with a creation fallback over 24 hours initially. Imported data opens without a time filter.
@@ -157,7 +274,7 @@ A paging completion flag describes the read. Capture coverage remains unknown. R
 | --- | --- |
 | More pages | Read each chain sequentially and deduplicate by ID. Preserve the page preference. Process at most two concurrent reads per user session initially. |
 | 429 or transient response | Honor Retry-After. Use bounded exponential backoff with jitter when no delay is provided. Surface longer waits. Cancel on a user request or a connection change. |
-| 401, 403 or 404 | Renew authentication once on 401. Invalidate revoked access. If a row expired, discard its unavailable text and offer refresh. |
+| 401, 403 or 404 | The v4 adapter retries authentication once on 401. The desktop engine expires the active session. Invalidate revoked access. If a row expired, discard its unavailable text and offer refresh. |
 | Limit or interruption | Mark partial results. Suppress inferred callers and population percentiles. Show progress and a resumable read in the hosted release. |
 
 The hosted service stores each opaque continuation behind a short-lived cursor bound to user, organization, query, projection and generation. Expired cursors start a fresh read. The local adapter supports restarting, with no resume cursor.
@@ -274,7 +391,7 @@ A named view is a template for a new query. Recompute relative dates when openin
 
 ## 11. Privacy and operational controls
 
-**SEC-01 and OPS-01.** Treat traces as sensitive and untrusted. The production service controls fields and roles. Browser rendering alone cannot prevent a reader from inspecting fields already delivered to it. Provide a separate capability for raw reveal and require an audit entry before returning protected content.
+**SEC-01 and OPS-01.** Treat traces as sensitive and untrusted. The production service controls fields and roles. Browser rendering alone cannot prevent a reader from inspecting fields already delivered to it. Keep raw reveal disabled. Any future proposal requires its own approved capability and an audit entry before returning protected content.
 
 | Exposure | Hosted control and verification |
 | --- | --- |
@@ -286,7 +403,7 @@ A named view is a template for a new query. Recompute relative dates when openin
 
 ### Diagnostics and audit
 
-Record duration buckets, page count, result count, status class, rate limiting and cancellation. Use a generated diagnostic reference. Exclude full URLs, access tokens, GUID filters, traces and exception stacks. Record privileged reveals separately with identity, environment, action, time and decision. Define access and retention with the data owner.
+Record duration buckets, page count, result count, status class, rate limiting and cancellation. Use a generated diagnostic reference. Exclude full URLs, access tokens, GUID filters, traces and exception stacks. If privileged reveal is later approved, record the identity, environment, action, time and decision in a separate protected audit trail. Define access and retention with the data owner.
 
 If unauthorized exposure is suspected, disable reveal and affected profiles, invalidate sessions and preserve authorized audit evidence. Investigate under the organization's incident process before re-enabling access. Direct Dataverse permissions remain a separate administrative responsibility.
 
@@ -309,7 +426,7 @@ For LAB-01, accept native arrays, OData value lists and Studio records within 5 
 
 Use native controls, visible focus and a textual row equivalent for every bar. Include mode, depth, relative start, duration and exception state in the accessible name. Announce selection and paging changes. Test a keyboard-only investigation, a screen reader and 200 percent zoom. Stack the inspector on narrow displays and preserve the selected execution through each view change.
 
-### Release and rollback
+### Hosted release and rollback
 
 Deploy the client and API together as one versioned, non-root application container behind Caddy on the external Linux VPS. Use separate registrations, catalog settings and credentials for development, test and production. Version the configuration schema and keep real settings and keys outside the image and repository. Run engine, adapter, browser, accessibility and sandbox suites on an isolated staging instance before routing users to a release candidate.
 
@@ -358,7 +475,7 @@ The loopback service is for one operator on a trusted machine. Do not publish it
 
 ### Release record
 
-Trace each change from the product requirement to an approved example, contract, failing test, implementation and evidence tied to a build. The SDD plan and verification ledger in `specs/001-trace-explorer` identify the responsible roles and open gates.
+Trace each change from the product requirement to an approved example, contract, failing test, implementation and evidence tied to a build. The [SDD plan](implementation-plan.md) identifies the desktop and hosted evidence separately. The ledger in `specs/001-trace-explorer` covers the hosted and reference gates.
 
 ### Future integrations
 
