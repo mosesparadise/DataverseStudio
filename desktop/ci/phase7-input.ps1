@@ -51,8 +51,10 @@ function Set-ReaderZoom {
     # a long results page. The native host and WebView resize asynchronously.
     Invoke-SampleControl '^Expand$' | Out-Null
     Wait-ReaderFocus 'Collapse'
-    $before = (Get-ReaderControl 'Collapse').Current.BoundingRectangle.Height
-    if ($before -le 0) { throw 'Reader zoom requires a visible control' }
+    # detail.css holds the search field at 32 CSS pixels at every breakpoint.
+    # Dialog header buttons shrink from 35 to 30 CSS pixels on shorter screens.
+    $before = (Get-ReaderControl 'Find in text').Current.BoundingRectangle.Height
+    if ([Math]::Abs(32 - $before) -gt 2) { throw 'Expected the unscaled reader search field at 96 DPI' }
     foreach ($i in 1..10) {
         Send-ReaderKey '^{ADD}'
         Start-Sleep -Milliseconds 200
@@ -61,10 +63,10 @@ function Set-ReaderZoom {
     $stable = 0
     do {
         Start-Sleep -Milliseconds 300
-        $after = (Get-ReaderControl 'Collapse').Current.BoundingRectangle.Height
+        $after = (Get-ReaderControl 'Find in text').Current.BoundingRectangle.Height
         if ([Math]::Abs(2 * $before - $after) -le 2) { $stable++ } else { $stable = 0 }
     } until ($stable -eq 2 -or [datetime]::UtcNow -gt $deadline)
-    Write-Host "T32 $Edition reader button pixels $before to $after"
+    Write-Host "T32 $Edition reader search field pixels $before to $after"
     if ($stable -lt 2) { throw 'Native zoom control did not double in height' }
     Invoke-SampleControl '^Collapse$' | Out-Null
     Wait-ReaderFocus 'Expand'
