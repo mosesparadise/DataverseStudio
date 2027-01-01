@@ -21,6 +21,7 @@
     "hosted/client/phase7-windows.mjs": "c071c77d314b33ad7adcc2c2a489fce8212fb8a0ef768cba65c450155eabb99b",
     "desktop/ci/phase7-window.ps1": "e7a096ba0628ed4d3bdc8f0bc0ea0e88584aa79c150704cdaf227e7c3fbc8b94",
     "desktop/ci/phase7-automation.ps1": "ea973a435e0f73960017e654b6bbd56f9cbe2f9c9f21563a9652a769c535c2dc",
-    "desktop/ci/phase7-lifecycle.ps1": "fe554613509c659802dcebadf3b246a83db570bd495940988fda219d43306a81"
+    "desktop/ci/phase7-lifecycle.ps1": "daa3f494a07ff0a1b544595db9ee3589265b62ea98c5d8c7e5a84018b957e0b7",
+    "hosted/client/phase7-boundary.mjs": "584b47679b84388ccfa9242e5d9edeaea2b802d6c3c875db464fe885e38abfa6"
   }
 }

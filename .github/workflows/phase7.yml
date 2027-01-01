@@ -49,6 +49,11 @@ jobs:
             Start-Process $setup -ArgumentList '/silent','/install' -Wait
           }
           (Get-Item $edge).VersionInfo.ProductVersion
+      - name: Check all packaged engines against an unrelated local browser origin
+        run: |
+          ./hosted/client/node_modules/.bin/playwright.cmd install chromium --only-shell
+          if ($LASTEXITCODE) { throw 'Browser restore failed' }
+          node hosted/client/phase7-boundary.mjs "$env:RUNNER_TEMP/comparison"
       - name: Measure cold process starts, idle use and shutdown on one Windows runner
         shell: powershell
         run: |

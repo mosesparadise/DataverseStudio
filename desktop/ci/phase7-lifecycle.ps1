@@ -34,6 +34,38 @@ function Get-StudioTree([int]$RootId) {
         $p
     }
 }
+Add-Type -AssemblyName System.Net.Http
+# Only address the loopback listener belonging to our own tracked test engine.
+function Test-PrivateListener($tree) {
+    $engine = @($tree | Where-Object { $_.ProcessName -eq 'Studio.Engine' })
+    if ($engine.Count -ne 1) { throw 'Expected one engine' }
+    $listener = @(Get-NetTCPConnection -State Listen -OwningProcess $engine[0].Id)
+    if ($listener.Count -ne 1 -or $listener[0].LocalAddress -ne '127.0.0.1') {
+        throw 'Expected a private loopback listener'
+    }
+    $port = $listener[0].LocalPort
+    $handler = [System.Net.Http.HttpClientHandler]::new()
+    $handler.UseProxy = $false
+    $handler.AllowAutoRedirect = $false
+    $client = [System.Net.Http.HttpClient]::new($handler)
+    try {
+        $client.Timeout = [TimeSpan]::FromSeconds(4)
+        $response = $client.GetAsync("http://127.0.0.1:$port/api/v1/session").GetAwaiter().GetResult()
+        if ([int]$response.StatusCode -ne 403 -or $response.Content.ReadAsByteArrayAsync().Result.Length) {
+            throw 'Untrusted local client did not receive an empty denial'
+        }
+        $port
+    } finally { $client.Dispose() }
+}
+function Confirm-ListenerClosed([int]$port) {
+    $socket = [System.Net.Sockets.TcpClient]::new()
+    try {
+        $socket.Connect([System.Net.IPAddress]::Loopback, $port)
+        throw 'Listener still reachable after shell exit'
+    } catch [System.Net.Sockets.SocketException] {
+        if ($_.Exception.SocketErrorCode -ne [System.Net.Sockets.SocketError]::ConnectionRefused) { throw }
+    } finally { $socket.Dispose() }
+}
 function Measure-Studio([string]$edition, [int]$attempt) {
     $path = $set.apps.$edition
     $arguments = @{FilePath = $path; WorkingDirectory = (Split-Path $path); PassThru = $true}
@@ -75,6 +107,7 @@ function Measure-Studio([string]$edition, [int]$attempt) {
         $childFilter = ($tree | ForEach-Object { "ParentProcessId=$($_.Id)" }) -join ' OR '
         $renderer = Get-CimInstance Win32_Process -Property ProcessId -Filter "($childFilter) AND CommandLine LIKE '%--type=renderer%'"
         if (!($renderer.ProcessId | Where-Object { $_ -in $tree.Id })) { throw 'No Chromium renderer' }
+        if ($attempt -ge 3) { $port = Test-PrivateListener $tree }
         $timer.Restart()
         if ($close -eq 'forced') { $shell.Kill() }
         elseif (!$shell.CloseMainWindow()) { throw 'Normal close refused' }
@@ -89,6 +122,10 @@ function Measure-Studio([string]$edition, [int]$attempt) {
         $late = Get-CimInstance Win32_Process -Property Name -Filter "($childFilter)" |
             Where-Object { $_.Name -in 'Studio.Engine.exe','DataverseStudio.exe','msedgewebview2.exe' }
         if ($late) { throw 'Unexpected late application process' }
+        if ($attempt -ge 3) {
+            Confirm-ListenerClosed $port
+            Write-Host "T31 $edition $close private listener denied unrelated client and closed"
+        }
         if ($close -eq 'normal' -and $shell.ExitCode -ne 0) { throw 'Abnormal exit' }
         [ordered]@{
             host = $edition
