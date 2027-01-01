@@ -30,7 +30,7 @@ def verify_sources(path=RECORD):
                 "hosted/Studio.Web.Tests/Fixtures/contoso.json", "hosted/Studio.Web.Tests/Fixtures/wingtip.json",
                 "tools/preview/extra.json", "hosted/client/phase7-sample.mjs", "hosted/client/phase7-windows.mjs",
                 "desktop/ci/phase7-window.ps1", "desktop/ci/phase7-automation.ps1", "desktop/ci/phase7-lifecycle.ps1",
-                "hosted/client/phase7-boundary.mjs", "desktop/ci/phase7-input.ps1"}
+                "hosted/client/phase7-boundary.mjs", "desktop/ci/phase7-input.ps1", "hosted/client/phase7-reader.mjs"}
     if not required.issubset(record["sources"]):
         raise ValueError("Missing comparison input")
     for name, digest in record["sources"].items():
