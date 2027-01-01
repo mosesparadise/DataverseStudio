@@ -40,7 +40,7 @@ The desktop backlog contains 50 tasks. Each first-column link opens its Linear i
 
 **DES-07 · P0 · G7**
 
-Compare WPF with WebView2, Electron and Avalonia on the same Windows x64 device. Preserve Trace Explorer and the shared .NET engine. Use the three matching unsigned evaluation builds from PR #27 and fictional data. A Windows test device is enough to begin.
+Compare WPF with WebView2, Electron and Avalonia on the same Windows x64 device. Preserve Trace Explorer and the shared .NET engine. Start with the unsigned PR #27 builds and fictional data. After a packaging fix, repeat all three comparisons with the [matched replacement builds](../specs/002-desktop/phase-7/README.md). A Windows test device is enough to begin.
 
 | Work item | Delivery and acceptance | Depends on |
 | --- | --- | --- |

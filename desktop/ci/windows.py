@@ -62,6 +62,10 @@ def inspect_apps(root):
             if item not in files or not (app / item).stat().st_size:
                 raise ValueError(f"Missing or empty file: {folder}/{item}")
         check_executable(app / exe)
+        # Without an OS-aware manifest Windows rejects the layered WebView2
+        # child window before the first page can be displayed.
+        if exe == "Studio.Avalonia.exe" and b"{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" not in (app / exe).read_bytes().lower():
+            raise ValueError("Missing Avalonia supportedOS manifest")
         check_executable(app / engine / "Studio.Engine.exe")
         shared = {key.removeprefix(engine + "/"): value for key, value in files.items()
                   if key.startswith(engine + "/")}

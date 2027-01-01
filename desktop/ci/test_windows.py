@@ -29,6 +29,8 @@ class PackageTests(unittest.TestCase):
                 path = app / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(pe_header if name.endswith(".exe") else b"fixture")
+                if name == "Studio.Avalonia.exe":
+                    path.write_bytes(pe_header + b'<supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>')
         (self.root / "inputs.json").write_text(json.dumps(windows.inspect_apps(self.root)), encoding="utf-8")
 
     def test_zip_roots_and_checksums(self):
@@ -69,6 +71,12 @@ class PackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inputs changed"):
             windows.package(self.root)
         self.assertFalse((self.root / "dist").exists())
+
+    def test_reject_missing_avalonia_manifest(self):
+        exe = self.apps / windows.APPS["avalonia"][0] / "Studio.Avalonia.exe"
+        exe.write_bytes(exe.read_bytes().split(b"<supportedOS")[0])
+        with self.assertRaisesRegex(ValueError, "supportedOS"):
+            windows.inspect_apps(self.root)
 
     def test_reject_wrong_architecture(self):
         (self.wpf / "Studio.Windows.exe").write_bytes(b"MZ".ljust(64, b"\0"))

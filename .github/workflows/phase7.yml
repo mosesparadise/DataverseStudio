@@ -1,0 +1,64 @@
+name: Windows host comparison
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &comparison
+      - .github/workflows/phase7.yml
+      - desktop/ci/*phase7*
+      - hosted/client/phase7-*
+      - specs/002-desktop/phase-7/**
+  push:
+    branches: [main]
+    paths: *comparison
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  compare:
+    runs-on: windows-2025
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Verify the pinned offline evaluation set
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B desktop/ci/phase7.py "$env:RUNNER_TEMP/comparison" --download
+      - name: Prepare Playwright and the WebView2 runtime
+        run: |
+          npm ci --prefix hosted/client --ignore-scripts --no-audit
+          if ($LASTEXITCODE) { throw 'Client restore failed' }
+          $edge = "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe"
+          if (!(Test-Path $edge)) {
+            $setup = "$env:RUNNER_TEMP\webview.exe"
+            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+            $sig = Get-AuthenticodeSignature $setup
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+              throw 'WebView2 bootstrapper signature check failed'
+            }
+            Start-Process $setup -ArgumentList '/silent','/install' -Wait
+          }
+          (Get-Item $edge).VersionInfo.ProductVersion
+      - name: Compare the three Windows applications using synthetic data
+        run: node hosted/client/phase7-windows.mjs "$env:RUNNER_TEMP/comparison"
+
+      - name: Identify managed exceptions in the packaged test applications
+        if: failure()
+        run: |
+          $events = Get-WinEvent -FilterHashtable @{LogName='Application'; ID=1026; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue
+          foreach ($event in $events) {
+            if ($event.Message -match 'Studio\.(Avalonia|Windows|Engine)\.exe') {
+              [regex]::Matches($event.Message, '(?m)(?:[A-Za-z0-9_.]+Exception|at (?:Studio|Avalonia|Microsoft.Web.WebView2)\.[A-Za-z0-9_.<>]+)') |
+                Select-Object -First 15 -ExpandProperty Value
+            }
+          }
