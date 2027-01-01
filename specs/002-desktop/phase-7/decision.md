@@ -36,6 +36,7 @@ The [comparison and raw measurements](comparison.md) put WPF at 77.50, Electron 
 | --- | --- |
 | Product · G7 | Pending. Accept or revise the pilot users, minimum Windows versions, WPF preference, Electron fallback and accessibility follow-ups. |
 | Engineering · G7 | Pending. Accept or revise the [trust review](trust.md), servicing ownership, raw measurements, device gaps and fallback conditions. |
-| Environment owner and Security · G8 | Pending provisioning. Repeat the [live cases](test-matrix.md) for all three hosts. Confirm the default or document exclusions in [MOS-43](https://linear.app/mosesparadise/issue/MOS-43/t41-g8-confirm-live-connectivity-and-the-default-host). |
+| Environment owner and Security · G8 | Pending provisioning. Repeat the [live cases](test-matrix.md) for all three hosts. Resolve or record exclusions and sign the two-sandbox identity, denial and isolation matrix. |
+| Product · G8 | Pending the signed comparison. Review the three native results and confirm the default host in [MOS-43](https://linear.app/mosesparadise/issue/MOS-43/t41-g8-confirm-live-connectivity-and-the-default-host). |
 
 Record the reviewer, date, exact reviewed revision, conditions and outcome in MOS-36 and this record. Closing a pull request supplies implementation evidence only. G7 does not authorize beta publication or confirm the final default.
