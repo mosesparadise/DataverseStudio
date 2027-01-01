@@ -49,6 +49,11 @@ jobs:
             Start-Process $setup -ArgumentList '/silent','/install' -Wait
           }
           (Get-Item $edge).VersionInfo.ProductVersion
+      - name: Measure cold process starts, idle use and shutdown on one Windows runner
+        shell: powershell
+        run: |
+          ./desktop/ci/phase7-lifecycle.ps1 "$env:RUNNER_TEMP/comparison"
+          python -B desktop/ci/phase7_metrics.py "$env:RUNNER_TEMP/comparison/lifecycle.json"
       - name: Compare the three Windows applications using synthetic data
         run: node hosted/client/phase7-windows.mjs "$env:RUNNER_TEMP/comparison"
 
