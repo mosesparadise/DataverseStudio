@@ -1,0 +1,23 @@
+{
+  "revision": "28f7f3ce7b89f298b283e3df56b8886c3f8ecb40",
+  "run": "52987833322-1",
+  "artifacts": {
+    "wpf": 18339881221,
+    "electron": 18340235201,
+    "avalonia": 18339578248
+  },
+  "sha256": {
+    "wpf": "242679e6ffe66203a808bc3cde51f211c5f8e4e3c1a97a57c12ec09b4446a99b",
+    "electron": "7b7fa9e55322728c09b70683493a490c0cf425a76c2a0e36a7ec65c26061aa77",
+    "avalonia": "d6dfec442732de7db6ff8737c5aae7a7a8ae0ba7910226c52e7c194a67796e42"
+  },
+  "sources": {
+    "desktop/Studio.Engine/Sample.cs": "f3fcc2b526c894f689857ec049215b6ab26eaadcc4aa1004a1c1a4e47f181c28",
+    "hosted/Studio.Web.Tests/Preview/SampleDetails.cs": "4978aa17d006759862c1cd316a948e7ac2aceaee12e1f6a21391bb1542029ef8",
+    "hosted/Studio.Web.Tests/Fixtures/contoso.json": "4eec1dd2314e804de3cc2204701a03820d2a3b7a964e321e06b7c289ff4adfda",
+    "hosted/Studio.Web.Tests/Fixtures/wingtip.json": "415c34ecbedc278f3e78575d6a5dc5aff46393a303d1f925b07e5a1baac8c417",
+    "tools/preview/extra.json": "c82d683e02ff5444e78bc1d54ff7b19bbaf1571f800c05e6907beaa8552ba0db",
+    "hosted/client/phase7-sample.mjs": "c35aa08931e0b6d8a79a49bde2cbc4ae50aa4f26f75e6c151689dd77b990dd3e",
+    "hosted/client/phase7-windows.mjs": "9cf2bc6d2a440e4bb5e9cb5209982be36ad04a23334b7cae84352d9bdc8f9ece"
+  }
+}
