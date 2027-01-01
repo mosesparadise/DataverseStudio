@@ -9,7 +9,7 @@ import { chromium, expect } from '@playwright/test'
 
 const windows = process.platform === 'win32'
 
-async function walkthrough(page) {
+export async function walkthrough(page) {
   const button = name => page.getByRole('button', { name, exact: true })
   const region = name => page.getByRole('region', { name, exact: true })
   const rows = page.getByTestId('investigation-row')
@@ -79,7 +79,7 @@ async function walkthrough(page) {
   const exception = region('Synthetic exception')
   await expect(exception).toHaveAttribute('data-wrap', 'false')
   await expect(frames.nth(1)).toContainText('StockPolicy.cs:line 26')
-  if (page.viewportSize().width === 720) {
+  if (await page.evaluate(() => innerWidth <= 720)) {
     await exception.press('ArrowRight')
     await expect.poll(() => exception.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
   }
@@ -110,6 +110,8 @@ async function walkthrough(page) {
   await page.waitForFunction(() => !!window.lateDetail)
   await expect(page.getByText(/Loading synthetic trace messages/)).toBeVisible()
   await button('Environments').click()
+  // Navigation restores focus in the next animation frame. Let it finish before sending Enter.
+  await expect(page.locator('main#environments')).toBeFocused()
   await connect('Service QA')
   assert(await page.evaluate(() => {
     const { signal, release } = window.lateDetail
@@ -125,7 +127,7 @@ async function walkthrough(page) {
   await expect(button('Explore sample data')).toBeVisible()
 }
 
-async function verify(directory, scale) {
+async function verify(browser, directory, scale) {
   const context = await browser.newContext({
     viewport: { width: 1440 / scale, height: 960 / scale }, deviceScaleFactor: scale, serviceWorkers: 'block'
   })
@@ -173,18 +175,20 @@ async function verify(directory, scale) {
   }
 }
 
-const root = resolve(process.argv[2])
-const apps = windows ? JSON.parse(readFileSync(resolve(root, 'matched.json'))).apps : { local: root }
-if (windows) assert.deepEqual(Object.keys(apps).sort(), ['avalonia', 'electron', 'wpf'])
-const browser = await chromium.launch(windows ? {} : { executablePath: '/usr/bin/chromium' })
-try {
-  for (const [edition, path] of Object.entries(apps)) {
-    const directory = windows ? resolve(dirname(path), edition === 'electron' ? 'resources/engine' : 'engine') : path
-    for (const scale of [1, 2]) {
-      await verify(directory, scale)
-      console.log('T32 shared Chromium UI', edition, scale * 100 + '% equivalent viewport passed')
+if (import.meta.main) {
+  const root = resolve(process.argv[2])
+  const apps = windows ? JSON.parse(readFileSync(resolve(root, 'matched.json'))).apps : { local: root }
+  if (windows) assert.deepEqual(Object.keys(apps).sort(), ['avalonia', 'electron', 'wpf'])
+  const browser = await chromium.launch(windows ? {} : { executablePath: '/usr/bin/chromium' })
+  try {
+    for (const [edition, path] of Object.entries(apps)) {
+      const directory = windows ? resolve(dirname(path), edition === 'electron' ? 'resources/engine' : 'engine') : path
+      for (const scale of [1, 2]) {
+        await verify(browser, directory, scale)
+        console.log('T32 shared Chromium UI', edition, scale * 100 + '% equivalent viewport passed')
+      }
     }
+  } finally {
+    await browser.close()
   }
-} finally {
-  await browser.close()
 }

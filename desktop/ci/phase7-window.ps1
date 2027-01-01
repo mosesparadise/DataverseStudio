@@ -31,11 +31,11 @@ try {
 } catch {
     $nodes = @(Get-Elements)
     Write-Output "Accessible control count $($nodes.Count)"
-    foreach ($node in $nodes) {
-        if ($node.Current.Name -match '(Warehouse|Wingtip|Trace messages|Exception|No matching|No results|Trace results|An error|Unknown|Request failed|Search failed|request IDs|original match|context row|225 ms|Depth 3|Sample data|Next frame|Trace Explorer|Collapse|Expand|Environments|frames|CheckQuantity)') {
+    foreach ($node in ($nodes | Select-Object -First 180)) {
+        if ($node.Cached.Name -match '(Warehouse|Wingtip|Trace messages|Exception|No matching|No results|Trace results|An error|Unknown|Request failed|Search failed|request IDs|original match|context row|225 ms|Depth 3|Sample data|Next frame|Trace Explorer|Collapse|Expand|Environments|frames|CheckQuantity)') {
             Write-Output "$($Matches[0]) $($node.Current.ControlType.ProgrammaticName)"
         }
-        if ($node.Current.Name -match '^(Explore sample data|Install the Microsoft Edge|Extract the|The desktop|Opening your|Trace Explorer did not|Check the|The Windows workspace|Dataverse Studio workspace|WebView2 stopped|OK|Starting Trace Explorer)') {
+        if ($node.Cached.Name -match '^(Explore sample data|Install the Microsoft Edge|Extract the|The desktop|Opening your|Trace Explorer did not|Check the|The Windows workspace|Dataverse Studio workspace|WebView2 stopped|OK|Starting Trace Explorer)') {
             Write-Output $Matches[0]
         }
     }

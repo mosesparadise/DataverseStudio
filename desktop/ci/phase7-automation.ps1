@@ -77,7 +77,7 @@ function Invoke-SampleControl([string]$pattern) {
                 Start-Sleep -Milliseconds 350
                 return
             }
-        } catch [Windows.Automation.ElementNotAvailableException] {
+        } catch [Windows.Automation.ElementNotAvailableException], [Windows.Automation.ElementNotEnabledException] {
             # A paged result may be replaced while UIA is activating it.
             # Reacquire from the same window within the original deadline.
         }

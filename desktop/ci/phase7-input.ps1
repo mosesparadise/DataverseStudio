@@ -25,17 +25,11 @@ function Send-ReaderKey([ValidateSet('{TAB}','{ESC}','^{ADD}')][string]$Key) {
 }
 function Set-ReaderZoom {
     $before = (Get-ReaderControl 'Trace messages').Current.BoundingRectangle.Height
-    if ($Edition -eq 'avalonia') {
-        $top = [Windows.Automation.AutomationElement]::FromHandle($shell.MainWindowHandle)
-        $zoom = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Zoom in')
-        $button = $top.FindFirst([Windows.Automation.TreeScope]::Descendants, $zoom)
-        if (!$button) { Write-Host 'T32 native zoom unverified. No toolbar in accessibility tree.'; return $false }
-        $click = $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
-        foreach ($i in 1..10) { $click.Invoke(); Start-Sleep -Milliseconds 150 }
-    } elseif (Test-ActiveShell) {
+    if (Test-ActiveShell) {
         (Get-ReaderControl 'Trace messages').SetFocus()
         foreach ($i in 1..10) { Send-ReaderKey '^{ADD}' }
     } else {
+        if ($env:STUDIO_TEST_RUNNER -eq 'github-hosted') { throw 'No foreground for zoom input' }
         Write-Host 'T32 native zoom unverified. No interactive foreground.'
         return $false
     }
@@ -43,13 +37,17 @@ function Set-ReaderZoom {
     $after = (Get-ReaderControl 'Trace messages').Current.BoundingRectangle.Height
     Write-Host "T32 $Edition trace button pixels $before to $after"
     if ($before -gt 0 -and [Math]::Abs(2 * $before - $after) -le 2) { return $true }
-    Write-Host 'T32 native zoom unverified. Control did not double in height.'
-    return $false
+    throw 'Native zoom control did not double in height'
 }
 function Test-NativeReader([int]$scale) {
     Invoke-SampleControl '^Trace messages$'
     Confirm-Sample @('Requested units = 8')
     Invoke-SampleControl '^Expand$'
+    if (Test-ActiveShell) {
+        if (!(Get-ReaderControl 'Collapse').Current.HasKeyboardFocus) { throw 'Missing initial reader focus' }
+        Send-ReaderKey '{TAB}'
+        if (!(Get-ReaderControl 'Hide details').Current.HasKeyboardFocus) { throw 'Unexpected reader Tab order' }
+    } elseif ($env:STUDIO_TEST_RUNNER -eq 'github-hosted') { throw 'No foreground for Tab' }
     Invoke-SampleControl '^Exception$'
     Confirm-Sample @('0x80040265', '6 frames', 'CheckQuantity')
     $search = Get-ReaderControl 'Find in text'
@@ -59,17 +57,16 @@ function Test-NativeReader([int]$scale) {
     Invoke-SampleControl '^Bottom$'
     Invoke-SampleControl '^Top$'
     if (Test-ActiveShell) {
-        (Get-ReaderControl 'Collapse').SetFocus()
+        (Get-ReaderControl 'Top').SetFocus()
         Start-Sleep -Milliseconds 200
-        Send-ReaderKey '{TAB}'
-        if (!(Get-ReaderControl 'Hide details').Current.HasKeyboardFocus) { throw 'Unexpected reader Tab order' }
         Send-ReaderKey '{ESC}'
         Confirm-Sample @('Expand') 'Collapse'
         if (!(Get-ReaderControl 'Expand').Current.HasKeyboardFocus) { throw 'Reader did not return focus' }
         Write-Host "T32 $Edition $scale percent native Tab and Escape passed"
     } else {
+        if ($env:STUDIO_TEST_RUNNER -eq 'github-hosted') { throw 'No foreground for Escape' }
         Invoke-SampleControl '^Collapse$'
         Write-Host "T32 $Edition $scale percent native keyboard unverified. No interactive foreground."
     }
-    Write-Host "T32 $Edition $scale percent native expansion, search and navigation passed"
+    Write-Host "T32 $Edition $scale percent native expansion and search passed, invoked Next frame, Bottom and Top"
 }

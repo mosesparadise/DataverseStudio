@@ -7,6 +7,7 @@ import { createServer } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { readFileSync } from 'node:fs'
+import { walkthrough } from './phase7-reader.mjs'
 import { compareSample } from './phase7-sample.mjs'
 
 async function privatePort() {
@@ -44,7 +45,10 @@ export async function launch(host, path, exercise, factor = 1) {
         page.setDefaultTimeout(12000)
         await page.getByRole('button', { name: 'Explore sample data' }).waitFor()
         if (await page.evaluate(() => window.devicePixelRatio) !== factor) throw Error('Unexpected renderer scale')
-        return await exercise(page, child)
+        const result = await exercise(page, child)
+        await walkthrough(page)
+        console.log('T32 electron', factor, 'x scale input, focus, selection, scroll and cancellation passed')
+        return result
       }
       await sleep(150)
     }
