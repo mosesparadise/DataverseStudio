@@ -21,7 +21,7 @@ export async function launch(host, path, exercise) {
   const port = await privatePort()
   const flag = '--remote-debugging-port=' + port
   const env = { ...process.env }
-  if (host !== 'electron') env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = flag
+  if (host !== 'electron') env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = flag + ' --disable-gpu --force-renderer-accessibility'
   const args = host === 'electron' ? [flag] : []
   const child = spawn(path, args, { env, cwd: dirname(path), stdio: 'ignore' })
   await once(child, 'spawn')
@@ -45,6 +45,14 @@ export async function launch(host, path, exercise) {
       await sleep(150)
     }
     throw Error(host + (browser ? ' did not open the local page' : ' did not start its renderer'))
+  } catch (error) {
+    if (child.exitCode === null) {
+      try {
+        execFileSync('powershell.exe', ['-NoProfile', '-File', 'desktop/ci/phase7-window.ps1', String(child.pid)],
+          { timeout: 12000, stdio: 'inherit' })
+      } catch { console.error('Window inspection unavailable') }
+    }
+    throw error
   } finally {
     try {
       await browser?.close()
@@ -62,8 +70,15 @@ export async function launch(host, path, exercise) {
 
 if (process.platform !== 'win32') throw Error('Run on an isolated Windows test device')
 const { apps, revision, run } = JSON.parse(readFileSync(resolve(process.argv[2], 'matched.json')))
+let failures = 0
 for (const [host, path] of Object.entries(apps)) {
   console.log('Testing', host, revision, run)
-  const result = await launch(host, path, compareSample)
-  console.log('T29', host, JSON.stringify(result))
+  try {
+    const result = await launch(host, path, compareSample)
+    console.log('T29', host, JSON.stringify(result))
+  } catch (error) {
+    failures++
+    console.error(host, error.stack)
+  }
 }
+if (failures) throw Error(failures + ' desktop comparisons failed')
