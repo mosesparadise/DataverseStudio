@@ -18,7 +18,9 @@
     "hosted/Studio.Web.Tests/Fixtures/wingtip.json": "415c34ecbedc278f3e78575d6a5dc5aff46393a303d1f925b07e5a1baac8c417",
     "tools/preview/extra.json": "c82d683e02ff5444e78bc1d54ff7b19bbaf1571f800c05e6907beaa8552ba0db",
     "hosted/client/phase7-sample.mjs": "c35aa08931e0b6d8a79a49bde2cbc4ae50aa4f26f75e6c151689dd77b990dd3e",
-    "hosted/client/phase7-windows.mjs": "eb95b0436967a7ec6939653d64620ebe73fe499890f5ff47fe443f58793c2c70",
-    "desktop/ci/phase7-window.ps1": "cd5f1a8f7ce10cb511bb036c45b72f768a228a1411689f53eab1e290e4e17ace"
+    "hosted/client/phase7-windows.mjs": "c071c77d314b33ad7adcc2c2a489fce8212fb8a0ef768cba65c450155eabb99b",
+    "desktop/ci/phase7-window.ps1": "e7a096ba0628ed4d3bdc8f0bc0ea0e88584aa79c150704cdaf227e7c3fbc8b94",
+    "desktop/ci/phase7-automation.ps1": "ea973a435e0f73960017e654b6bbd56f9cbe2f9c9f21563a9652a769c535c2dc",
+    "desktop/ci/phase7-lifecycle.ps1": "fe554613509c659802dcebadf3b246a83db570bd495940988fda219d43306a81"
   }
 }

@@ -2,97 +2,12 @@
 # keystrokes, screenshots or log dumps. Only use the pinned fictional builds.
 param([int]$RootId)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
-$proc = Get-Process -Id $RootId
-$deadline = [datetime]::UtcNow.AddSeconds(25)
-do {
-    $proc.Refresh()
-    if ($proc.HasExited) { throw 'The native host exited' }
-    if ($proc.MainWindowHandle -ne [IntPtr]::Zero) { break }
-    Start-Sleep -Milliseconds 125
-} until ([datetime]::UtcNow -gt $deadline)
-$window = [Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
-function Get-Elements {
-    $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-}
-# Avalonia can expose the embedded WebView as a separate child HWND.
-# Limit fallback discovery to descendants of the one process window.
-function Find-SampleWindow {
-    if ((Get-Elements | Where-Object { $_.Current.Name -eq 'Explore sample data' })) { return }
-    Add-Type @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Text;
-public static class StudioChildWindows {
-    delegate bool Callback(IntPtr handle, IntPtr context);
-    [DllImport("user32.dll")]
-    static extern bool EnumChildWindows(IntPtr parent, Callback callback, IntPtr context);
-    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
-    static extern int GetClassName(IntPtr hwnd, StringBuilder name, int length);
-    public static IntPtr[] Chrome(IntPtr parent) {
-        var handles = new List<IntPtr>();
-        EnumChildWindows(parent, (handle, context) => {
-            var name = new StringBuilder(128);
-            GetClassName(handle, name, name.Capacity);
-            if (name.ToString().StartsWith("Chrome_")) handles.Add(handle);
-            return true;
-        }, IntPtr.Zero);
-        return handles.ToArray();
-    }
-}
-'@
-    $main = $script:window
-    $limit = [datetime]::UtcNow.AddSeconds(25)
-    do {
-        foreach ($handle in (@($proc.MainWindowHandle) + [StudioChildWindows]::Chrome($proc.MainWindowHandle))) {
-            try {
-                $script:window = [Windows.Automation.AutomationElement]::FromHandle($handle)
-                if ((Get-Elements | Where-Object { $_.Current.Name -eq 'Explore sample data' })) { return }
-            } catch [Windows.Automation.ElementNotAvailableException] { continue }
-        }
-        Start-Sleep -Milliseconds 250
-    } until ([datetime]::UtcNow -gt $limit)
-    $script:window = $main
-    throw 'No sample entry in native window'
-}
-function Invoke-SampleControl([string]$pattern) {
-    $limit = [datetime]::UtcNow.AddSeconds(15)
-    do {
-        foreach ($node in (Get-Elements)) {
-            if ($node.Current.Name -notmatch $pattern -or !$node.Current.IsEnabled) { continue }
-            $invocation = $null
-            if ($node.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invocation)) {
-                $invocation.Invoke()
-            } elseif ($node.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$invocation)) {
-                # aria-pressed is exposed as a UIA toggle, including result rows.
-                $invocation.Toggle()
-            } elseif ($node.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$invocation)) {
-                $invocation.Select()
-            } else { continue }
-            Write-Output "Pressed $pattern"
-            Start-Sleep -Milliseconds 350
-            return
-        }
-        Start-Sleep -Milliseconds 200
-    } until ([datetime]::UtcNow -gt $limit)
-    throw "Missing action $pattern"
-}
-function Confirm-Sample([string[]]$patterns, [string]$absent = '') {
-    $limit = [datetime]::UtcNow.AddSeconds(15)
-    do {
-        $text = ((Get-Elements | ForEach-Object { $_.Current.Name }) -join ' ') -replace '\s+', ' '
-        $missing = @($patterns | Where-Object { $text -notmatch $_ })
-        if (!$missing.Count -and (!$absent -or $text -notmatch $absent)) { return }
-        Start-Sleep -Milliseconds 250
-    } until ([datetime]::UtcNow -gt $limit)
-    throw "Missing expected sample state $missing or failed exclusion $absent"
-}
+. "$PSScriptRoot/phase7-automation.ps1"
+Wait-SampleWindow (Get-Process -Id $RootId)
 try {
-    Find-SampleWindow
     Invoke-SampleControl '^Explore sample data$'
     Invoke-SampleControl '^Connect to Sales UAT$'
+    Confirm-Sample @('Change account for Sales UAT')
     Invoke-SampleControl '^Trace Explorer$'
     Invoke-SampleControl '^Run sample trace$'
     Invoke-SampleControl 'Warehouse\.ValidateAllocation'
@@ -107,6 +22,8 @@ try {
     Invoke-SampleControl '^Collapse$'
     Invoke-SampleControl '^Environments$'
     Invoke-SampleControl '^Connect to Service QA$'
+    # Navigation belongs to the newly committed session, never the previous scope.
+    Confirm-Sample @('Change account for Service QA') 'Change account for Sales UAT'
     Invoke-SampleControl '^Trace Explorer$'
     Invoke-SampleControl '^Run sample trace$'
     Invoke-SampleControl 'Wingtip\.IssueTicket'

@@ -29,3 +29,17 @@ The [workflow](../../../.github/workflows/phase7.yml) downloads the pinned artif
 3. Change to Service QA. The same identifiers yield two Wingtip executions. Sales details must be gone. Disconnect and verify the landing screen.
 
 A passing [sample walkthrough](../../../hosted/client/phase7-sample.mjs) exercises the packaged shell, local engine and renderer. Record each result with its workflow run, host and revision. An automation failure does not qualify the affected host. These results do not establish live authentication, physical workstation performance, assistive technology quality or release approval.
+
+## T30 · Windows startup, idle use and shutdown
+
+Run the following in Windows PowerShell 5.1 on the same disposable Windows device after preparing the matched set. Keep one interactive user session, monitor and DPI setting. Allow the test to close only the processes it starts. The fourth round deliberately terminates each shell. Discard the runner afterwards since forced termination can leave temporary profiles behind.
+
+```powershell
+./desktop/ci/phase7-lifecycle.ps1 "$env:TEMP/comparison"
+python -B desktop/ci/phase7_metrics.py "$env:TEMP/comparison/lifecycle.json"
+```
+
+* Rotate the launch order across three rounds. Time each fresh process from launch to an enabled, on-screen **Explore sample data** control using the Windows accessibility tree. Electron uses its renderer accessibility switch. No debugger is attached. Cold means a new process and application profile. Windows and antivirus caches remain in place. The 100 ms poll and accessibility overhead are included.
+* Open the sample environment picker and verify **Connect to Sales UAT**. After one second to settle, measure CPU time over at least 1.5 seconds. One core at full utilization would use the entire interval. Snapshot working set in bytes per process. Summed resident memory can count shared pages multiple times. The renderer group includes Chromium helpers, GPU and the WebView2 browser process. Require an actual renderer, engine and shell. No process arguments or user names are recorded.
+* Close the main window normally and require exit code zero. In the separate fourth round terminate just the shell. Measure until every retained process handle signals exit, with a 15 second deadline and a further check for late children. Reject changed inventory, missing groups, DPI changes and orphans. A forced exit is never included in a normal median.
+* The job log contains the raw `T30 device` and `T30 sample` records. Compare medians **within one job only**. These short tests describe the runner and sample picker. Repeat on supported client hardware before setting a performance budget.
