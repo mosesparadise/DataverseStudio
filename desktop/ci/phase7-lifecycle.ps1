@@ -56,6 +56,7 @@ function Measure-Studio([string]$edition, [int]$attempt) {
         foreach ($p in $tree) { $before[$p.Id] = $p.TotalProcessorTime.TotalMilliseconds }
         $timer.Restart()
         Start-Sleep -Milliseconds 1500
+        while ($timer.ElapsedMilliseconds -lt 1500) { Start-Sleep -Milliseconds 10 }
         $idle = $timer.ElapsedMilliseconds
         $inventory = foreach ($p in $tree) {
             $p.Refresh()
@@ -78,7 +79,8 @@ function Measure-Studio([string]$edition, [int]$attempt) {
         if ($close -eq 'forced') { $shell.Kill() }
         elseif (!$shell.CloseMainWindow()) { throw 'Normal close refused' }
         foreach ($p in $tree) {
-            $null = $p.WaitForExit([Math]::Max(0, [int](15000 - $timer.ElapsedMilliseconds)))
+            $remaining = [Math]::Max(0, [int](15000 - $timer.ElapsedMilliseconds))
+            if (!$p.WaitForExit($remaining)) { throw "Shutdown timeout for $edition $($p.ProcessName)" }
         }
         $elapsed = $timer.ElapsedMilliseconds
         $left = @($tree | Where-Object { !$_.HasExited })

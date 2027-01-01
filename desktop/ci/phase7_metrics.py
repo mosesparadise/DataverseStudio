@@ -27,7 +27,8 @@ def measure(sample):
     check(isinstance(host, str) and host in windows.APPS)
     check(integer(sample["attempt"], 1) and sample["attempt"] <= 4)
     check(sample["close"] == ("forced" if sample["attempt"] == 4 else "normal"))
-    check(integer(sample["idleMs"], 1000) and integer(sample["readyMs"]) and integer(sample["shutdownMs"]))
+    check(integer(sample["idleMs"], 1500) and integer(sample["readyMs"], 1)
+          and integer(sample["shutdownMs"]) and sample["shutdownMs"] <= 15000)
     check(integer(sample["survivors"]) and sample["survivors"] == 0)
     processes = sample["processes"]
     check(isinstance(processes, list))

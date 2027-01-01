@@ -57,9 +57,9 @@ class MetricsTests(unittest.TestCase):
             metrics.summarize(self.report)
 
     def test_incomplete_or_misclassified_launches(self):
-        self.reject(self.samples[0], host="other", attempt=1, close="forced", idleMs=999,
+        self.reject(self.samples[0], host="other", attempt=1, close="forced", idleMs=1499,
                     readyMs=True, shutdownMs=-1, survivors=1)
-        self.reject(self.samples[3], close="normal", survivors=False, processes=[])
+        self.reject(self.samples[3], shutdownMs=15001, close="normal", survivors=False, processes=[])
         self.reject(self.samples[3]["processes"][0], role="engine")
 
     def test_incomplete_process_evidence(self):
