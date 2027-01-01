@@ -6,17 +6,17 @@
 
 ## Which host should we pilot?
 
-For a Windows-only pilot, **WPF** has the fewest platform-specific components. **Avalonia** keeps the shell in .NET on Windows and Linux and relies on each operating system's web runtime. **Electron** provides a consistent Chromium renderer and a path to macOS. All three use the same Studio client, correlation algorithm and engine. Choose a production host after comparing the editions on the machines your team uses.
+[ADR-07](../specs/002-desktop/phase-7/decision.md) proposes **WPF with WebView2** for a managed Windows 11 x64 pilot, with **Electron** as the fallback. Product and Engineering approval remains open. **Avalonia** keeps the shell in .NET on Windows and Linux and relies on each operating system's web runtime. **Electron** provides a consistent Chromium renderer and a path to macOS. All three use the same Studio client, correlation algorithm and engine. Choose a production host after comparing the editions on the machines your team uses.
 
 | Decision | WPF | Avalonia | Electron |
 | --- | --- | --- | --- |
 | Target | Windows x64 | Windows x64 and Linux x64 | Windows x64, Linux x64, macOS arm64 and x64 |
 | Browser | Evergreen WebView2 | Evergreen WebView2 on Windows, WebKitGTK 4.1 on Linux | Bundled Chromium |
 | Isolation | InPrivate profile, host objects disabled | InPrivate WebView2 or ephemeral, sandboxed WebKitGTK with a native request filter | Sandboxed renderer, in-memory session, context isolation, no Node access in the page |
-| Verification | Windows package cross-built | Linux app exercised under X11, Windows package cross-built | Linux app exercised, Windows package cross-built, macOS engine published for both architectures |
+| Verification | Synthetic Windows walkthrough and keyboard zoom | Synthetic Windows walkthrough and keyboard zoom, Linux evaluation under X11 | Synthetic Windows walkthrough at two device scales, Linux evaluation, macOS engine published for both architectures |
 | Release work | Test on Windows and sign | Test WebView2 on Windows, validate more Linux distributions, sign and package | Test each target, sign Windows, sign and notarize macOS, plan Chromium updates |
 
-For a fair comparison, use the same Windows machine, user, display scale and sample. Record time to a usable window on three cold launches, combined memory for the shell, renderer and engine, reader scrolling, keyboard focus, and whether the child process exits on close. Repeat the Microsoft flow only after the sandbox owner authorizes testing. No comparative runtime performance claim has been made.
+For a fair comparison, use the same Windows machine, user, display scale and sample. Record time to a usable window on three cold launches, combined memory for the shell, renderer and engine, reader scrolling, keyboard focus, and whether the child process exits on close. Repeat the Microsoft flow only after the sandbox owner authorizes testing. See the [measured Windows runner results](../specs/002-desktop/phase-7/comparison.md) and [pending client checks](../specs/002-desktop/phase-7/test-matrix.md).
 
 ### Avalonia implementation
 
