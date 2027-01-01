@@ -4,11 +4,11 @@
 
 Build the next release around a Windows x64 application. A Power Platform professional signs in with Microsoft, chooses an eligible Dataverse sandbox and follows a plug-in execution across requests and depths. A private .NET engine handles identity and reads directly on the workstation. The desktop path requires no Studio VPS, server certificate, shared database or managed solution in the customer organization.
 
-The [desktop proof of concept](../desktop/README.md) at `28f7f3c` contains three unsigned hosts, one engine and the shared Trace Explorer. The production host is undecided. The [product requirements](product-requirements.md) define DES-07 through DES-13. The [implementation plan](implementation-plan.md) tracks their tests and acceptance decisions from G7 through G13. Planned controls below require implementation or verification before release.
+The [desktop proof of concept](../desktop/README.md) uses three unsigned hosts, one engine and the shared Trace Explorer. The [matched set](../specs/002-desktop/phase-7/baseline.json) at `a4af94d` includes the Avalonia child-window fix. [ADR-07](../specs/002-desktop/phase-7/decision.md) proposes WPF with WebView2 for the pilot. The production decision remains open. The [product requirements](product-requirements.md) define DES-07 through DES-13. The [implementation plan](implementation-plan.md) tracks their tests and acceptance decisions from G7 through G13. Planned controls below require implementation or verification before release.
 
 | Decision boundary | Current evidence | Next decision |
 | --- | --- | --- |
-| Desktop | Windows builds, synthetic identity and engine tests, scripted picker and trace checks, package scans and checksums | Compare all three native shells on Windows at G7 and confirm the default after live checks at G8. |
+| Desktop | Windows builds, synthetic identity and engine tests, scripted picker and trace checks, package scans and checksums | Review the three-host synthetic evidence at G7 and confirm the default only after live checks at G8. |
 | Hosted | G0 approved the hosted baseline. Phases 1–6 have synthetic evidence. G1–G5 remain open and G6 is on hold. | Keep all five hosted feature switches off by default. Follow the [hosted decision record](../specs/001-trace-explorer/phase-6/decision.json) independently. |
 | v4 | The standalone sample and developer connector remain the reference for behavior and correlation examples. | Reuse the fixtures and expected outcomes. The developer connector's raw field behavior has no authority over desktop access. |
 
@@ -25,6 +25,8 @@ The host owns window lifecycle and browser isolation. The React, TypeScript and 
 | [Avalonia](../desktop/Studio.Avalonia) | Native Avalonia window with WebView2 on Windows. Linux evaluation uses a separate WebKitGTK integration. | Verify focus, scale, window lifecycle and native dependency support on each proposed platform. |
 
 At G7 run the same sample, engine revision and display scale under the same account and Windows build. Record three cold starts per shell, time to usable picker, combined process memory, reader scrolling, keyboard focus, crash recovery and orphaned processes. Replay the [sample](../desktop/START-HERE.md) in Sales UAT and then Service QA. The same correlation ID must show four executions in three requests over 225 ms in the first sandbox and only two executions in the second. A shell that leaks session data or leaves a usable engine after close fails. Record the provisional choice, trade-offs, test machine and evidence. Additional platforms require their own runtime, signing and accessibility checks.
+
+**Proposed deployment.** Target serviced Windows 11 Pro and Enterprise x64 from 25H2, with a separate qualification run for each additional version. On a device with managed Evergreen, use WPF and the framework WebView2 control. If the runtime cannot be serviced, stop and offer remediation. An explicitly approved Electron fallback would use the same engine and client, with publisher ownership of Chromium and Node patches. Require a fresh process and identity. Retain Avalonia for G8. The [comparison](../specs/002-desktop/phase-7/comparison.md) explains the close score and [device matrix](../specs/002-desktop/phase-7/test-matrix.md) tracks the pending client, crash and live tests. Do not change the default or silently reconnect based on a synthetic result.
 
 ### Private application startup
 

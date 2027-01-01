@@ -4,7 +4,7 @@
 
 A Power Platform developer, architect or consultant should be able to open Studio, sign in with Microsoft, choose a Dataverse sandbox and follow a failed operation across plug-ins, requests and depths. The first desktop release targets Windows x64. Users should need neither a personal application registration nor a hosted Studio service.
 
-**Current status.** WPF with WebView2, Electron and Avalonia are [evaluation builds](../desktop/README.md). They share the Trace Explorer workspace and correlation engine. The packages are unsigned. Native Windows comparison, live Microsoft sign-in and live Dataverse results still need verification. No desktop host or public release has been approved.
+**Current status.** WPF with WebView2, Electron and Avalonia are [evaluation builds](../desktop/README.md). They share the Trace Explorer workspace and correlation engine. The packages are unsigned. The [synthetic Windows comparison](../specs/002-desktop/phase-7/comparison.md) is complete. [ADR-07](../specs/002-desktop/phase-7/decision.md) proposes WPF with WebView2 and an Electron fallback. Product and Engineering have yet to approve G7. Managed client devices, live Microsoft sign-in and Dataverse access still require qualification. No desktop release has been approved.
 
 **Decision history.** [G0](../specs/001-trace-explorer/phase-0/README.md#decision-log) approved the v4 reference and hosted design on 29 December 2026. The desktop-first strategy gives the installed application priority. The hosted option retains its external Linux VPS design, open G1–G5 reviews and [G6 hold](../specs/001-trace-explorer/phase-6/decision.json). Desktop work can advance independently.
 
@@ -89,6 +89,8 @@ Each desktop decision applies to a named build, host, operating system and scope
 Run the [same sample investigation](../desktop/START-HERE.md) in WPF, Electron and Avalonia on the same Windows x64 device, account and display scale. Record runtime prerequisites, three cold launches per host, time to a usable window and combined memory for the host, renderer and engine. Compare keyboard navigation, scrolling, zoom, recovery and shutdown.
 
 **Pass condition.** For Sales UAT, the chosen candidate must show four executions across three requests with a 225 ms span. Service QA must show only two executions for the reused correlation ID. Closing the app must stop its private engine. Document any failed cases and exclude unsafe candidates. Engineering and Product record a provisional choice with maintenance costs, supported platforms and reasons. Confirm the default only after G8.
+
+**Proposed pilot scope.** Start with serviced Windows 11 Pro and Enterprise x64, version 25H2 as the minimum. Test each new version before adding it. Show an actionable runtime message if WebView2 is unavailable. A separately evaluated Electron installation requires endpoint-policy approval and a fresh sign-in. Never switch hosts to work around denied access. Keep Avalonia in the G8 comparison. The [qualification matrix](../specs/002-desktop/phase-7/test-matrix.md) identifies outstanding client, zoom, assistive technology and recovery checks. Windows Server automation establishes synthetic behavior only.
 
 ### DES-08 Microsoft sign-in and sandbox discovery
 

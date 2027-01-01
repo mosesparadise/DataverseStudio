@@ -2,13 +2,13 @@
 
 **Specification driven development for the Windows desktop release**
 
-Start by testing the three Windows editions on one machine. In parallel, prepare the publisher registration and two approved Dataverse sandboxes. The first release should let a Power Platform professional sign in with Microsoft, pick an eligible sandbox and explain a failed plug-in operation without installing a Studio server or creating a personal app registration.
+Review the three Windows editions tested on the same synthetic runner. In parallel, prepare the publisher registration and two approved Dataverse sandboxes. The first release should let a Power Platform professional sign in with Microsoft, pick an eligible sandbox and explain a failed plug-in operation without installing a Studio server or creating a personal app registration.
 
 The [product requirements](product-requirements.md) define DES-07 through DES-13. The [technical design](technical-design.md) separates the installed application's private engine from the hosted service. This plan assigns the work, names the prerequisite decisions and defines the evidence needed to advance. The [Linear project](https://linear.app/mosesparadise/project/dataverse-studio-6cbe058864dd) holds the operational backlog.
 
 ## What is ready and what comes next
 
-[PR 27](https://github.com/mosesparadise/DataverseStudio/pull/27) provides three unsigned evaluation builds from revision `28f7f3c`. Each uses the shared client and .NET engine. Build checks cover the packaged engines, sample workflows, scans and ZIP contents. Native Windows usability, live access, the production host choice and public distribution remain open decisions.
+The original [PR 27](https://github.com/mosesparadise/DataverseStudio/pull/27) packages exposed an Avalonia Windows startup defect. The [corrected set](../specs/002-desktop/phase-7/baseline.json) from `a4af94d` passed the [synthetic Windows comparison](../specs/002-desktop/phase-7/comparison.md). [ADR-07](../specs/002-desktop/phase-7/decision.md) recommends WPF with WebView2 and an Electron fallback. G7 remains open. Managed client qualification, live access, the final host and distribution approval remain separate decisions.
 
 | Milestone | Outcome | Entry and sequencing |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ Compare WPF with WebView2, Electron and Avalonia on the same Windows x64 device.
 | [T33 · MOS-35](https://linear.app/mosesparadise/issue/MOS-35/t33-score-support-and-maintenance-trade-offs) Engineering | **Score support and maintenance trade-offs.** Compare package size, startup, UI fidelity, accessibility, runtime dependencies, security patching and supported platforms. Include licensing and operating cost. Publish scoring criteria and raw results. Mark unknowns explicitly and disqualify any candidate with an unresolved access or isolation failure. | T30, T31, T32 |
 | [T34 · MOS-36](https://linear.app/mosesparadise/issue/MOS-36/t34-g7-select-a-provisional-windows-host) Product and Engineering | **G7 Select a provisional Windows host.** Record the provisional host, supported Windows versions and architectures, distribution constraints, fallback host and rationale in a desktop architecture decision. Account for all three candidates and any dissent. Update the PRD, design and test matrix. Reserve final selection for the G8 live comparison. | T33 |
 
-**G7 decision.** Product and Engineering approve a provisional host, minimum supported Windows configurations and a fallback. Confirm the default after the three live comparisons at G8.
+**G7 review pending.** T29–T33 have synthetic evidence. Product and Engineering should review [ADR-07](../specs/002-desktop/phase-7/decision.md) and the [Windows test matrix](../specs/002-desktop/phase-7/test-matrix.md) in MOS-36. The proposed minimum is a serviced Windows 11 Pro or Enterprise 25H2 x64 device. Confirm or revise the WPF pilot and Electron fallback, record conditions and dissent, then confirm the default only after the three live comparisons at G8.
 
 ## Phase 8 Microsoft sign-in and Dataverse connectivity
 

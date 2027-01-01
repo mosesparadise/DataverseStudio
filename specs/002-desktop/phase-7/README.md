@@ -71,3 +71,7 @@ Run `node hosted/client/phase7-reader.mjs "$env:TEMP/comparison"` after the T31 
 ## T33 · Support and maintenance
 
 See the [comparison, raw results and reproducible scoring criteria](comparison.md).
+
+## T34 · Provisional host review
+
+[ADR-07](decision.md) proposes WPF with WebView2 for the Windows pilot and Electron as the fallback. The [device and test matrix](test-matrix.md) separates synthetic results from client and live qualification. G7 awaits Product and Engineering approval. Confirm the default only after G8.
