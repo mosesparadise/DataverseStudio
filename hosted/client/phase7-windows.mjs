@@ -28,7 +28,7 @@ export async function launch(host, path, exercise) {
   try {
     if (host !== 'electron') {
       execFileSync('powershell.exe', ['-NoProfile', '-File', 'desktop/ci/phase7-window.ps1', String(child.pid)],
-        { timeout: 115000, stdio: 'inherit' })
+        { timeout: 210000, stdio: 'inherit' })
       return { walkthrough: 'Windows UI Automation' }
     }
     const end = Date.now() + 45000

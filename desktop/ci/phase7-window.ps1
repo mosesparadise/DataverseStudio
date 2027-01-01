@@ -7,6 +7,7 @@ Wait-SampleWindow (Get-Process -Id $RootId)
 try {
     Invoke-SampleControl '^Explore sample data$'
     Invoke-SampleControl '^Connect to Sales UAT$'
+    Confirm-Sample @('Change account for Sales UAT')
     Invoke-SampleControl '^Trace Explorer$'
     Invoke-SampleControl '^Run sample trace$'
     Invoke-SampleControl 'Warehouse\.ValidateAllocation'
@@ -21,6 +22,8 @@ try {
     Invoke-SampleControl '^Collapse$'
     Invoke-SampleControl '^Environments$'
     Invoke-SampleControl '^Connect to Service QA$'
+    # Navigation belongs to the newly committed session, never the previous scope.
+    Confirm-Sample @('Change account for Service QA') 'Change account for Sales UAT'
     Invoke-SampleControl '^Trace Explorer$'
     Invoke-SampleControl '^Run sample trace$'
     Invoke-SampleControl 'Wingtip\.IssueTicket'
