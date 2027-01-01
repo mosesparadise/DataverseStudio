@@ -42,21 +42,33 @@ function Send-ReaderKey([ValidateSet('{TAB}','{ESC}','^{ADD}')][string]$Key) {
     Start-Sleep -Milliseconds 200
 }
 function Set-ReaderZoom {
-    $before = (Get-ReaderControl 'Trace messages').Current.BoundingRectangle.Height
-    if (Test-ActiveShell) {
-        (Get-ReaderControl 'Trace messages').SetFocus()
-        Wait-ReaderFocus 'Trace messages'
-        foreach ($i in 1..10) { Send-ReaderKey '^{ADD}' }
-    } else {
+    if (!(Test-ActiveShell)) {
         if ($env:STUDIO_TEST_RUNNER -eq 'github-hosted') { throw 'No foreground for zoom input' }
         Write-Host 'T32 native zoom unverified. No interactive foreground.'
         return $false
     }
-    Start-Sleep -Milliseconds 500
-    $after = (Get-ReaderControl 'Trace messages').Current.BoundingRectangle.Height
-    Write-Host "T32 $Edition trace button pixels $before to $after"
-    if ($before -gt 0 -and [Math]::Abs(2 * $before - $after) -le 2) { return $true }
-    throw 'Native zoom control did not double in height'
+    # Keep focus on the visible reader instead of an offscreen inspector in
+    # a long results page. The native host and WebView resize asynchronously.
+    Invoke-SampleControl '^Expand$' | Out-Null
+    Wait-ReaderFocus 'Collapse'
+    $before = (Get-ReaderControl 'Collapse').Current.BoundingRectangle.Height
+    if ($before -le 0) { throw 'Reader zoom requires a visible control' }
+    foreach ($i in 1..10) {
+        Send-ReaderKey '^{ADD}'
+        Start-Sleep -Milliseconds 200
+    }
+    $deadline = [datetime]::UtcNow.AddSeconds(12)
+    $stable = 0
+    do {
+        Start-Sleep -Milliseconds 300
+        $after = (Get-ReaderControl 'Collapse').Current.BoundingRectangle.Height
+        if ([Math]::Abs(2 * $before - $after) -le 2) { $stable++ } else { $stable = 0 }
+    } until ($stable -eq 2 -or [datetime]::UtcNow -gt $deadline)
+    Write-Host "T32 $Edition reader button pixels $before to $after"
+    if ($stable -lt 2) { throw 'Native zoom control did not double in height' }
+    Invoke-SampleControl '^Collapse$' | Out-Null
+    Wait-ReaderFocus 'Expand'
+    return $true
 }
 function Test-NativeReader([int]$scale) {
     Invoke-SampleControl '^Trace messages$'
