@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,8 +18,20 @@ def stable_hash(path):
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
-def verify_sources():
-    record = json.loads(RECORD.read_text())
+def verify_sources(path=RECORD):
+    record = json.loads(path.read_text())
+    if (not re.fullmatch(r"[0-9a-f]{40}", record["revision"]) or
+            not re.fullmatch(r"[1-9]\d*-[1-9]\d*", record["run"]) or
+            record["artifacts"].keys() != windows.APPS.keys() or
+            record["sha256"].keys() != windows.APPS.keys() or
+            len(set(record["artifacts"].values())) != len(windows.APPS)):
+        raise ValueError("Incomplete or ambiguous build reference")
+    required = {"desktop/Studio.Engine/Sample.cs", "hosted/Studio.Web.Tests/Preview/SampleDetails.cs",
+                "hosted/Studio.Web.Tests/Fixtures/contoso.json", "hosted/Studio.Web.Tests/Fixtures/wingtip.json",
+                "tools/preview/extra.json", "hosted/client/phase7-sample.mjs", "hosted/client/phase7-windows.mjs",
+                "desktop/ci/phase7-window.ps1"}
+    if not required.issubset(record["sources"]):
+        raise ValueError("Missing comparison input")
     for name, digest in record["sources"].items():
         if stable_hash(REPO / name) != digest:
             raise ValueError(f"Review changed comparison input: {name}")

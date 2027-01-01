@@ -1,5 +1,6 @@
 """The comparison must never run a missing or mixed set of applications."""
 import io
+import json
 from contextlib import redirect_stdout
 import unittest
 
@@ -47,3 +48,21 @@ class ComparisonTests(unittest.TestCase):
 
     def test_current_scripts_and_samples(self):
         phase7.verify_sources()
+
+    def test_incomplete_references(self):
+        path = self.root / "record.json"
+        for field in ("sources", "artifacts", "sha256"):
+            with self.subTest(field=field):
+                record = phase7.verify_sources()
+                record[field].clear()
+                path.write_text(json.dumps(record))
+                with self.assertRaisesRegex(ValueError, "Incomplete|Missing"):
+                    phase7.verify_sources(path)
+
+    def test_modified_script(self):
+        path = self.root / "record.json"
+        record = phase7.verify_sources()
+        record["sources"]["desktop/ci/phase7-window.ps1"] = "0" * 64
+        path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "changed comparison input"):
+            phase7.verify_sources(path)

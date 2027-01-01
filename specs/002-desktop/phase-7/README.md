@@ -2,7 +2,9 @@
 
 ## T29 · Matched sample baseline
 
-Use the WPF, Electron and Avalonia entries in [baseline.json](baseline.json) from [the first integrated Windows build](https://github.com/mosesparadise/DataverseStudio/actions/runs/52987833322). The commit identifies the engine and UI source. SHA-256 values identify the distributed ZIPs. The other hashes pin the fictional datasets, sample code, walkthrough and launcher with LF line endings. The additional comparison scripts run outside the installed applications.
+Use the WPF, Electron and Avalonia entries in [baseline.json](baseline.json) from [the corrected Windows evaluation build](https://github.com/mosesparadise/DataverseStudio/actions/runs/53193693360). The commit identifies the engine and UI source. SHA-256 values identify the distributed ZIPs. The other hashes pin the fictional datasets, sample code, walkthrough and launcher with LF line endings. The additional comparison scripts run outside the installed applications.
+
+The [original PR #27 set](https://github.com/mosesparadise/DataverseStudio/actions/runs/52987833322) failed the [native comparison](https://github.com/mosesparadise/DataverseStudio/actions/runs/53193170258). Avalonia could not create the layered child window for WebView2. Its Windows apphost now declares OS compatibility and retains as-invoker privileges. The package check rejects a missing compatibility declaration. Repeat the comparison with **all three** new packages. The draft release remains outside this evaluation.
 
 ### Reproduce the comparison
 
