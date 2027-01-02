@@ -38,6 +38,7 @@ public sealed class SessionTests : IDisposable
         public Account? Current { get; private set; }
         public Guid? CurrentTenantId { get; set; } = Tenant;
         public bool CancelDiscovery;
+        public bool SwapDuringConsent;
         public IReadOnlyList<Sandbox> Options = [Target];
         public List<Sandbox> Connections { get; } = [];
         public bool Cancel;
@@ -51,6 +52,7 @@ public sealed class SessionTests : IDisposable
         {
             Connections.Add(target);
             if (Cancel) throw new IdentityFailure("cancelled");
+            if (SwapDuringConsent) Current = new Account("Other", Guid.NewGuid());
             Current ??= new Account("Demo", Guid.NewGuid());
             return Task.FromResult(new AccessGrant(Current, Secret, DateTimeOffset.UtcNow.AddMinutes(20)));
         }
@@ -59,6 +61,7 @@ public sealed class SessionTests : IDisposable
     private sealed class Wire : HttpMessageHandler
     {
         public Guid Expected = Org;
+        public Guid UserId = ClientId;
         public string ExpectedOrigin = Origin;
         public bool Denied;
         public bool DenyField;
@@ -73,7 +76,7 @@ public sealed class SessionTests : IDisposable
             var url = request.RequestUri.PathAndQuery;
             Reads.Add(url);
             HttpResponseMessage Ok(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body, options: new JsonSerializerOptions()) };
-            if (url.EndsWith("/WhoAmI")) return Ok(new { OrganizationId = Expected, UserId = ClientId });
+            if (url.EndsWith("/WhoAmI")) return Ok(new { OrganizationId = Expected, UserId });
             if (url.Contains("/organizations(")) return new(HttpStatusCode.Forbidden);
             Assert.StartsWith("/api/data/v9.2/plugintracelogs", url);
             if (Denied) return new(HttpStatusCode.Forbidden);
@@ -165,6 +168,58 @@ public sealed class SessionTests : IDisposable
             csrf = context.Response.Headers["X-CSRF-Token"];
         }
         return reply;
+    }
+
+    [Fact]
+    public async Task Discovery_must_not_ignore_a_supplied_organization_pin()
+    {
+        await Send("start", new { mode = "discover", approved = true, clientId = ClientId, tenantId = Tenant,
+            organizationId = Org }, 400);
+        Assert.Equal(0, logins);
+        Assert.Empty(wire.Reads);
+    }
+
+    [Fact]
+    public async Task Picker_rejects_ambiguous_discovery_before_display()
+    {
+        login.Options = [Target, Other with { Origin = Target.Origin }];
+        await Send("start", SignIn, 403);
+        login.Options = [Target, Other with { OrganizationId = Target.OrganizationId }];
+        await Send("start", Discover, 403);
+        await Send("session", expected: 401);
+        Assert.Empty(wire.Reads);
+    }
+
+    [Theory]
+    [InlineData("signIn")]
+    [InlineData("url")]
+    [InlineData("manual")]
+    [InlineData("connectionString")]
+    public async Task Changed_account_during_resource_consent_cannot_use_an_earlier_discovery(string mode)
+    {
+        login.SwapDuringConsent = true;
+        if (mode == "signIn")
+        {
+            await Send("start", SignIn, 204);
+            await Send("session");
+            await Send("connections", new { profileKey = "org-" + Org.ToString("N") }, 403);
+        }
+        else
+        {
+            object request = mode switch { "url" => UrlOnly, "manual" => Manual, _ => Connection() };
+            await Send("start", request, 403);
+        }
+        await Send("session", expected: 401);
+        Assert.Empty(wire.Reads);
+    }
+
+    [Fact]
+    public async Task Missing_dataverse_user_binding_must_stop_before_privilege_probe()
+    {
+        wire.UserId = Guid.Empty;
+        await Send("start", UrlOnly, 503);
+        Assert.EndsWith("/WhoAmI", Assert.Single(wire.Reads));
+        await Send("session", expected: 401);
     }
 
     [Fact]

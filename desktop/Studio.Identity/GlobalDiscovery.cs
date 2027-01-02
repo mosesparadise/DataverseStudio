@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -40,7 +41,18 @@ internal static class GlobalDiscovery
                 new JsonDocumentOptions { AllowDuplicateProperties = false, MaxDepth = 16 });
             var root = json.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("value", out var rows) ||
-                rows.ValueKind != JsonValueKind.Array || root.TryGetProperty("@odata.nextLink", out _))
+                rows.ValueKind != JsonValueKind.Array)
+                throw new IdentityFailure("discovery_failed");
+            var fields = FieldNames(root);
+            if (fields.Contains("error") || fields.Contains("@odata.nextLink") || fields.Contains("@nextLink") ||
+                fields.Contains("odata.nextLink") || fields.Contains("nextLink"))
+                throw new IdentityFailure("discovery_failed");
+            // A count covers the entire response, before excluding unsupported
+            // organizations. OData can encode Int64 counts as strings.
+            if (fields.Contains("@odata.count") &&
+                (!root.TryGetProperty("@odata.count", out var count) ||
+                 !int.TryParse(count.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var total) ||
+                 total != rows.GetArrayLength()))
                 throw new IdentityFailure("discovery_failed");
 
             List<Sandbox> result = [];
@@ -48,10 +60,14 @@ internal static class GlobalDiscovery
             HashSet<Uri> origins = [];
             foreach (var row in rows.EnumerateArray())
             {
-                if (row.ValueKind != JsonValueKind.Object || !IsSandbox(row) ||
-                    !Number(row, "State", 0) || Id(row, "TenantId") != tenantId) continue;
+                if (row.ValueKind != JsonValueKind.Object) continue;
+                FieldNames(row);
+                if (!IsSandbox(row) || !Number(row, "State", 0) || Id(row, "TenantId") != tenantId) continue;
+                if (string.IsNullOrWhiteSpace(Text(row, "FriendlyName")) || string.IsNullOrWhiteSpace(Text(row, "Url")) ||
+                    !Guid.TryParseExact(Text(row, "Id"), "D", out var organization))
+                    throw new IdentityFailure("discovery_failed");
                 Sandbox sandbox;
-                try { sandbox = Sandbox.Manual(Text(row, "FriendlyName"), Text(row, "Url"), Id(row, "Id")); }
+                try { sandbox = Sandbox.Manual(Text(row, "FriendlyName"), Text(row, "Url"), organization); }
                 catch (IdentityFailure) { continue; }
                 if (result.Count == 250 || !ids.Add(sandbox.OrganizationId) || !origins.Add(sandbox.Origin))
                     throw new IdentityFailure("discovery_failed");
@@ -65,6 +81,16 @@ internal static class GlobalDiscovery
         {
             throw new IdentityFailure("discovery_failed");
         }
+    }
+
+    // JsonDocument rejects identical keys. Also reject ambiguous casing such
+    // as a trusted Url next to a conflicting url in the same object.
+    private static HashSet<string> FieldNames(JsonElement element)
+    {
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var field in element.EnumerateObject())
+            if (!names.Add(field.Name)) throw new IdentityFailure("discovery_failed");
+        return names;
     }
 
     // Microsoft's REST sample uses an integer and the SDK model uses a string.

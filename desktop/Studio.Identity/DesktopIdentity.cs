@@ -11,7 +11,8 @@ public sealed class DesktopIdentity : IDesktopIdentity
     private readonly ITokenSource tokens;
     private readonly HttpClient discovery;
     private readonly SemaphoreSlim operation = new(1, 1);
-    private sealed record Selected(Account Account, IAccount MsalAccount, Guid TenantId, Sandbox[]? Targets = null);
+    private sealed record Selected(Account Account, IAccount MsalAccount, string HomeIdentifier,
+        Guid TenantId, Sandbox[]? Targets = null);
     private volatile Selected? selected;
 
     public Account? Current => selected?.Account;
@@ -55,11 +56,12 @@ public sealed class DesktopIdentity : IDesktopIdentity
         await operation.WaitAsync(token);
         try
         {
+            // Manual URL discovery also binds its directory to the returned targets.
+            // Changing users invalidates the previous account's choices.
+            var discovered = configuredTenant is null || selected?.Targets is not null;
             if (changeAccount) selected = null;
             var expected = selected;
-            // A picker identity may never bypass discovery. Changing users requires
-            // a new discovery before the new user can acquire a sandbox grant.
-            if (configuredTenant is null && expected?.Targets?.Contains(sandbox) != true)
+            if (discovered && expected?.Targets?.Contains(sandbox) != true)
                 throw new IdentityFailure("profile_denied");
             var scope = new Uri(sandbox.Origin, "user_impersonation").AbsoluteUri;
             var (account, grant) = await Acquire(scope, expected, token);
@@ -90,26 +92,33 @@ public sealed class DesktopIdentity : IDesktopIdentity
             }
 
             deadline.Token.ThrowIfCancellationRequested();
+            // Guest users may have a different home directory. Both identities
+            // must be organizational, and must remain stable if MSAL prompts.
+            var principal = result.Account ?? throw new IdentityFailure("authentication_required");
+            var homeId = principal.HomeAccountId;
             if (!Guid.TryParseExact(result.TenantId, "D", out var tenant) || tenant == Guid.Empty ||
                 tenant == PersonalTenant || (configuredTenant.HasValue && tenant != configuredTenant) ||
                 !Guid.TryParse(result.UniqueId, out var subject) || subject == Guid.Empty ||
-                string.IsNullOrWhiteSpace(result.Account?.HomeAccountId?.Identifier) ||
-                (configuredTenant is null && (!Guid.TryParseExact(result.Account.HomeAccountId.TenantId, "D", out var home) ||
-                    home == Guid.Empty || home == PersonalTenant)) ||
+                homeId is null || !Guid.TryParseExact(homeId.TenantId, "D", out var home) ||
+                home == Guid.Empty || home == PersonalTenant ||
+                !Guid.TryParseExact(homeId.ObjectId, "D", out var homeSubject) || homeSubject == Guid.Empty ||
+                !string.Equals(homeId.Identifier, $"{homeSubject:D}.{home:D}", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(result.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase) ||
                 result.ExpiresOn <= DateTimeOffset.UtcNow || string.IsNullOrEmpty(result.AccessToken) ||
                 result.AccessToken.Any(c => c <= ' ' || c > '~'))
                 throw new IdentityFailure("authentication_required");
 
             // UI-required fallback can select a different account. A switch must be explicit.
             if (expected is not null && (tenant != expected.TenantId || subject != expected.Account.ObjectId ||
-                result.Account.HomeAccountId.Identifier != expected.MsalAccount.HomeAccountId.Identifier))
+                !string.Equals(homeId.Identifier, expected.HomeIdentifier, StringComparison.OrdinalIgnoreCase)))
                 throw new IdentityFailure("profile_denied");
 
-            var label = result.Account.Username;
+            var label = principal.Username;
             if (string.IsNullOrWhiteSpace(label) || label.Length > 320 || label.Any(char.IsControl))
                 label = "Microsoft account";
             var account = new Account(label, subject);
-            return (new Selected(account, result.Account, tenant), new AccessGrant(account, result.AccessToken, result.ExpiresOn));
+            return (new Selected(account, principal, homeId.Identifier, tenant),
+                new AccessGrant(account, result.AccessToken, result.ExpiresOn));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (OperationCanceledException) { throw new IdentityFailure("cancelled"); }
