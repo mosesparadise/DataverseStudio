@@ -9,6 +9,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="../../specs/002-desktop/phase-8/sandboxes.json" Link="sandboxes.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Studio.Engine/Studio.Engine.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.7.1" />
     <PackageReference Include="xunit" Version="2.9.3" />

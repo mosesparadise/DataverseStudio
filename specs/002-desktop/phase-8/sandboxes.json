@@ -1,0 +1,29 @@
+{
+  "scope": "synthetic",
+  "correlation": "c87dd1f8-2da3-4a71-a276-da5d1151a640",
+  "hit": "f60d32c2-d769-4d2e-ac57-9d37f1157d0d",
+  "missing": "ae1f910d-c85a-48dd-9534-1d51bbeb9b47",
+  "roles": {
+    "reader": { "summary": true, "masked": true },
+    "summary": { "summary": true, "masked": false },
+    "denied": { "summary": false, "masked": false }
+  },
+  "environments": {
+    "sales-uat": {
+      "spanMs": 225,
+      "steps": [
+        ["Sales.ValidateOrder", "Create", 1, 1, false],
+        ["Warehouse.ReserveStock", "Create", 1, 1, true],
+        ["Warehouse.RecalculateAvailability", "Update", 2, 2, true],
+        ["Warehouse.ValidateAllocation", "Create", 3, 3, true]
+      ]
+    },
+    "service-qa": {
+      "spanMs": 300070,
+      "steps": [
+        ["Wingtip.CheckBooking", "Create", 1, 1, false],
+        ["Wingtip.IssueTicket", "Update", 1, 2, false]
+      ]
+    }
+  }
+}
