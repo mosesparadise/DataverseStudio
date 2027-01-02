@@ -36,11 +36,12 @@ function Timing({ graph }: { graph: Graph }) {
     <span>Longest execution <b>{duration(metrics.longestMs)}</b></span>
     <span>Summed durations <b>{duration(graph.sumMs)}</b></span>
     <span>Timed rows <b>{metrics.timed} of {metrics.count}</b></span>
-    <span>Exceptions <b>{metrics.exceptions ?? (metrics.knownExceptions + ' known · total unknown')}</b></span>
+    <span>Exceptions <b>{graph.complete && metrics.exceptions !== null ? metrics.exceptions : metrics.knownExceptions + ' known · total unknown'}</b></span>
   </div>
 }
 
-function Caller({ op, byId, visit, back }: {
+function Caller({ op, byId, visit, back, missingHit }: {
+  missingHit: boolean
   op?: Operation, byId: Map<string, TraceRow>, visit: (id: string) => void, back?: () => void
 }) {
   const evidence = useRef<HTMLElement>(null)
@@ -49,7 +50,9 @@ function Caller({ op, byId, visit, back }: {
   return <section aria-label="Caller evidence" className="iv-reason" ref={evidence} tabIndex={-1}>
     <span><strong>{op?.evidence === 'root' ? 'Top level' : parent ?
       op?.evidence === 'inferred' ? 'Inferred caller' : 'Reported caller' : 'Caller unresolved'}</strong>
-      {' · '}{op?.reason ?? 'No relationship evidence is available for this execution.'}</span>
+      {' · '}{op?.reason ?? (missingHit
+        ? 'The selected match has not arrived in the investigation. The group is incomplete.'
+        : 'No relationship evidence is available for this execution.')}</span>
     {choices.length > 0 && <div className="iv-candidates">
       {!parent && <span>Possible callers</span>}
       {choices.map(id => <button key={id} type="button" onClick={() => {
@@ -202,7 +205,7 @@ export function Investigation({ hits, hit, investigation, close, graph, focus, s
       </div>
       <Divider label="Graph height" horizontal min={180} max={740} value={height} onChange={setHeight} />
       {current ? <>
-        <Caller op={op} byId={byId} visit={id => { remember(previous ?? inspected); inspect(id); setQuery('') }}
+        <Caller op={op} missingHit={pinned.has(hit.traceLogId)} byId={byId} visit={id => { remember(previous ?? inspected); inspect(id); setQuery('') }}
           back={previous && byId.has(previous) ? () => { select(previous); setQuery('') } : undefined} />
         {!current.requestId && <div className="iv-reason">No request ID was recorded. This execution is shown as a separate operation.</div>}
         {inspector(current)}

@@ -74,3 +74,19 @@ test('T16 H08 throttling cannot redirect a different group to the previous inves
   await expect(investigation(page)).toBeHidden()
   expect(calls).toHaveLength(2)
 })
+
+test('T43 partial reads keep unknown exception totals and explain a missing pinned hit', async ({ page, baseURL }) => {
+  const partial = { retrievalState: 'partial', warnings: ['limit_reached'] }
+  const matches = [hit, availability]
+  await open(page, baseURL!, result(matches), expansion([availability], partial), expansion(matches, partial))
+  await exact(page, 'correlationId')
+  await select(page).click()
+  await expect(investigation(page)).toContainText('2 original matches')
+  await expect(reason(page)).toContainText('The selected match has not arrived')
+  await expect(investigation(page).getByRole('group', { name: 'Observed timing' })).toHaveCount(0)
+  await button(page, 'Back to results').click()
+  await select(page).click()
+  await expect(reason(page)).toContainText('group is incomplete')
+  await expect(investigation(page).getByRole('group', { name: 'Observed timing' }))
+    .toContainText('2 known · total unknown')
+})
