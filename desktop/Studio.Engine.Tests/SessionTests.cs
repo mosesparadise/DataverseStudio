@@ -80,6 +80,8 @@ public sealed class SessionTests : IDisposable
         public string ExpectedOrigin = Origin;
         public bool Denied;
         public bool DenyField;
+        public Action? DuringBody;
+        public bool Throttle;
         public List<string> Reads { get; } = [];
         public TaskCompletionSource? Delay;
 
@@ -99,6 +101,10 @@ public sealed class SessionTests : IDisposable
             if (url.Contains($"({Id})"))
             {
                 if (DenyField) return new(HttpStatusCode.Forbidden);
+                DuringBody?.Invoke();
+                if (Throttle) return new(HttpStatusCode.TooManyRequests);
+                if (url.EndsWith(",exceptiondetails"))
+                    return Ok(new { plugintracelogid = Id, correlationid = Correlation, exceptiondetails = "Error: " + PrivateText });
                 Assert.EndsWith(",messageblock", url);
                 return Ok(new { plugintracelogid = Id, correlationid = Correlation, messageblock = "Error: " + PrivateText });
             }
@@ -150,6 +156,8 @@ public sealed class SessionTests : IDisposable
     private readonly Login login = new();
     private readonly HttpClient http;
     private readonly DesktopSession engine;
+    private DateTimeOffset policyEnd = DateTimeOffset.MaxValue;
+    private Func<TracePrincipal, TraceAccess> role = _ => TraceAccess.Masked;
     private string? generation, csrf;
     private int logins, probes, accountPrompts;
     private Guid resolvedTenant = Tenant;
@@ -170,7 +178,7 @@ public sealed class SessionTests : IDisposable
             token.ThrowIfCancellationRequested();
             probes++;
             return Task.FromResult(resolvedTenant);
-        }, clock);
+        }, clock, principal => new TracePermit(role(principal), policyEnd));
     }
 
     public void Dispose()
@@ -779,5 +787,151 @@ public sealed class SessionTests : IDisposable
         await connect.WaitAsync(TimeSpan.FromSeconds(3));
         await Send("session", expected: 401);
         Assert.Empty(wire.Reads);
+    }
+
+    [Theory]
+    [InlineData("sales-uat", "reader")]
+    [InlineData("sales-uat", "summary")]
+    [InlineData("sales-uat", "denied")]
+    [InlineData("service-qa", "reader")]
+    [InlineData("service-qa", "summary")]
+    [InlineData("service-qa", "denied")]
+    public async Task Role_matrix_applies_to_direct_commands_on_both_sandboxes(string alias, string identity)
+    {
+        var matrix = SandboxMatrixTests.Matrix;
+        Assert.True(matrix.GetProperty("environments").TryGetProperty(alias, out _));
+        var rights = matrix.GetProperty("roles").GetProperty(identity);
+        var investigate = rights.GetProperty("summary").GetBoolean();
+        var masked = rights.GetProperty("masked").GetBoolean();
+        var target = alias == "sales-uat" ? Target : Other;
+        login.Options = [Target, Other];
+        wire.Expected = target.OrganizationId;
+        wire.ExpectedOrigin = target.Origin.GetLeftPart(UriPartial.Authority);
+        var bound = new TracePrincipal(ClientId, Tenant, login.Subject, wire.Expected, wire.UserId, target.Origin);
+        role = p => p != bound ? TraceAccess.Denied : identity switch
+        {
+            "reader" => TraceAccess.Masked,
+            "summary" => TraceAccess.Summary,
+            _ => TraceAccess.Denied
+        };
+        await Send("start", SignIn, 204);
+        await Send("session");
+        await Send("connections", new { profileKey = "org-" + wire.Expected.ToString("N") }, investigate ? 204 : 403);
+        var snapshot = await Send("session");
+        var capabilities = snapshot.GetProperty("capabilities");
+        Assert.Equal(investigate, capabilities.GetProperty("investigate").GetBoolean());
+        Assert.Equal(masked, capabilities.GetProperty("inspectMaskedText").GetBoolean());
+        Assert.False(capabilities.GetProperty("revealOriginal").GetBoolean());
+        Assert.False(capabilities.GetProperty("exportDiagnostics").GetBoolean());
+        if (!investigate)
+        {
+            var before = wire.Reads.Count;
+            await Send("searches", Search, 403);
+            await Send("investigations", new { hitId = Id }, 403);
+            await Send("details", new { traceLogId = Id }, 403);
+            Assert.Equal(before, wire.Reads.Count);
+            return;
+        }
+        var investigationRef = await Investigation();
+        foreach (var field in new[] { "messageBlock", "exceptionDetails" })
+        {
+            var count = wire.Reads.Count;
+            var body = await Send("details", new { investigationRef, traceLogId = Id, field }, masked ? 200 : 403);
+            if (masked) Assert.Equal("Error: [masked]", body.GetProperty("value").GetProperty("text").GetString());
+            else Assert.Equal(count, wire.Reads.Count);
+        }
+        if (!masked)
+        {
+            role = _ => TraceAccess.Masked;
+            Assert.False((await Send("session")).GetProperty("capabilities").GetProperty("inspectMaskedText").GetBoolean());
+        }
+    }
+
+    private async Task<string> Investigation()
+    {
+        var searchRef = (await Send("searches", Search)).GetProperty("readRef").GetString();
+        var result = await Send("investigations", new { searchRef, hitId = Id });
+        return result.GetProperty("readRef").GetString()!;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Incomplete_or_unavailable_policy_never_grants_access(bool unavailable)
+    {
+        role = _ => unavailable ? throw new IOException(PrivateText) : (TraceAccess)99;
+        await Send("start", Manual, 403);
+        await Send("session", expected: 401);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Revocation_before_or_during_a_detail_fetch_discards_its_result(bool late)
+    {
+        await Send("start", Manual, 204);
+        await Send("session");
+        var investigationRef = await Investigation();
+        var count = wire.Reads.Count;
+        void Revoke() => role = _ => TraceAccess.Summary;
+        if (late) wire.DuringBody = Revoke;
+        else Revoke();
+        var denied = await Send("details", new { investigationRef, traceLogId = Id, field = "messageBlock" }, 403);
+        Assert.Equal("trace_access_revoked", denied.GetProperty("code").GetString());
+        Assert.False(denied.TryGetProperty("value", out _));
+        Assert.Equal(count + (late ? 1 : 0), wire.Reads.Count);
+        await Send("session", expected: 401);
+    }
+
+    [Fact]
+    public async Task Directory_drift_invalidates_an_established_grant_before_any_read()
+    {
+        await Send("start", Manual, 204);
+        await Send("session");
+        var count = wire.Reads.Count;
+        login.CurrentTenantId = Guid.NewGuid();
+        await Send("searches", Search, 403);
+        Assert.Equal(count, wire.Reads.Count);
+        await Send("session", expected: 401);
+    }
+
+    [Fact]
+    public async Task Windows_policy_is_required_even_with_a_successful_delegated_probe()
+    {
+        using var defaultEngine = new DesktopSession(http, (_, _) => login, ClientId, (_, _) => Task.FromResult(Tenant));
+        var ctx = new DefaultHttpContext { RequestServices = services };
+        ctx.Request.Method = "POST";
+        ctx.Request.Path = "/desktop/start";
+        ctx.Request.ContentType = "application/json";
+        ctx.Request.Body = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(Manual));
+        await (await defaultEngine.Handle(ctx)).ExecuteAsync(ctx);
+        Assert.Equal(403, ctx.Response.StatusCode);
+        Assert.Contains(wire.Reads, url => url.Contains("$top=1"));
+    }
+
+    [Fact]
+    public async Task Renewing_a_policy_cannot_extend_an_existing_session()
+    {
+        policyEnd = clock.GetUtcNow().AddMinutes(3);
+        await Send("start", Manual, 204);
+        var original = await Send("session");
+        Assert.Equal(policyEnd, original.GetProperty("expiresAt").GetDateTimeOffset());
+        policyEnd = policyEnd.AddMinutes(5);
+        clock.Advance(TimeSpan.FromMinutes(3));
+        await Send("session", expected: 401);
+    }
+
+    [Fact]
+    public async Task Permission_loss_during_retry_backoff_prevents_another_field_request()
+    {
+        await Send("start", Manual, 204);
+        await Send("session");
+        var investigationRef = await Investigation();
+        wire.Throttle = true;
+        wire.DuringBody = () => role = _ => TraceAccess.Denied;
+        var before = wire.Reads.Count;
+        await Send("details", new { investigationRef, traceLogId = Id, field = "exceptionDetails" }, 403);
+        Assert.Equal(before + 1, wire.Reads.Count);
+        await Send("session", expected: 401);
     }
 }

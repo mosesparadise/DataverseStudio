@@ -1,5 +1,7 @@
 # Enable Microsoft sign-in and sandbox discovery for the desktop apps
 
+**Before connecting a live sandbox**, review the [Windows access policy](../specs/002-desktop/phase-8/access-policy.md). The publisher ID enables sign-in and discovery. A separate machine-managed grant and Dataverse privileges control investigation and masked inspection.
+
 **For the Studio publisher.** Include the public ID of one multitenant Studio desktop registration in each package. If you already use that registration for URL sign-in, reuse the same `Studio.Desktop.clientid` file. Users sign in with Microsoft and choose a sandbox without supplying URLs or IDs. Customer organizations can require consent, assignment, verified publishers and MFA. Users still need permission to read Plug-in Trace Log.
 
 This proof of concept targets **commercial Microsoft cloud sandboxes**. It uses a system browser, authorization code with PKCE and an in-memory cache. It requires no Studio web server, client secret, certificate or installation in Dataverse. Microsoft’s [Dataverse quickstart](https://github.com/microsoft/PowerApps-Samples/blob/master/dataverse/webapi/CSharp-NETx/QuickStart/Program.cs) reserves its shared example registration for samples. Use a registration you control.

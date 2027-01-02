@@ -8,8 +8,10 @@ namespace Studio.Web;
 // Invalidate the former generation and cancel its pending operations before
 // acquiring credentials for any new account or organization.
 internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDesktopIdentity> createIdentity,
-    Guid publisherId, Func<Uri, CancellationToken, Task<Guid>> resolveTenant, TimeProvider? time = null) : IDisposable
+    Guid publisherId, Func<Uri, CancellationToken, Task<Guid>> resolveTenant, TimeProvider? time = null,
+    Func<TracePrincipal, TracePermit>? authorize = null) : IDisposable
 {
+    private readonly Func<TracePrincipal, TracePermit> policy = authorize ?? TraceEntitlements.Resolve;
     private readonly TimeProvider clock = time ?? TimeProvider.System;
     private readonly Lock lifecycle = new();
     private SavedViews? views;
@@ -199,7 +201,16 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
             throw new IdentityFailure("authentication_required");
         var verified = await new DataverseVerifier(client).VerifyAsync(target, grant.AccessToken, token);
         VerifyAccount();
-        return new(directory, new ActiveConnection(target, verified, grant, null), limit);
+        var principalKey = new TracePrincipal(directory.Client, directory.Tenant, directory.Subject,
+            verified.OrganizationId, verified.UserId, target.Origin);
+        TracePermit Resolve()
+        {
+            if (principal.Current?.ObjectId != directory.Subject || principal.CurrentTenantId != directory.Tenant)
+                return default;
+            try { return policy(principalKey); }
+            catch (Exception) { return default; }
+        }
+        return new(directory, new ActiveConnection(target, verified, grant, null, Resolve), limit);
     }
 
     private IResult SignOut(HttpRequest request)
@@ -307,6 +318,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
                     probe.CancelAfter(TimeSpan.FromSeconds(45));
                     await scope.Connection.Probe(client, probe.Token);
                 }
+                scope.Connection?.RequireAccess();
                 return scope == Get() ? scope.Snapshot(ctx.Response) : Error(401, "session_expired");
             }
             if (req.Method != "POST") return Results.NotFound();
@@ -314,6 +326,9 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
             if (req.Headers["X-Studio-Generation"].ToString() != scope.Generation) return Error(409, "stale_generation");
             if (path == "/api/v1/connections") return await Change(ctx, scope);
             if (scope.Connection is null) return Error(403, "capability_denied");
+            scope.Connection.RequireAccess();
+            if (path == "/api/v1/details" && !scope.Connection.Masked)
+                return Error(403, "capability_denied");
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, scope.Lifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(45));
             SavedViews privateViews;
@@ -324,6 +339,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
             }
             var result = await StudioHost.ReadDesktop(ctx, scope, scope.Connection, client, privateViews, deadline.Token);
             deadline.Token.ThrowIfCancellationRequested();
+            scope.Connection.RequireAccess();
             return scope == Get() ? result : Error(409, "stale_generation");
         }
         catch (IdentityFailure e) { return Error(403, e.Code); }

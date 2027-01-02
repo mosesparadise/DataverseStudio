@@ -28,6 +28,9 @@ internal sealed class TraceFailure(int status, string code, int? retryAfterSecon
 internal sealed class TraceTransport(HttpClient client) : ITraceTransport
 {
     private const int PageSize = 250;
+    // A native permission may change during a retry delay.
+    internal Action? BeforeSend { get; init; }
+
     private const int MaximumBytes = 4 * 1024 * 1024;
     private const int MaximumUriBytes = 32 * 1024;
 
@@ -55,6 +58,7 @@ internal sealed class TraceTransport(HttpClient client) : ITraceTransport
                 request.Headers.TryAddWithoutValidation("If-None-Match", "null");
 
                 TimeSpan delay;
+                BeforeSend?.Invoke();
                 using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token))
                 {
                     budget.Token.ThrowIfCancellationRequested();
