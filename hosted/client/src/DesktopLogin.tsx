@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type ReactNode } from 'react'
 import { Button, Spinner } from '@fluentui/react-components'
 import {
   ArrowLeft20Regular, Database20Regular, Globe20Regular, Link20Regular, Settings20Regular, ShieldCheckmark20Regular
@@ -99,6 +99,15 @@ export default function DesktopLogin({ illustration, refresh, message }: {
     }
   }
 
+  function checkUrlPaste(event: ClipboardEvent<HTMLInputElement>) {
+    if (/[;?#@=\r\n]/.test(event.clipboardData.getData('text/plain').trim())) {
+      event.preventDefault()
+      event.currentTarget.value = ''
+      setApproved(false)
+      setError('Paste only the environment URL. For OAuth settings, choose Use a connection string.')
+    }
+  }
+
   function quickConnect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!approved || !urlSignIn || waiting) return
@@ -116,15 +125,19 @@ export default function DesktopLogin({ illustration, refresh, message }: {
 
   function connect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!approved || waiting) return
+    setApproved(false)
     const inputs = new FormData(event.currentTarget)
     const read = (key: string) => String(inputs.get(key) ?? '').trim()
     const tenantId = read('tenant'), clientId = read('client'), organizationId = read('org')
     if (!isDesktopGuid(tenantId) || !isDesktopGuid(clientId) || (manual && !isDesktopGuid(organizationId))) {
       return setError('Enter each ID as a nonzero GUID, including hyphens.')
     }
+    const origin = manual ? sandboxOrigin(read('origin')) : null
+    if (manual && !origin) return setError('Enter only the HTTPS organization URL for your sandbox.')
     void start({
-      mode: manual ? 'manual' : 'discover', tenantId, clientId, approved: inputs.has('approved'),
-      ...(manual ? { origin: read('origin'), organizationId } : {})
+      mode: manual ? 'manual' : 'discover', tenantId, clientId, approved: true,
+      ...(origin ? { origin, organizationId } : {})
     })
   }
 
@@ -149,15 +162,7 @@ export default function DesktopLogin({ illustration, refresh, message }: {
           autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://contoso.crm4.dynamics.com"
           onChange={() => { setError(null); setApproved(false) }}
           onDrop={event => event.preventDefault()}
-          onPaste={event => {
-            const text = event.clipboardData.getData('text/plain')
-            if (/[;?#@=\r\n]/.test(text.trim())) {
-              event.preventDefault()
-              event.currentTarget.value = ''
-              setApproved(false)
-              setError('Paste only the environment URL. For OAuth settings, choose Use a connection string.')
-            }
-          }} />
+          onPaste={checkUrlPaste} />
         <label className="dp-approve">
           <input type="checkbox" required checked={approved} disabled={waiting}
             onChange={event => setApproved(event.target.checked)} />
@@ -219,7 +224,12 @@ export default function DesktopLogin({ illustration, refresh, message }: {
       <h1 id="desktop-title">Advanced sign-in</h1>
       <p>Use your organization's Entra desktop registration. Microsoft opens in your default browser.</p>
       <form onSubmit={connect} autoComplete="off">
-        <fieldset disabled={waiting}>
+        <fieldset disabled={waiting} onChange={event => {
+          if (event.target.name !== 'approved') {
+            setApproved(false)
+            setError(null)
+          }
+        }}>
           <label>Directory (tenant) ID<input name="tenant" required spellCheck={false} placeholder="Tenant GUID" /></label>
           <label>Application (client) ID<input name="client" required spellCheck={false} placeholder="Public client GUID" /></label>
           <label>Environment
@@ -233,14 +243,16 @@ export default function DesktopLogin({ illustration, refresh, message }: {
           </label>
           {manual && <>
             <label>Dataverse organization URL
-              <input name="origin" type="url" required spellCheck={false} placeholder="https://yourorg.crm4.dynamics.com" />
+              <input name="origin" type="url" required spellCheck={false} placeholder="https://yourorg.crm4.dynamics.com"
+                onDrop={event => event.preventDefault()}
+                onPaste={checkUrlPaste} />
             </label>
             <label>Dataverse organization ID
               <input name="org" required spellCheck={false} placeholder="Organization GUID, not the environment ID" />
             </label>
           </>}
           <label className="dp-approve" key={String(manual)}>
-            <input name="approved" required type="checkbox" />
+            <input name="approved" required type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} />
             {manual ? 'I have verified that this is a sandbox and have permission to read its plug-in traces.' :
               'I will connect only to sandboxes approved for read-only trace investigation.'}
           </label>

@@ -65,7 +65,13 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
         var organizationId = ReadId(setup.OrganizationId);
         var requestedTenant = ReadId(setup.TenantId);
         var requestedClient = ReadId(setup.ClientId);
-        if (setup.Mode == "sample") return new(DirectoryState.Samples(), null);
+        if (setup.Mode == "sample")
+        {
+            if (requestedTenant.HasValue || requestedClient.HasValue || organizationId.HasValue ||
+                setup.Origin.ValueKind != JsonValueKind.Undefined) throw new QueryException();
+            return new(DirectoryState.Samples(), null);
+        }
+        if (setup.Mode == "discover" && organizationId.HasValue) throw new QueryException();
         if (!setup.Approved) throw new QueryException();
         Uri? origin = setup.Mode switch
         {
@@ -139,11 +145,20 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
         var target = new ConnectionTarget(directory.Display(key), sandbox.Origin, directory.Tenant,
             directory.Client, sandbox.OrganizationId, "desktop");
         if (directory.Offline) return new(directory, ActiveConnection.Example(target));
-        var grant = await directory.Identity!.ConnectAsync(sandbox, false, token);
-        if (grant.ExpiresAt <= DateTimeOffset.UtcNow || grant.Account.ObjectId != directory.Identity.Current?.ObjectId ||
-            directory.Identity.CurrentTenantId != directory.Tenant)
+        var principal = directory.Identity!;
+        void VerifyAccount()
+        {
+            token.ThrowIfCancellationRequested();
+            if (principal.Current?.ObjectId != directory.Subject || principal.CurrentTenantId != directory.Tenant)
+                throw new IdentityFailure("profile_denied");
+        }
+        VerifyAccount();
+        var grant = await principal.ConnectAsync(sandbox, false, token);
+        VerifyAccount();
+        if (grant.ExpiresAt <= DateTimeOffset.UtcNow || grant.Account.ObjectId != directory.Subject)
             throw new IdentityFailure("authentication_required");
         var verified = await new DataverseVerifier(client).VerifyAsync(target, grant.AccessToken, token);
+        VerifyAccount();
         return new(directory, new ActiveConnection(target, verified, grant, null));
     }
 

@@ -6,6 +6,8 @@ namespace Studio.Web;
 internal sealed record DirectoryState(Guid Tenant, Guid Client, IDesktopIdentity? Identity, bool Discover,
     Dictionary<string, Sandbox> Environments)
 {
+    // Keep the discovered subject independent of the identity adapter's mutable selection.
+    public Guid Subject { get; } = Identity?.Current?.ObjectId ?? Guid.Empty;
     public bool Offline => Identity is null;
     public Profile Display(string alias) => new(alias, Environments[alias].Name,
         Offline ? "Sample workspace" : Environments[alias].Origin.Host, "Sandbox");
@@ -17,8 +19,23 @@ internal sealed record DirectoryState(Guid Tenant, Guid Client, IDesktopIdentity
     });
 
     public static DirectoryState Live(Guid tenant, Guid client, IDesktopIdentity identity, bool discover,
-        IEnumerable<Sandbox> options) => new(tenant, client, identity, discover,
-            options.ToDictionary(s => "org-" + s.OrganizationId.ToString("N")));
+        IEnumerable<Sandbox> options)
+    {
+        if (identity.Current?.ObjectId is not Guid subject || subject == Guid.Empty ||
+            tenant == Guid.Empty || identity.CurrentTenantId != tenant || client == Guid.Empty)
+            throw new IdentityFailure("authentication_required");
+        var environments = new Dictionary<string, Sandbox>();
+        var origins = new HashSet<Uri>();
+        foreach (var option in options)
+        {
+            var approved = Sandbox.Manual(option.Name, option.Origin.OriginalString, option.OrganizationId);
+            if (environments.Count == 250 || !origins.Add(approved.Origin) ||
+                !environments.TryAdd("org-" + approved.OrganizationId.ToString("N"), approved))
+                throw new IdentityFailure("discovery_failed");
+        }
+        if (environments.Count == 0) throw new IdentityFailure("no_sandboxes");
+        return new(tenant, client, identity, discover, environments);
+    }
 }
 
 internal sealed class Scope(DirectoryState directory, ActiveConnection? connection, DateTimeOffset? pickerEnd = null)

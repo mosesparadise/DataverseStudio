@@ -24,12 +24,12 @@ public sealed class IdentityTests
     }
 
     private static AuthenticationResult Grant(Guid? subject = null, Guid? tenant = null, Guid? home = null,
-        string token = Hidden, bool expired = false, Guid? homeTenant = null)
+        string token = Hidden, bool expired = false, Guid? homeTenant = null, string tokenType = "Bearer")
     {
         var expiry = DateTimeOffset.UtcNow.AddMinutes(expired ? -1 : 60);
         return new AuthenticationResult(token, false, (subject ?? Alice).ToString(), expiry, expiry,
             (tenant ?? Tenant).ToString(), new Principal(home ?? subject ?? Alice, homeTenant ?? Tenant), null,
-            ["user_impersonation"], Guid.NewGuid(), tokenType: "Bearer");
+            ["user_impersonation"], Guid.NewGuid(), tokenType: tokenType);
     }
 
     private sealed class Tokens : ITokenSource
@@ -38,6 +38,7 @@ public sealed class IdentityTests
         internal Func<AuthenticationResult> Cached { get; set; } = () => Grant();
         internal List<string> Scopes { get; } = [];
         internal List<Guid?> Authorities { get; } = [];
+        internal Guid ExpectedHomeTenant { get; init; } = Tenant;
 
         public Task<AuthenticationResult> Interactive(string scope, Guid? tenantId, CancellationToken token)
         {
@@ -50,7 +51,7 @@ public sealed class IdentityTests
         public Task<AuthenticationResult> Silent(string scope, IAccount account, Guid tenantId, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            Assert.Equal($"{Alice}.{Tenant}", account.HomeAccountId.Identifier);
+            Assert.Equal($"{Alice}.{ExpectedHomeTenant}", account.HomeAccountId.Identifier);
             Scopes.Add("silent " + scope);
             Authorities.Add(tenantId);
             return Task.FromResult(Cached());
@@ -303,6 +304,117 @@ public sealed class IdentityTests
             Assert.Null(identity.Current);
             Assert.Equal(1, upstream.Calls);
         }
+    }
+
+    [Fact]
+    public async Task Conflicting_or_partial_discovery_cannot_return_an_apparently_valid_subset()
+    {
+        var valid = Row();
+        foreach (var body in new[]
+        {
+            $$"""{"value":[{{valid}}],"Value":[]}""",
+            $$"""{"value":[{{valid}}],"error":{"message":"{{Hidden}}"} }""",
+            $$"""{"value":[{{valid}}],"@odata.nextlink":"{{Hidden}}"}""",
+            $$"""{"value":[{{valid}}],"@odata.count":2}""",
+            $$"""{"value":[{{valid}}],"@OData.Count":2}""",
+            $$"""{"value":[{{valid}},{"OrganizationType":5,"State":0,"TenantId":"{{Tenant}}" }]}""",
+            $$"""{"value":[{"url":"{{Hidden}}",{{valid[1..]}}]}""",
+            $$"""{"value":[{"State":1,{{valid[1..]}}]}"""
+        })
+        {
+            var upstream = new Discovery(body);
+            using var client = new HttpClient(upstream);
+            var identity = new DesktopIdentity(null, new Tokens(), client);
+            var error = await Assert.ThrowsAsync<IdentityFailure>(() => identity.DiscoverAsync(default));
+            Assert.Equal("discovery_failed", error.Code);
+            Assert.DoesNotContain(Hidden, error.ToString());
+            Assert.Null(identity.Current);
+            Assert.Null(identity.CurrentTenantId);
+            Assert.Equal(1, upstream.Calls);
+        }
+    }
+
+    [Fact]
+    public async Task Count_applies_before_filtering_and_only_eligible_rows_count_toward_the_picker_limit()
+    {
+        var eligible = Enumerable.Range(0, 250).Select(i => Row(origin: $"https://test{i}.crm4.dynamics.com",
+            organizationId: Guid.NewGuid())).ToArray();
+        foreach (var (extra, accepted) in new[] { (Row(type: 0), true), (Row(), false) })
+        {
+            var all = string.Join(",", eligible.Append(extra));
+            using var client = new HttpClient(new Discovery($$"""{"@odata.count":251,"value":[{{all}}]}"""));
+            var identity = new DesktopIdentity(null, new Tokens(), client);
+            if (accepted)
+                Assert.Equal(250, (await identity.DiscoverAsync(default)).Count);
+            else
+            {
+                var failure = await Assert.ThrowsAsync<IdentityFailure>(() => identity.DiscoverAsync(default));
+                Assert.Equal("discovery_failed", failure.Code);
+                Assert.Null(identity.Current);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Explicit_directory_accepts_a_work_guest_but_does_not_expand_the_discovered_set()
+    {
+        var flow = new Tokens
+        {
+            ExpectedHomeTenant = Bob,
+            Choose = () => Grant(homeTenant: Bob),
+            Cached = () => Grant(homeTenant: Bob)
+        };
+        using var client = new HttpClient(new Discovery($$"""{"value":[{{Row()}}]}"""));
+        var identity = new DesktopIdentity(Tenant, flow, client);
+        Assert.Equal(Target, Assert.Single(await identity.DiscoverAsync(default)));
+        Assert.Equal(Tenant, identity.CurrentTenantId);
+        var missing = Sandbox.Manual("Other", "https://other.crm4.dynamics.com", Guid.NewGuid());
+        var failure = await Assert.ThrowsAsync<IdentityFailure>(() => identity.ConnectAsync(missing, false, default));
+        Assert.Equal("profile_denied", failure.Code);
+        Assert.Single(flow.Scopes);
+        Assert.Equal(Alice, (await identity.ConnectAsync(Target, false, default)).Account.ObjectId);
+        flow.Cached = () => Grant(homeTenant: Tenant);
+        var changed = await Assert.ThrowsAsync<IdentityFailure>(() => identity.ConnectAsync(Target, false, default));
+        Assert.Equal("profile_denied", changed.Code);
+        Assert.Equal(Alice, identity.Current?.ObjectId);
+    }
+
+    [Fact]
+    public async Task Explicit_directory_rejects_personal_or_missing_home_identity_and_non_bearer_grants()
+    {
+        var personal = Guid.Parse("9188040d-6c67-4c5b-b112-36a304b66dad");
+        var upstream = new Discovery("{}");
+        using var client = new HttpClient(upstream);
+        foreach (var invalid in new[] { Grant(homeTenant: personal), Grant(homeTenant: Guid.Empty),
+            Grant(home: Guid.Empty), Grant(tokenType: "PoP") })
+        {
+            var identity = new DesktopIdentity(Tenant, new Tokens { Choose = () => invalid }, client);
+            var failure = await Assert.ThrowsAsync<IdentityFailure>(() => identity.DiscoverAsync(default));
+            Assert.Equal("authentication_required", failure.Code);
+            Assert.Null(identity.Current);
+            Assert.Null(identity.CurrentTenantId);
+        }
+        Assert.Equal(0, upstream.Calls);
+    }
+
+    [Theory]
+    [InlineData("access_denied", "authentication_required")]
+    [InlineData("consent_required", "authentication_required")]
+    [InlineData("authentication_canceled", "cancelled")]
+    public async Task Required_interaction_cannot_silently_continue_after_denial_or_cancellation(string reason, string code)
+    {
+        var flow = new Tokens { Cached = () => throw new MsalUiRequiredException("interaction_required", Hidden) };
+        var upstream = new Discovery($$"""{"value":[{{Row()}}]}""");
+        using var client = new HttpClient(upstream);
+        var identity = new DesktopIdentity(null, flow, client);
+        var target = Assert.Single(await identity.DiscoverAsync(default));
+        flow.Choose = () => throw new MsalClientException(reason, Hidden);
+        var failure = await Assert.ThrowsAsync<IdentityFailure>(() => identity.ConnectAsync(target, false, default));
+        Assert.Equal(code, failure.Code);
+        Assert.DoesNotContain(Hidden, failure.ToString());
+        Assert.Equal([null, Tenant, Tenant], flow.Authorities);
+        Assert.Equal(Alice, identity.Current?.ObjectId);
+        Assert.Equal(1, upstream.Calls);
     }
 
     [Fact]
