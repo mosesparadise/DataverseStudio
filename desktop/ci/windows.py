@@ -82,7 +82,7 @@ def inspect_apps(root):
 def build(root):
     root.mkdir(parents=True, exist_ok=False)
     (root / "apps").mkdir()
-    registration = os.environ.get("STUDIO_DESKTOP_CLIENT_ID", "").strip()
+    registration = os.environ.get("STUDIO_DESKTOP_CLIENT_ID", "")
     extra = []
     if registration:
         # build.mjs validates this public application ID before copying it.
@@ -104,6 +104,7 @@ def build(root):
             raise ValueError("Unexpected publisher configuration")
         if sys.platform == "win32":
             subprocess.run(["node", "desktop/engine-check.mjs", app / engine], check=True)
+            subprocess.run(["node", "desktop/ci/publisher-check.mjs", app / engine], check=True)
     (root / "inputs.json").write_text(json.dumps(inspect_apps(root)), encoding="utf-8")
 
 
