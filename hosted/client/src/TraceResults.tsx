@@ -12,6 +12,7 @@ import { DetailInspector } from './DetailInspector.tsx'
 import { BookmarkAction, type Bookmark } from './Bookmarks.tsx'
 import { CopyLink } from './TraceLinks.tsx'
 import type { ActiveScope } from './types.ts'
+import type { ResultPosition } from './SearchReport.tsx'
 import './results.css'
 
 type Props = {
@@ -21,6 +22,7 @@ type Props = {
   controller: StudioController
   canInspect: boolean
   graph?: Graph | null
+  position?: ResultPosition
   matches?: TraceRow[]
   search: Evidence
   investigation: Evidence | null
@@ -126,7 +128,7 @@ function Inspector({ row }: { row: TraceRow }) {
   )
 }
 
-export function TraceResults({ entries, update, active, controller, canInspect, search, matches = search.rows, investigation, selected, open, close, graph }: Props) {
+export function TraceResults({ position, entries, update, active, controller, canInspect, search, matches = search.rows, investigation, selected, open, close, graph }: Props) {
   const groups = useMemo(() => group(matches, 'correlationId'), [matches])
   const hit = selected ? matches.find(row => row.traceLogId === selected) : null
   const [focus, setFocus] = useState(false)
@@ -145,7 +147,15 @@ export function TraceResults({ entries, update, active, controller, canInspect, 
   const last = useRef<{ button: HTMLButtonElement, offset: number } | null>(null)
   const [previous, setPrevious] = useState<string | null>(null)
   useLayoutEffect(() => {
+    const area = list.current
+    if (!position || !area) return
+    setPrevious(position.current.id)
+    area.scrollTop = position.current.offset
+    return () => { position.current.offset = last.current?.offset ?? area.scrollTop }
+  }, [position])
+  useLayoutEffect(() => {
     if (selected !== null) {
+      if (position) position.current.id = selected
       setPrevious(selected)
       // The two-pane layout can wrap the hit to more lines. Keep it in view.
       const area = list.current
@@ -166,7 +176,7 @@ export function TraceResults({ entries, update, active, controller, canInspect, 
       list.current.scrollIntoView({ block: 'nearest' })
     }
     last.current = null
-  }, [selected])
+  }, [selected, position])
 
   function inspector(row: TraceRow) {
     const target = { profileKey: active.profileKey, organizationId: active.organizationId,

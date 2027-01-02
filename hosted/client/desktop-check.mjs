@@ -498,6 +498,32 @@ try {
   await click('Next frame')
   await image('exception')
   await page.keyboard.press('Escape')
+
+  // Capture writes in memory. No trace identifier may reach the runner's clipboard.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async fragment => { window.sharedTrace = fragment }
+  })
+  await click('Copy link')
+  await expect(page.getByText('Link copied.', { exact: true })).toBeVisible()
+  const fragment = await page.evaluate(() => {
+    delete navigator.clipboard.writeText
+    const copy = window.sharedTrace
+    delete window.sharedTrace
+    return copy
+  })
+  assert.equal(fragment, '#trace/sales-uat/33333333-3333-4333-8333-333333333333/' +
+    'f60d32c2-d769-4d2e-ac57-9d37f1157d0d/c87dd1f8-2da3-4a71-a276-da5d1151a640')
+  async function pasteTrace() {
+    await click('Open link')
+    await page.getByRole('textbox', { name: 'Studio link' }).fill(fragment)
+    await click('Open trace')
+    await expect(page.getByRole('textbox', { name: 'Studio link' })).toHaveCount(0)
+  }
+  await pasteTrace()
+  await expect(executions).toHaveCount(4)
+  await expect(executions.filter({ hasText: 'Warehouse.ValidateAllocation' })).toContainText('Original match')
+  await expect(page.locator('body')).not.toContainText('0x80040265')
+  assert.equal(requests.filter(r => r.pathname === '/api/v1/resolve').length, 1)
   await click('Environments')
   await click('Connect to Service QA')
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Service QA')
@@ -506,6 +532,12 @@ try {
   await results.getByRole('button', { name: /Wingtip.IssueTicket/ }).click()
   await expect(executions).toHaveCount(2)
   await expect(page.locator('body')).not.toContainText('Warehouse.ValidateAllocation')
+  await pasteTrace()
+  await expect(page.getByRole('alert')).toContainText('Trace unavailable')
+  await expect(executions).toHaveCount(0)
+  await expect(results).toHaveCount(0)
+  assert.equal(requests.filter(r => r.pathname === '/api/v1/resolve').length, 1)
+  console.log('T45 portable desktop fragment, fresh investigation and wrong-scope rejection passed.')
   await click('Disconnect')
   await expect(button('Explore sample data')).toBeVisible()
 

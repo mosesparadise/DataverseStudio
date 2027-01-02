@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Button } from '@fluentui/react-components'
 import { ArrowLeft16Regular, DataBarVertical20Regular } from '@fluentui/react-icons'
 import { Analytics } from './Analytics.tsx'
@@ -7,6 +7,9 @@ import type { Search } from './controller.ts'
 import type { ActiveScope } from './types.ts'
 import type { Evidence, TraceRow } from './evidence.ts'
 import './search-report.css'
+
+// Scoped by the search readRef key. A report pivot never receives this ref.
+export type ResultPosition = RefObject<{ offset: number, id: string | null }>
 
 type Props = {
   active: ActiveScope
@@ -17,7 +20,7 @@ type Props = {
   partial: boolean
   reset: () => void
   open: (id: string) => boolean
-  children: (matches?: TraceRow[]) => ReactNode
+  children: (matches?: TraceRow[], position?: ResultPosition) => ReactNode
 }
 
 type View = 'results' | 'analytics' | TraceRow[]
@@ -29,13 +32,14 @@ export function SearchReport({ active, environment, snapshot, query, enabled, pa
     [enabled, snapshot, query, partial])
   const [view, setView] = useState<View>('results')
   const [previous, setPrevious] = useState(snapshot)
+  const position = useRef({ offset: 0, id: null as string | null })
   const origin = useRef<HTMLElement | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   if (previous !== snapshot || (!data && view !== 'results')) {
     setPrevious(snapshot)
     setView('results')
   }
-  if (!data) return children()
+  if (!data) return children(undefined, position)
   const { totals } = data
   const pivoted = Array.isArray(view)
   const label = pivoted ? 'Back to Analytics' : view === 'analytics' ? 'Back to results' : 'Analytics'
@@ -76,6 +80,6 @@ export function SearchReport({ active, environment, snapshot, query, enabled, pa
     </div>}
     {pivoted && <p className="sr-pivot" role="status">Report drill-down · {view.length} of {totals.executions} matches.
       Related executions appear as context and do not change the report.</p>}
-    {view !== 'analytics' && children(pivoted ? view : undefined)}
+    {view !== 'analytics' && (pivoted ? children(view) : children(undefined, position))}
   </>
 }

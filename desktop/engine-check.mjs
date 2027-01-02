@@ -1,5 +1,5 @@
 // Exercise the process boundary with synthetic data. Node 24+, no credentials.
-import { checkCorrelation } from './ci/phase9-correlation.mjs'
+import { checkCorrelation, readAll } from './ci/phase9-correlation.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -126,6 +126,25 @@ try {
     return result.value
   }
   const original = await checkCorrelation(dir, sales, post)
+  const shared = {
+    profileKey: sales.activeScope.profileKey, organizationId: sales.activeScope.organizationId,
+    traceLogId: original.search.rows[0].traceLogId, correlationId: original.search.rows[0].correlationId
+  }
+  const linked = await readAll(post, 'resolve', shared)
+  assert.deepEqual(linked.rows.map(row => row.traceLogId), [shared.traceLogId])
+  assert.notEqual(linked.readRef, original.search.readRef)
+  const reopened = await readAll(post, 'investigations', { searchRef: linked.readRef, hitId: shared.traceLogId })
+  assert.deepEqual(reopened.rows, original.expanded.rows)
+  async function unavailable(target) {
+    const response = await call('/api/v1/resolve', headers, target)
+    assert.equal(response.status, 404)
+    const failure = await response.json()
+    assert.equal(failure.code, 'selection_unavailable')
+    assert.deepEqual(Object.keys(failure).sort(), ['code', 'diagnosticRef'])
+  }
+  await unavailable({ ...shared, correlationId: null })
+  await unavailable({ ...shared, correlationId: shared.traceLogId })
+  await unavailable({ ...shared, traceLogId: shared.correlationId })
   const trace = detail(original, 'messageBlock')
   const exception = detail(original, 'exceptionDetails')
   const message = await inspect(trace, sales.generation)
@@ -143,6 +162,13 @@ try {
   // The same trace ID belongs to two different operations. Even a fresh session
   // with an identical trace ID cannot use the previous investigation reference.
   const current = await checkCorrelation(dir, service, post)
+  await unavailable(shared)
+  await unavailable({ ...shared, profileKey: service.activeScope.profileKey })
+  await unavailable({ ...shared, organizationId: service.activeScope.organizationId })
+  const permitted = await readAll(post, 'resolve', { ...shared, profileKey: service.activeScope.profileKey,
+    organizationId: service.activeScope.organizationId })
+  assert.deepEqual(permitted.rows.map(row => row.typeName), ['Wingtip.IssueTicket'])
+  console.log('T45 fresh resolution, exact membership, changed scope and missing targets passed.')
   const ticket = detail(current, 'messageBlock')
   assert.equal(ticket.traceLogId, trace.traceLogId)
   for (const staleBody of [trace, exception])

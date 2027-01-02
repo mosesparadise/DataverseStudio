@@ -2,7 +2,7 @@
   "scope": "synthetic",
   "gate": "G6",
   "decision": "hold",
-  "candidate": "45a292d11e696d3d37d82f615125409e0672900bf7dfce933e21dab3ff107d1a",
+  "candidate": "9d6f236b578e99df2aa870e9d53c046c0456bcc685fb9e598c2f19e376e0be8a",
   "owner": "Service owner",
   "rollbackContact": "Operations",
   "gates": {"G1": "open", "G2": "open", "G3": "open", "G4": "open", "G5": "open"},
