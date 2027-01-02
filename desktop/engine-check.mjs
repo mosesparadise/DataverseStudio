@@ -1,4 +1,5 @@
 // Exercise the process boundary with synthetic data. Node 24+, no credentials.
+import { checkCorrelation } from './ci/phase9-correlation.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -85,7 +86,8 @@ try {
   assert.equal((await refresh()).profiles.length, 2)
   const stale = { ...headers }
   assert.equal((await call('/api/v1/connections', headers, { profileKey: 'sales-uat' })).status, 204)
-  assert.equal((await refresh()).activeScope.profileKey, 'sales-uat')
+  const sales = await refresh()
+  assert.equal(sales.activeScope.profileKey, 'sales-uat')
   assert.equal((await call('/api/v1/disconnect', stale, {})).status, 403)
   headers['X-Request-Revision'] = '1'
   const search = await call('/api/v1/searches', headers, {
@@ -103,8 +105,16 @@ try {
     count += batch.rows.length
   }
   assert(count > 8 && count === batch.retrievedCount && batch.exceptionState === 'complete')
+  const post = async (route, body) => {
+    const response = await call('/api/v1/' + route, headers, body)
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  await checkCorrelation(dir, sales, post)
   assert.equal((await call('/api/v1/connections', headers, { profileKey: 'service-qa' })).status, 204)
-  await refresh()
+  const service = await refresh()
+  assert.equal(service.activeScope.profileKey, 'service-qa')
+  await checkCorrelation(dir, service, post)
   assert.equal((await call('/api/v1/pages', headers, { cursor: first })).status, 410)
   assert.equal((await call('/api/v1/disconnect', headers, {})).status, 204)
   assert.equal((await call('/api/v1/session', native)).status, 401)
