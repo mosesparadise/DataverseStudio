@@ -69,6 +69,12 @@ The desktop client parses the string locally. On approval with custom IDs it pos
 5. The existing Dataverse verifier, query planner, transport, projections, paging ledger, masked diagnostic policy and view store compile into the desktop engine from shared source. No Studio cloud server is involved. An investigation expands the selected organization and correlation ID across messages, request IDs and depths. Depth alone cannot establish a parent. Existing uncertainty and incomplete-result indicators remain in force.
 6. Changing environments or accounts cancels the prior investigation and rotates its generation. The server scopes saved views to the user and organization in process memory. **Copy link** produces an identifier beginning with `#trace/` for **Open link**. Recipients still need the correct environment and permissions. Treat the identifier as sensitive.
 
+## Recent and favourite environments
+
+In **Environments**, use the star to mark a favourite. Filter by **Favourites** or **Recent** and search by name or host. Recent shows the last five successful connections. Removing an entry from Recent leaves its favourite setting untouched. Choosing an environment always checks it again.
+
+**Switch directory** signs you out of Studio and opens a fresh URL or tenant sign-in. The engine keeps preferences in memory separately for each account, app registration and directory while it is running. Choose **Forget account** and confirm to erase this account’s preferences and sign out. Closing Studio clears all preferences. A Microsoft browser session may still be signed in.
+
 ## Scope and verification
 
 - No separate Studio database, hosted certificate, app secret or Dataverse solution install is required. Studio uses the publisher registration for account and URL sign-in. Live access requires tenant consent, Dataverse privileges and an [administrator-managed Windows trace policy](../specs/002-desktop/phase-8/access-policy.md). Without verified policy the desktop engine denies live investigations. Offline sample mode works without it.

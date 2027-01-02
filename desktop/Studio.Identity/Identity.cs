@@ -8,6 +8,7 @@ public interface IDesktopIdentity
     Account? Current { get; }
     Guid? CurrentTenantId { get; }
     Task<IReadOnlyList<Sandbox>> DiscoverAsync(CancellationToken token);
+    Task<IReadOnlyList<Sandbox>> RefreshAsync(CancellationToken token);
     Task<AccessGrant> ConnectAsync(Sandbox target, bool changeAccount, CancellationToken token);
 }
 

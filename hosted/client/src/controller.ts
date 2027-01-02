@@ -5,6 +5,9 @@ import type { Profile, StudioProps } from './types.ts'
 import { Workspace, type Investigation } from './workspace.ts'
 
 export type ReadFault = { status: number, retryAfterSeconds?: number }
+export type DestinationCommand = { action: 'list' | 'forget' } |
+  { action: 'favourite' | 'unfavourite' | 'removeRecent', profileKey: string }
+export type Destinations = { favourites: string[], recents: string[] }
 export type Search =
   | { kind: 'correlationId' | 'requestId' | 'traceLogId', id: string }
   | { kind: 'createdOn', from: string, to: string, predicates?: {
@@ -159,6 +162,48 @@ export class StudioController {
     return !!this.current?.session.activeScope && !this.readsDisabled && this.features.has(name)
   }
 
+  // The desktop picker also works before the first connection. Accept only
+  // keys from this generation's directory, never labels or hosts from history.
+  async manageDestinations(command: DestinationCommand, generation: string): Promise<Destinations | null> {
+    const current = this.current
+    const unavailable = new Error('Environment preferences are unavailable.')
+    if (!this.browser.desktop || !current || generation !== current.session.generation) throw unavailable
+    const profiles = new Set(current.session.profiles.map(p => p.profileKey))
+    const { action } = command
+    if (action === 'list' || action === 'forget') {
+      if ('profileKey' in command) throw unavailable
+    } else if (!['favourite', 'unfavourite', 'removeRecent'].includes(action) ||
+        !('profileKey' in command) || !profiles.has(command.profileKey)) throw unavailable
+    const signal = this.workspace.signal
+    const response = await this.browser.request('/api/v1/destinations', {
+      ...privateRequest, method: 'POST', mode: 'same-origin',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+      headers: {
+        'Content-Type': 'application/json', 'X-CSRF-Token': current.csrf,
+        'X-Studio-Generation': generation
+      },
+      body: JSON.stringify('profileKey' in command ? { action, profileKey: command.profileKey } : { action })
+    }).catch(() => null)
+    const body = response?.status === 200 ? await response.json().catch(() => null) : null
+    if (signal.aborted || this.current !== current || !response) throw unavailable
+    if (action === 'forget' && response.status === 204) {
+      this.clear()
+      this.browser.invalidate()
+      this.show('anonymous')
+      return null
+    }
+    if ([401, 403, 409].includes(response.status) || (response.status === 200 && body?.generation !== generation)) {
+      this.accessLost('stale_generation')
+      throw unavailable
+    }
+    const valid = (keys: unknown, limit: number): keys is string[] =>
+      Array.isArray(keys) && keys.length <= limit && new Set(keys).size === keys.length &&
+      keys.every(key => profiles.has(key))
+    if (response.status !== 200 || action === 'forget' ||
+        !valid(body.favourites, profiles.size) || !valid(body.recents, 5)) throw unavailable
+    return { favourites: body.favourites, recents: body.recents }
+  }
+
   async manageViews(command: ViewCommand) {
     const current = this.current
     const unavailable = new Error('Saved views are unavailable. Refresh to check access.')
@@ -289,7 +334,7 @@ export class StudioController {
     }
   }
 
-  async change(target: Profile | null) {
+  async change(target: Profile | null, intent?: 'switchDirectory') {
     const current = this.current
     if (!current || (target && !current.session.profiles.includes(target))) return
     this.clear()
@@ -312,6 +357,8 @@ export class StudioController {
       if (response.status === 202 || response.status === 204) this.browser.invalidate()
       if (signal.aborted) return
       if (this.browser.desktop && target && response.status === 204) return this.refresh()
+      if (this.browser.desktop && !target && response.status === 204 && intent === 'switchDirectory')
+        return this.browser.render({ state: 'anonymous', message: null, session: null, target: null, switchDirectory: true })
       if (!target && response.status === 204) return this.show('anonymous')
       if ([401, 409].includes(response.status)) return this.revoke()
       const body = await response.json()

@@ -34,6 +34,7 @@ export type StudioProps = {
   session: Session | null
   target: Profile | null
   message: string | null
+  switchDirectory?: boolean
   connect: (profile: Profile) => void
   disconnect: () => void
   refresh: () => void

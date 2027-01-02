@@ -14,6 +14,8 @@ public sealed class DesktopIdentity : IDesktopIdentity
     private sealed record Selected(Account Account, IAccount MsalAccount, string HomeIdentifier,
         Guid TenantId, Sandbox[]? Targets = null);
     private volatile Selected? selected;
+    // After successful discovery, even a failed refresh must not allow a direct URL fallback.
+    private bool discoveryRequired;
 
     public Account? Current => selected?.Account;
     public Guid? CurrentTenantId => selected?.TenantId;
@@ -34,15 +36,22 @@ public sealed class DesktopIdentity : IDesktopIdentity
         this.discovery = discovery;
     }
 
-    public async Task<IReadOnlyList<Sandbox>> DiscoverAsync(CancellationToken token)
+    public Task<IReadOnlyList<Sandbox>> DiscoverAsync(CancellationToken token) => Discover(false, token);
+
+    public Task<IReadOnlyList<Sandbox>> RefreshAsync(CancellationToken token) => Discover(true, token);
+
+    private async Task<IReadOnlyList<Sandbox>> Discover(bool refresh, CancellationToken token)
     {
         await operation.WaitAsync(token);
         try
         {
+            var expected = refresh ? selected : null;
             selected = null;
-            var (account, grant) = await Acquire(GlobalDiscovery.Scope, null, token);
+            if (refresh && expected?.Targets is null) throw new IdentityFailure("authentication_required");
+            var (account, grant) = await Acquire(GlobalDiscovery.Scope, expected, token);
             var targets = await GlobalDiscovery.ReadAsync(discovery, account.TenantId, grant.AccessToken, token);
             token.ThrowIfCancellationRequested();
+            discoveryRequired = true;
             selected = account with { Targets = targets.ToArray() };
             return targets;
         }
@@ -58,7 +67,7 @@ public sealed class DesktopIdentity : IDesktopIdentity
         {
             // Manual URL discovery also binds its directory to the returned targets.
             // Changing users invalidates the previous account's choices.
-            var discovered = configuredTenant is null || selected?.Targets is not null;
+            var discovered = configuredTenant is null || discoveryRequired;
             if (changeAccount) selected = null;
             var expected = selected;
             if (discovered && expected?.Targets?.Contains(sandbox) != true)
