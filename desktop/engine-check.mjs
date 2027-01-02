@@ -110,11 +110,50 @@ try {
     assert.equal(response.status, 200)
     return response.json()
   }
-  await checkCorrelation(dir, sales, post)
+  const detail = (read, field) => ({
+    investigationRef: read.expanded.readRef, traceLogId: read.search.rows[0].traceLogId, field
+  })
+  async function inspect(body, generation, status = 200) {
+    const response = await call('/api/v1/details', headers, body)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.equal(response.status, status)
+    const result = await response.json()
+    if (status !== 200) {
+      assert.deepEqual(Object.keys(result).sort(), ['code', 'diagnosticRef'])
+      return result.code
+    }
+    for (const [key, value] of Object.entries({ generation, ...body })) assert.equal(result[key], value)
+    return result.value
+  }
+  const original = await checkCorrelation(dir, sales, post)
+  const trace = detail(original, 'messageBlock')
+  const exception = detail(original, 'exceptionDetails')
+  const message = await inspect(trace, sales.generation)
+  assert.equal(message.state, 'synthetic')
+  assert.match(message.text, /Requested units = 8/)
+  const failure = await inspect(exception, sales.generation)
+  assert.equal(failure.state, 'synthetic')
+  assert.match(failure.text, /0x80040265/)
+  assert.equal(failure.text.match(/^ +at /gm).length, 6)
+  assert.equal(await inspect({ ...trace, investigationRef: original.search.readRef },
+    sales.generation, 409), 'stale_read')
   assert.equal((await call('/api/v1/connections', headers, { profileKey: 'service-qa' })).status, 204)
   const service = await refresh()
   assert.equal(service.activeScope.profileKey, 'service-qa')
-  await checkCorrelation(dir, service, post)
+  // The same trace ID belongs to two different operations. Even a fresh session
+  // with an identical trace ID cannot use the previous investigation reference.
+  const current = await checkCorrelation(dir, service, post)
+  const ticket = detail(current, 'messageBlock')
+  assert.equal(ticket.traceLogId, trace.traceLogId)
+  for (const staleBody of [trace, exception])
+    assert.equal(await inspect(staleBody, service.generation, 409), 'stale_read')
+  const issued = await inspect(ticket, service.generation)
+  assert.equal(issued.state, 'synthetic')
+  assert.match(issued.text, /Issued the ticket/)
+  assert.doesNotMatch(issued.text, /Warehouse|Insufficient stock|Requested units/)
+  assert.deepEqual(await inspect(detail(current, 'exceptionDetails'), service.generation),
+    { state: 'absent', text: null, truncated: false })
+  console.log('T44 sample-only messages, six frames, absent field and stale reader isolation passed.')
   assert.equal((await call('/api/v1/pages', headers, { cursor: first })).status, 410)
   assert.equal((await call('/api/v1/disconnect', headers, {})).status, 204)
   assert.equal((await call('/api/v1/session', native)).status, 401)

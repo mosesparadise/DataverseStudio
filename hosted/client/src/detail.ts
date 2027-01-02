@@ -16,6 +16,9 @@ export type Detail = {
   diagnosticRef: string
 }
 
+// Mirror DiagnosticPolicy.MaskedField. A label alone cannot make a value safe.
+const maskedLines = new Set(['', '[masked]', 'Info: [masked]', 'Warning: [masked]', 'Error: [masked]'])
+
 // The controller checks the selected identity, generation and revision. Validate
 // the closed payload separately, before passing any diagnostic text to React.
 export function parseDetail(body: unknown, samples = false): Detail {
@@ -32,6 +35,8 @@ export function parseDetail(body: unknown, samples = false): Detail {
     || ((v.state === 'masked' || (samples && v.state === 'synthetic'))
       ? typeof v.text !== 'string' || v.text.length > 100_000 || typeof v.truncated !== 'boolean'
       : (v.state !== 'absent' && v.state !== 'unavailable') || v.text !== null || v.truncated !== false))
+    throw new Error('Invalid protected field')
+  if (v.state === 'masked' && !v.text.split('\n').every(line => maskedLines.has(line)))
     throw new Error('Invalid protected field')
   return d
 }

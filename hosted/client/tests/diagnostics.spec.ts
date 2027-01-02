@@ -153,3 +153,57 @@ test('C06 compact expanded reader fits without horizontal page scroll', async ({
   await expect.poll(() => panel.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
   expect(await page.getByRole('dialog').evaluate(node => node.clientWidth === node.scrollWidth)).toBe(true)
 })
+
+test('T44 source-only long exceptions keep keyboard jumps and announce the current line', async ({ page, baseURL }) => {
+  await enable(page, 'samples')
+  const long = Array(2500).fill('context').join('\n') + '\n' + exception
+  await open(page, baseURL!, protectedSearch(), expansion(correlation), sample('exceptionDetails', long))
+  await exact(page)
+  await select(page).click()
+  await button(page, 'Exception').click()
+  await button(page, 'Expand').click()
+  const panel = page.getByRole('dialog', { name: 'Diagnostic reader' })
+  const pane = panel.getByRole('region', { name: 'Synthetic exception' })
+  await expect(panel).toContainText('Source view for long logs')
+  await expect(panel.locator('strong').filter({ hasText: 'Insufficient stock.' })).toBeVisible()
+  await expect(panel.locator('code', { hasText: '0x80040265' })).toBeVisible()
+  const next = button(page, 'Next frame')
+  await next.focus()
+  for (const [number, line] of [[1, 2503], [2, 2505], [1, 2503]]) {
+    await page.keyboard.press('Enter')
+    await expect(next).toBeFocused()
+    await expect(panel.locator('output')).toHaveText('Frame ' + number + ' of 2 · line ' + line)
+    await expect(pane.locator('[data-active=true]')).toBeInViewport()
+  }
+  await button(page, 'Next issue').press('Space')
+  await expect(panel.locator('output')).toHaveText('Issue 1 of 2 · line 2501')
+  await expect(pane.locator('span')).toHaveCount(1)
+  expect(await pane.textContent()).toBe(long)
+  await panel.getByRole('searchbox').fill('StockPolicy')
+  await expect(pane.locator('mark')).toHaveText('StockPolicy')
+  await expect(panel.locator('output')).toHaveText('1 of 1')
+})
+
+test('T44 mislabeled masked values are withheld before display', async ({ page, baseURL }) => {
+  await open(page, baseURL!, protectedSearch(), expansion(correlation),
+    fieldResponse(hit, 'messageBlock', 'Info: [masked]\nnot-a-safe-template'))
+  await exact(page)
+  await select(page).click()
+  await button(page, 'Trace messages').click()
+  await expect(page.getByRole('region', { name: 'Protected details' })).toContainText('Could not safely load')
+  await expect(page.locator('body')).not.toContainText('not-a-safe-template')
+})
+
+test('T44 changing environments dismisses expanded messages and the private search term', async ({ page, context, baseURL }) => {
+  const { dialog, find } = await openReader(page, baseURL!)
+  await button(page, 'Expand').click()
+  await find.fill('Requested units')
+  const other = await context.newPage()
+  await other.goto('/')
+  await button(other, 'Connect to Wingtip QA').click()
+  await expect(other.getByRole('region', { name: 'Active connection' })).toContainText('Wingtip QA')
+  await expect(dialog).toHaveCount(0)
+  await expect(find).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText('Requested units')
+  await expect(page.getByTestId('investigation')).toHaveCount(0)
+})

@@ -41,3 +41,18 @@ Replay both packaged [sandbox records](../phase-8/sandboxes.json) in either orde
 | [Interrupted investigation](../../../hosted/client/tests/review.spec.ts) | Both original matches remain pinned or retrieved. Missing selected rows have an explicit incomplete explanation. Partial totals count known exceptions and withhold the final total. |
 
 For live verification compare each authorized execution ID, request membership, message, depth, mode and observed interval against the owner’s independent operation record. Preserve disagreement, missing associations and incomplete coverage in the signed comparison. Keep timing inference off until a separate environment calibration is reviewed.
+
+## T44 · Protected reader
+
+C06 is a sample-only walkthrough. The expected desktop behavior for L01 is masked fields on demand for an entitled reader, metadata alone for a summary user and no workspace for a denied user. A request for an original value must fail in every role. The field must belong to the current investigation and generation. A selection, session or scope change must remove the previous text and any expanded dialog. L02 must also withhold late responses, markup as active content and any input the masker cannot handle. A missing exception is absent, never an old exception.
+
+Require literal sample rendering, find, wrap, scroll, frame traversal, exception summary, collapse and focus return. Repeat with full examples exclusively in the offline data set. Product and Security approval of the live policy and the L01/L02 runs on provisioned, least-privilege accounts are **pending**. Neither the samples nor a successful synthetic run grant permission to display originals.
+
+| Scenario | Expected result and regression evidence |
+| --- | --- |
+| C06 | [Per-package checks](../../../desktop/engine-check.mjs) read the fictional 8 requested vs 5 available, six exception frames and code 0x80040265. The other organization issues a ticket with no exception. The desktop walkthroughs exercise the expanded reader. |
+| L01 simulation | [Role tests](../../../desktop/Studio.Engine.Tests/Phase9DiagnosticTests.cs) pass the same sample through the Dataverse adapter and expect only server-generated markers. Denied original requests make no field call. The client accepts only complete marker lines or empty lines when labeled masked. |
+| L02 simulation | Expire the investigation and then the session while reading. Force masking failure and reject malformed replies. Reusing an old investigation in the other organization returns stale read even for the same trace ID. [Reader scenarios](../../../hosted/client/tests/diagnostics.spec.ts) require immediate dialog and query removal on switch. |
+| Long logs | Jump through a 2,507-line sample by keyboard. Announce position without quoting the line. Keep one active line in source view and preserve exact text during find and wrap. Frame navigation and summaries depend on the supplied text. Never reconstruct frames from masks. |
+
+Run the desktop assembly tests, then run `npm test` and the Playwright diagnostics, trace and recovery suites in `hosted/client`. Use only approved, sanitized live observations for the separate decision. A disclosure or lingering field blocks G9.
