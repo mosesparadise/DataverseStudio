@@ -36,3 +36,13 @@ test('readable fixture fields require the preview feature and a valid bounded st
   for (const patch of [{ state: 'original' }, { text: null }, { text: 'x'.repeat(100001) }, { raw: 'secret' }])
     assert.throws(() => parseDetail({ ...response, value: { ...value, ...patch } }, true))
 })
+
+test('T44 a masked value must use only the exact server templates, even with sample features', () => {
+  const masked = (text: string) => ({ ...response, value: { ...response.value, text } })
+  const valid = masked('\n[masked]\nInfo: [masked]\nWarning: [masked]\nError: [masked]\n')
+  assert.deepEqual(parseDetail(valid), valid)
+  for (const text of ['fabricated', 'Info: [masked] extra', 'custom: [masked]', '[masked]\r\n', '[masked]\n<script>']) {
+    for (const samples of [true, false])
+      assert.throws(() => parseDetail(masked(text), samples), /^Error: Invalid protected field$/)
+  }
+})

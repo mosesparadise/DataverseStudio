@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { enable } from './features'
 import {
   type Step, type Summary, order, stock, availability, hit, boundary, notice, empty, missing, ticket,
   correlation, cursor, readRef, accounts, csrf, session, generation, now, result, expansion, fault, button, matches, select,
@@ -556,8 +557,8 @@ async function openProtected(page: Page, baseURL: string, ...steps: Step[]) {
 test('T16 H09 late text from A cannot replace the selected execution B', async ({ page, baseURL }) => {
   const gate = Promise.withResolvers<void>()
   const calls = await openProtected(page, baseURL!,
-    { ...fieldResponse(hit, 'messageBlock', 'A: [masked]'), wait: gate.promise },
-    fieldResponse(stock, 'messageBlock', 'B: [masked]'))
+    { ...fieldResponse(hit, 'messageBlock', 'Info: [masked]'), wait: gate.promise },
+    fieldResponse(stock, 'messageBlock', 'Warning: [masked]'))
   try {
     await expect.poll(() => calls.length).toBe(3)
     await expect(protectedDetails(page)).toContainText('Loading masked trace messages')
@@ -565,14 +566,14 @@ test('T16 H09 late text from A cannot replace the selected execution B', async (
     await selectedExecution(page, stock)
     await expect(protectedDetails(page)).toContainText('Choose a field')
     await button(page, 'Trace messages').click()
-    await expect(maskedMessages(page)).toHaveText('B: [masked]')
+    await expect(maskedMessages(page)).toHaveText('Warning: [masked]')
   } finally {
     gate.resolve()
   }
   await page.context().unrouteAll({ behavior: 'wait' })
   await selectedExecution(page, stock)
-  await expect(maskedMessages(page)).toHaveText('B: [masked]')
-  await expect(page.locator('body')).not.toContainText('A: [masked]')
+  await expect(maskedMessages(page)).toHaveText('Warning: [masked]')
+  await expect(page.locator('body')).not.toContainText('Info: [masked]')
   expect(calls.slice(2).map(c => c.body.traceLogId)).toEqual([hit.traceLogId, stock.traceLogId])
 })
 
@@ -614,10 +615,14 @@ test('T16 H09 detail timeout retries only the chosen field with a fresh revision
 test('T16 H09 markup stays literal during local find, keyboard navigation and wrapping', async ({ page, baseURL }) => {
   const text = 'Line 1 <img src=x onerror="alert(1)"> [masked]\n' + 'x'.repeat(400) +
     '\nLine 2 </pre><script>alert(1)</script> [masked]'
-  const calls = await openProtected(page, baseURL!, fieldResponse(hit, 'messageBlock', text))
-  const messages = maskedMessages(page)
+  await enable(page, 'samples')
+  const { body } = fieldResponse(hit)
+  const calls = await openProtected(page, baseURL!, {
+    body: { ...body, value: { state: 'synthetic', text, truncated: false } }
+  })
+  const messages = page.getByRole('region', { name: 'Synthetic trace messages' })
   await expect(messages).toHaveText(text, { useInnerText: false })
-  const find = page.getByRole('searchbox', { name: 'Find in masked text' })
+  const find = page.getByRole('searchbox', { name: 'Find in text' })
   await find.fill('[masked]')
   await expect(messages.locator('mark')).toHaveText('[masked]')
   await expect(protectedDetails(page)).toContainText('1 of 2')

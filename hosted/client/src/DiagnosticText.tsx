@@ -22,7 +22,7 @@ function analyze(text: string, exception: boolean) {
   let start = 0
   const issues: number[] = [], frames: number[] = []
   let warnings = 0, errors = 0
-  const rows = rich ? lines.map((line, index) => {
+  const rows = lines.map((line, index) => {
     const kind = classifyLine(line)
     if (kind === 'frame') frames.push(index)
     if (kind === 'warning') warnings++
@@ -33,7 +33,7 @@ function analyze(text: string, exception: boolean) {
     if (text[start] === '\r') start++
     if (text[start] === '\n') start++
     return { kind, offset, source: text.slice(offset, start) }
-  }) : []
+  })
   return { rich, rows, lines: lines.length, summary, issues, frames, warnings, errors }
 }
 
@@ -48,6 +48,11 @@ export function DiagnosticText({ detail, view, update, position }: Props) {
   const data = useMemo(() => analyze(text, field === 'exceptionDetails'), [field, text])
   const { summary, issues, frames, warnings, errors } = data
   const { query, index, line, wrap } = view
+  const active = data.rows[line]
+  const isFrame = active?.kind === 'frame'
+  const targets = isFrame ? frames : issues
+  const announcement = active && (isFrame ? 'Frame ' : 'Issue ') +
+    (targets.indexOf(line) + 1) + ' of ' + targets.length + ' · line ' + (line + 1)
   const source = view.source || !data.rich
   const samples = value.state === 'synthetic'
   const name = (samples ? 'Synthetic ' : 'Masked ') + (field === 'messageBlock' ? 'trace messages' : 'exception')
@@ -119,7 +124,7 @@ export function DiagnosticText({ detail, view, update, position }: Props) {
         onKeyDown={e => {
           if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1) }
         }} />
-      <output aria-live="polite">{query && (positions.length ? (index + 1) + ' of ' + positions.length : 'No matches')}</output>
+      <output aria-live="polite">{query ? (positions.length ? (index + 1) + ' of ' + positions.length : 'No matches') : announcement}</output>
       <div className="di-pair">
         <Button size="small" icon={<ChevronUp16Regular />} aria-label="Previous occurrence"
           disabled={positions.length < 2} onClick={() => move(-1)} />
@@ -143,7 +148,11 @@ export function DiagnosticText({ detail, view, update, position }: Props) {
           left: node.scrollLeft, follow: !!rect && rect.bottom > frame.top && rect.top < frame.bottom
         }
       }}>
-      {source ? highlight(text, offset, query.length) : data.rows.map((row, i) =>
+      {source && active ? <>
+        {text.slice(0, active.offset)}
+        <span data-active="true" data-line={line + 1} data-kind={active.kind}>{active.source}</span>
+        {text.slice(active.offset + active.source.length)}
+      </> : source ? highlight(text, offset, query.length) : data.rows.map((row, i) =>
         <span key={i} data-line={i + 1} data-kind={row.kind} data-active={line === i}>
           {highlight(row.source, offset - row.offset, query.length)}
         </span>)}
