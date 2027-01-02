@@ -38,14 +38,14 @@ internal sealed record DirectoryState(Guid Tenant, Guid Client, IDesktopIdentity
     }
 }
 
-internal sealed class Scope(DirectoryState directory, ActiveConnection? connection, DateTimeOffset? pickerEnd = null)
+internal sealed class Scope(DirectoryState directory, ActiveConnection? connection, DateTimeOffset limit)
 {
     public DirectoryState Directory => directory;
     public ActiveConnection? Connection => connection;
     public string Generation { get; } = Program.RandomId();
     public string Csrf { get; } = Program.RandomId();
     public CancellationTokenSource Lifetime { get; } = new();
-    public DateTimeOffset End { get; } = connection?.End ?? pickerEnd ?? DateTimeOffset.UtcNow.AddHours(1);
+    public DateTimeOffset End { get; } = connection != null && connection.GrantExpiry < limit ? connection.GrantExpiry : limit;
     public string Operator => connection?.Label ?? directory.Identity?.Current?.Label ?? "Sample user";
 
     public IResult Snapshot(HttpResponse response)

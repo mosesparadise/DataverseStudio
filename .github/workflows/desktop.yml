@@ -80,6 +80,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Verify Windows session isolation and current-user protection with synthetic bytes
+        shell: bash
+        run: |
+          for project in desktop/Studio.Identity.Tests desktop/Studio.Engine.Tests; do
+            dotnet restore "$project" --locked-mode
+            dotnet test "$project" --no-restore -c Release
+          done
       - name: Restore the locked clients
         shell: bash
         run: |

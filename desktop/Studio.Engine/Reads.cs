@@ -10,12 +10,7 @@ internal sealed class ActiveConnection(ConnectionTarget target, VerifiedOrganiza
     public ConnectionTarget Target => target;
     public VerifiedOrganization Verified => verified;
     public string Label => grant?.Account.Label ?? "Sample user";
-    public DateTimeOffset End { get; } = Deadline(grant);
-    private static DateTimeOffset Deadline(AccessGrant? credentials)
-    {
-        var limit = DateTimeOffset.UtcNow.AddHours(1);
-        return credentials != null && credentials.ExpiresAt < limit ? credentials.ExpiresAt : limit;
-    }
+    public DateTimeOffset GrantExpiry => grant?.ExpiresAt ?? DateTimeOffset.MaxValue;
     public SavedViews.Owner Owner => new(target.TenantId, verified.OrganizationId, target.Profile.ProfileKey,
         grant?.Account.ObjectId ?? Guid.Empty, verified.UserId);
     public TraceLedger Ledger { get; } = new(TimeProvider.System);

@@ -42,19 +42,34 @@ public sealed class SessionTests : IDisposable
         public IReadOnlyList<Sandbox> Options = [Target];
         public List<Sandbox> Connections { get; } = [];
         public bool Cancel;
+        public Guid Subject = Guid.NewGuid();
+        public Action? DuringDiscovery;
+        public TaskCompletionSource? WaitForConsent;
+        public DateTimeOffset Expiry = DateTimeOffset.UtcNow.AddMinutes(20);
         public Task<IReadOnlyList<Sandbox>> DiscoverAsync(CancellationToken token)
         {
             if (CancelDiscovery) throw new IdentityFailure("cancelled");
-            Current = new Account("Demo", Guid.NewGuid());
+            DuringDiscovery?.Invoke();
+            Current = new Account("Demo", Subject);
             return Task.FromResult(Options);
+        }
+        private static async Task<AccessGrant> AwaitConsent(CancellationToken token)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            throw new InvalidOperationException();
         }
         public Task<AccessGrant> ConnectAsync(Sandbox target, bool changeAccount, CancellationToken token)
         {
             Connections.Add(target);
+            if (WaitForConsent != null)
+            {
+                WaitForConsent.TrySetResult();
+                return AwaitConsent(token);
+            }
             if (Cancel) throw new IdentityFailure("cancelled");
             if (SwapDuringConsent) Current = new Account("Other", Guid.NewGuid());
             Current ??= new Account("Demo", Guid.NewGuid());
-            return Task.FromResult(new AccessGrant(Current, Secret, DateTimeOffset.UtcNow.AddMinutes(20)));
+            return Task.FromResult(new AccessGrant(Current, Secret, Expiry));
         }
     }
 
@@ -102,6 +117,35 @@ public sealed class SessionTests : IDisposable
     }
 
     private readonly ServiceProvider services = new ServiceCollection().AddLogging().BuildServiceProvider();
+    private sealed class ManualTime : TimeProvider
+    {
+        private DateTimeOffset now = DateTimeOffset.UtcNow;
+        private readonly List<Alarm> alarms = [];
+        private sealed class Alarm(TimerCallback run, object? state, DateTimeOffset due) : ITimer
+        {
+            private bool active = true;
+            public void Tick(DateTimeOffset at)
+            {
+                if (active && at >= due) { active = false; run(state); }
+            }
+            public bool Change(TimeSpan delay, TimeSpan interval) => throw new NotSupportedException();
+            public void Dispose() => active = false;
+            public ValueTask DisposeAsync() { Dispose(); return default; }
+        }
+        public override DateTimeOffset GetUtcNow() => now;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan interval)
+        {
+            var alarm = new Alarm(callback, state, now.Add(due));
+            alarms.Add(alarm);
+            return alarm;
+        }
+        public void Advance(TimeSpan duration)
+        {
+            now += duration;
+            foreach (var alarm in alarms.ToArray()) alarm.Tick(now);
+        }
+    }
+    private readonly ManualTime clock = new();
     private readonly Wire wire = new();
     private readonly Login login = new();
     private readonly HttpClient http;
@@ -126,7 +170,7 @@ public sealed class SessionTests : IDisposable
             token.ThrowIfCancellationRequested();
             probes++;
             return Task.FromResult(resolvedTenant);
-        });
+        }, clock);
     }
 
     public void Dispose()
@@ -627,5 +671,113 @@ public sealed class SessionTests : IDisposable
         login.Cancel = true;
         await Send("connections", new { profileKey = "org-" + Org.ToString("N") }, 403);
         await Send("session", expected: 401);
+    }
+
+    [Fact]
+    public async Task Closing_during_discovery_cannot_publish_an_authenticated_session()
+    {
+        login.DuringDiscovery = engine.Disconnect;
+        await Send("start", SignIn, 409);
+        await Send("session", expected: 401);
+        Assert.Empty(wire.Reads);
+    }
+
+    [Fact]
+    public async Task Grant_expiry_cancels_inflight_work_without_polling_and_forces_discovery()
+    {
+        login.Expiry = clock.GetUtcNow().AddMinutes(5);
+        await Send("start", Manual, 204);
+        await Send("session");
+        wire.Delay = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var read = Send("searches", Search, 409);
+        await wire.Delay.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await read.WaitAsync(TimeSpan.FromSeconds(3));
+        await Send("session", expected: 401);
+        await Send("start", Manual, 403);
+        login.Expiry = clock.GetUtcNow().AddMinutes(20);
+        await Send("start", Manual, 204);
+        await Send("session");
+        Assert.Equal(3, logins);
+    }
+
+    [Fact]
+    public async Task Picker_deadline_is_preserved_even_when_the_resource_grant_outlasts_it()
+    {
+        login.Expiry = clock.GetUtcNow().AddHours(2);
+        await Send("start", Discover, 204);
+        var picker = await Send("session");
+        clock.Advance(TimeSpan.FromMinutes(55));
+        await Send("connections", new { profileKey = "org-" + Org.ToString("N") }, 204);
+        var active = await Send("session");
+        Assert.Equal(picker.GetProperty("expiresAt").GetDateTime(), active.GetProperty("expiresAt").GetDateTime());
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await Send("session", expected: 401);
+    }
+
+    [Fact]
+    public async Task Signing_in_again_does_not_restore_the_old_handles_or_private_workspace()
+    {
+        await Send("start", Manual, 204);
+        await Send("session");
+        var old = (generation, csrf);
+        var searchRef = (await Send("searches", Search)).GetProperty("readRef").GetString();
+        await Send("views", new { action = "save", name = "Temporary", query = Search });
+        await Send("disconnect", expected: 204);
+        await Send("start", Manual, 204);
+        await Send("searches", Search, 403);
+        await Send("session");
+        Assert.NotEqual(old.generation, generation);
+        Assert.NotEqual(old.csrf, csrf);
+        var current = generation;
+        generation = old.generation;
+        await Send("searches", Search, 409);
+        generation = current;
+        await Send("investigations", new { searchRef, hitId = Id }, 409);
+        var views = await Send("views", new { action = "list" });
+        Assert.Empty(views.GetProperty("views").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Changing_organization_cancels_a_pending_read()
+    {
+        login.Options = [Target, Other];
+        await Send("start", Discover, 204);
+        await Send("session");
+        await Send("connections", new { profileKey = "org-" + Org.ToString("N") }, 204);
+        await Send("session");
+        wire.Delay = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var read = Send("searches", Search, 409);
+        await wire.Delay.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        wire.Expected = Other.OrganizationId;
+        wire.ExpectedOrigin = Other.Origin.GetLeftPart(UriPartial.Authority);
+        await Send("connections", new { profileKey = "org-" + Other.OrganizationId.ToString("N") }, 204);
+        await read.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal(Other.OrganizationId, (await Send("session")).GetProperty("activeScope").GetProperty("organizationId").GetGuid());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Signout_or_expiry_during_resource_consent_cancels_the_pending_selection(bool signOut)
+    {
+        await Send("start", Discover, 204);
+        await Send("session");
+        login.WaitForConsent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connect = Send("connections", new { profileKey = "org-" + Org.ToString("N") }, 409);
+        await login.WaitForConsent.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await Send("start", SignIn, 409);
+        if (signOut)
+        {
+            var valid = csrf;
+            csrf = "invalid";
+            await Send("disconnect", expected: 403);
+            csrf = valid;
+            await Send("disconnect", expected: 204);
+        }
+        else clock.Advance(TimeSpan.FromHours(1));
+        await connect.WaitAsync(TimeSpan.FromSeconds(3));
+        await Send("session", expected: 401);
+        Assert.Empty(wire.Reads);
     }
 }
