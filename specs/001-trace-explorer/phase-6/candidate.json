@@ -1,6 +1,6 @@
 {
   "scope": "synthetic",
-  "source": "5f09af9adf62887fd2359144d7bc2e380b19f166",
+  "source": "7533e2b0e37b99e986cab7bb5f5f9cb5d7099ef5",
   "inputs": {
     "client": {
       "files": 60,
@@ -8,7 +8,7 @@
     },
     "service": {
       "files": 25,
-      "sha256": "65168a9edceb223b3a431c6b8a365ccac47fbfbe24bc5749becd1bcf0c10fc1a"
+      "sha256": "20cf7c118c7997a683b0637e00e4e6e6ca334e4d4a5513e72dbfbc5c452968fb"
     },
     "contract": {
       "files": 1,
@@ -33,5 +33,5 @@
     "cursor": "invalidate",
     "privateViews": "isolate"
   },
-  "fingerprint": "41519ec1ef6bd9fd8b47e36e948b4cdb7042daf77d64ae6b257eb78bdffebf9d"
+  "fingerprint": "81a9d2bb2375c988c157d287d29fc6f78adb23a0734ca2d6038ca310a4bd8f7a"
 }
