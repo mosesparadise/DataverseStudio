@@ -96,6 +96,11 @@ jobs:
         env:
           STUDIO_DESKTOP_CLIENT_ID: ${{ github.event_name != 'pull_request' && vars.STUDIO_DESKTOP_CLIENT_ID || '' }}
         run: python desktop/ci/windows.py build "$env:RUNNER_TEMP/studio"
+      - name: Rehearse Phase 8 across all three Windows packages
+        env:
+          STUDIO_TEST_RUNNER: ${{ runner.environment }}
+          PR_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: python -B desktop/ci/phase8.py "$env:RUNNER_TEMP/studio"
       - name: Exercise the environment picker and Trace Explorer with synthetic data
         shell: pwsh
         run: |
