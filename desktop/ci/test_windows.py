@@ -38,6 +38,12 @@ class PackageTests(unittest.TestCase):
             windows.package(self.root, "-98-2")
         dist = self.root / "dist"
         lines = (dist / "SHA256SUMS-98-2.txt").read_text().splitlines()
+        # ADR-07 requires owner approval to withdraw any supported edition.
+        self.assertEqual({p.name for p in dist.glob("*.zip")}, {
+            "DataverseStudio-wpf-win-x64-98-2.zip",
+            "DataverseStudio-avalonia-win-x64-98-2.zip",
+            "DataverseStudio-electron-win-x64-98-2.zip",
+        })
         self.assertEqual(len(lines), 3)
         for host, (folder, exe, engine, _) in windows.APPS.items():
             path = dist / f"DataverseStudio-{host}-win-x64-98-2.zip"

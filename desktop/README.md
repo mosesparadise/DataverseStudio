@@ -4,9 +4,11 @@
 
 [Windows build workflow](ci/README.md) covers automated checks, package downloads, checksums and the optional publisher ID for all three editions.
 
-## Which host should we pilot?
+## Windows pilot and ongoing support
 
-[ADR-07](../specs/002-desktop/phase-7/decision.md) proposes **WPF with WebView2** for a managed Windows 11 x64 pilot, with **Electron** as the fallback. Product and Engineering approval remains open. **Avalonia** keeps the shell in .NET on Windows and Linux and relies on each operating system's web runtime. **Electron** provides a consistent Chromium renderer and a path to macOS. All three use the same Studio client, correlation algorithm and engine. Choose a production host after comparing the editions on the machines your team uses.
+Product and Engineering approved [ADR-07](../specs/002-desktop/phase-7/decision.md) for **Windows 11 25H2 x64** and newer qualified versions. **WPF with WebView2** is primary. **Avalonia and Electron** are fallbacks. All three share the same Studio client, correlation algorithm and engine. Keep maintaining, building and testing all three until the project owner explicitly approves a change.
+
+Choose an app explicitly and start a fresh session. WPF and Avalonia require Evergreen WebView2 on Windows. Electron bundles its browser. A failed sign-in or denied environment never triggers an automatic switch. Live verification and final default selection remain open at G8.
 
 | Decision | WPF | Avalonia | Electron |
 | --- | --- | --- | --- |

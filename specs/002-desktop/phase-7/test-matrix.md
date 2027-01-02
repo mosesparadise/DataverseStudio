@@ -1,17 +1,17 @@
 # DES-07 · Windows qualification matrix
 
-[ADR-07](decision.md) proposes a minimum deployment target. **No Windows client edition is qualified for release.** The automated evidence below covers the [pinned Windows x64 packages](baseline.json) with synthetic data. Do not use the older draft assets as substitutes.
+[ADR-07](decision.md) sets Windows 11 25H2 x64 as the minimum. Keep WPF with WebView2, Avalonia and Electron in the test matrix until the project owner explicitly approves a change. **No Windows client edition is qualified for release.** The automated evidence below covers the [pinned Windows x64 packages](baseline.json) with synthetic data. Do not use the older draft assets as substitutes.
 
 ## Device coverage
 
 | Device or condition | Hosts | Status | Required result |
 | --- | --- | --- | --- |
 | Windows Server 2025 x64, build 26100, 1024 × 768, 96 DPI, four logical processors | All three | Automated synthetic evidence only | Same account, display, engine and sample. No orphaned processes. Server is a test runner only. |
-| Managed Windows 11 Pro 25H2 x64, fully serviced | All three | Proposed minimum, pending | Standard-user startup, keyboard, pointer, browser return, tenant policy and lifecycle checks pass. |
-| Managed Windows 11 Enterprise 25H2 x64, fully serviced | All three | Proposed minimum, pending | Repeat under managed browser, application-control and endpoint policies. Verify private profile creation and cleanup. |
-| Newer serviced Windows 11 Pro or Enterprise x64 build | Each proposed host | Pending per version | Repeat the minimum-client matrix before adding support. |
+| Managed Windows 11 Pro 25H2 x64, fully serviced | All three | Approved minimum, qualification pending | Standard-user startup, keyboard, pointer, browser return, tenant policy and lifecycle checks pass. |
+| Managed Windows 11 Enterprise 25H2 x64, fully serviced | All three | Approved minimum, qualification pending | Repeat under managed browser, application-control and endpoint policies. Verify private profile creation and cleanup. |
+| Newer serviced Windows 11 Pro or Enterprise x64 build | All three | Pending per version | Repeat the minimum-client matrix before adding support. |
 | Evergreen absent, outdated or blocked | WPF, Avalonia, then Electron separately | Pending | Provide actionable remediation without unsafe navigation. No automatic fallback. Evaluate Electron only where policy permits. |
-| Windows 10, older Windows 11, x86, ARM64, Linux and macOS | None in pilot | Outside proposal | Require a new support decision and native qualification. No inference from build availability. |
+| Windows 10, older Windows 11, x86, ARM64, Linux and macOS | None in pilot | Outside pilot | Require a new support decision and native qualification. No inference from build availability. |
 
 ## What passed and what remains
 
@@ -35,4 +35,4 @@
 
 ### G8 live comparison after provisioning
 
-Run [T41](../../../docs/implementation-plan.md#phase-8-microsoft-sign-in-and-dataverse-connectivity) on WPF, Electron and Avalonia with the same publisher configuration, two approved sandboxes, two permitted accounts with different entitlements including a restricted account, and a denied account. Include an empty authorized read. Verify system-browser MFA return, discovery, explicit selection, organization and user binding, trace access and a known correlation. Switch during a pending read, revoke permission and sign out. Require an empty prior workspace and denied reads in every disallowed case. Record exclusions. The environment owner and Security sign the live matrix. Product confirms the default host separately. Keep the hosted G1–G6 evidence independent.
+Run [T41](../../../docs/implementation-plan.md#phase-8-microsoft-sign-in-and-dataverse-connectivity) on WPF, Electron and Avalonia with the same publisher configuration, two approved sandboxes, two permitted accounts with different entitlements including a restricted account, and a denied account. Include an empty authorized read. Verify system-browser MFA return, discovery, explicit selection, organization and user binding, trace access and a known correlation. Switch during a pending read, revoke permission and sign out. Require an empty prior workspace and denied reads in every disallowed case. Record any deployment exclusions and continue remediation and testing for the affected application. The environment owner and Security sign the live matrix. Product confirms the default host separately. Keep the hosted G1–G6 evidence independent.

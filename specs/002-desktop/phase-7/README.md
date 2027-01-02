@@ -74,4 +74,4 @@ See the [comparison, raw results and reproducible scoring criteria](comparison.m
 
 ## T34 · Provisional host review
 
-[ADR-07](decision.md) proposes WPF with WebView2 for the Windows pilot and Electron as the fallback. The [device and test matrix](test-matrix.md) separates synthetic results from client and live qualification. G7 awaits Product and Engineering approval. Confirm the default only after G8.
+Product and Engineering approved [ADR-07](decision.md) on 2027-01-02. WPF with WebView2 is primary. Avalonia and Electron are fallbacks. The minimum is Windows 11 25H2 x64. Continue support and testing for all three until the project owner explicitly approves a change. The [device and test matrix](test-matrix.md) separates synthetic results from client and live qualification. Confirm the default at G8 after live verification.
