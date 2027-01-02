@@ -145,7 +145,11 @@ internal sealed class SystemBrowser : ITokenSource
 {
     private readonly IPublicClientApplication app;
 
-    public SystemBrowser(Guid? tenantId, Guid clientId)
+    private readonly ProtectedCache? cache;
+    internal bool IsPersistent => cache is not null;
+    internal void Forget() => cache?.Forget();
+
+    public SystemBrowser(Guid? tenantId, Guid clientId, CachePartition? profile = null, bool consent = false)
     {
         if (tenantId == Guid.Empty || clientId == Guid.Empty)
             throw new ArgumentException("The directory and application IDs must be nonzero.");
@@ -156,6 +160,13 @@ internal sealed class SystemBrowser : ITokenSource
         else
             builder.WithAuthority(AzureCloudInstance.AzurePublic, AadAuthorityAudience.AzureAdMultipleOrgs);
         app = builder.Build();
+        if (profile is not null && consent)
+        {
+            if (tenantId != profile.DirectoryId || clientId != profile.ClientId)
+                throw new IdentityFailure("profile_denied");
+            cache = ProtectedCache.Open(profile, consent);
+            cache?.Attach(app.UserTokenCache);
+        }
     }
 
     public Task<AuthenticationResult> Interactive(string scope, Guid? tenantId, CancellationToken token)
