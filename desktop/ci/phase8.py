@@ -30,7 +30,17 @@ def required(suite):
     if suite != "Engine":
         raise ValueError("Unknown suite")
     session = "Studio.Engine.Tests.SessionTests."
+    # Phase 9 uses the same per-package test hosts. A filtered suite cannot
+    # silently lose evidence for interrupted or incomplete investigations.
     expected = {
+        "Studio.Engine.Tests.Phase9SearchTests.Fixed_window_and_exact_ids_reconcile_with_independent_rows",
+        "Studio.Engine.Tests.Phase9SearchTests.Expansion_retains_hit_and_restores_out_of_window_context",
+        "Studio.Engine.Tests.Phase9SearchTests.Deleted_hit_never_selects_a_sibling",
+        "Studio.Engine.Tests.Phase9SearchTests.Incomplete_exception_projection_preserves_unknowns",
+        "Studio.Engine.Tests.Phase9RecoveryTests.Cancelled_page_can_resume_and_lost_acknowledgement_can_replay_once_without_io",
+        "Studio.Engine.Tests.Phase9RecoveryTests.Changed_filtered_page_keeps_explicit_absences_and_new_identifiers",
+        session + "Throttling_retains_remaining_delay_and_the_original_retry_deadline",
+        session + "Ten_minute_cursor_expiry_requires_restart_without_another_source_read",
         "Studio.Engine.Tests.TraceEntitlementTests.Windows_policy_requires_administrative_ownership_and_no_delegated_writers",
         session + "Changing_organization_cancels_a_pending_read",
         session + "Grant_expiry_cancels_inflight_work_without_polling_and_forces_discovery",

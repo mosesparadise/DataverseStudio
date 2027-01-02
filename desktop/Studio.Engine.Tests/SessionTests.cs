@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Studio.Engine.Tests;
 
-public sealed class SessionTests : IDisposable
+public sealed partial class SessionTests : IDisposable
 {
     private const string Secret = "never-send-test-token";
     private const string PrivateText = "never-send-private-text";
@@ -89,6 +89,7 @@ public sealed class SessionTests : IDisposable
         public bool DenyField;
         public Action? DuringBody;
         public bool Throttle;
+        public int? Hold;
         public List<string> Reads { get; } = [];
         public TaskCompletionSource? Delay;
 
@@ -120,6 +121,12 @@ public sealed class SessionTests : IDisposable
                 Delay.TrySetResult();
                 await Task.Delay(Timeout.InfiniteTimeSpan, token);
             }
+            if (Hold is int seconds)
+            {
+                var limited = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+                limited.Headers.RetryAfter = new(TimeSpan.FromSeconds(seconds));
+                return limited;
+            }
             Assert.DoesNotContain("messageblock", url);
             if (url.Contains("exceptiondetails")) return Ok(new { value = Array.Empty<object>() });
             return Ok(new { value = new[] { new {
@@ -146,6 +153,8 @@ public sealed class SessionTests : IDisposable
             public ValueTask DisposeAsync() { Dispose(); return default; }
         }
         public override DateTimeOffset GetUtcNow() => now;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => now.UtcTicks;
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan interval)
         {
             var alarm = new Alarm(callback, state, now.Add(due));
@@ -220,6 +229,8 @@ public sealed class SessionTests : IDisposable
         Assert.DoesNotContain(PrivateText, text);
         Assert.Equal(expected, context.Response.StatusCode);
         if (expected == 204) return default;
+        if (expected == 429) Assert.Equal(JsonSerializer.Deserialize<JsonElement>(text)
+            .GetProperty("retryAfterSeconds").ToString(), context.Response.Headers.RetryAfter.ToString());
         var reply = JsonSerializer.Deserialize<JsonElement>(text);
         if (route == "session" && expected == 200)
         {

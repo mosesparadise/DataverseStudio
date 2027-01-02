@@ -221,7 +221,8 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
             {
                 // An unavailable secondary projection must not erase permitted summaries.
                 return Finish(state with { Stage = Stage.End }, "complete",
-                    state.Present.Count == 0 ? "unavailable" : "partial", ["classification_incomplete"]);
+                    state.Present.Count == 0 ? "unavailable" : "partial",
+                    state.Changed ? ["source_changed", "classification_incomplete"] : ["classification_incomplete"]);
             }
             token.ThrowIfCancellationRequested();
             int count = ids ? batch.ExceptionIds.Length : batch.Rows.Length;
@@ -275,7 +276,8 @@ internal sealed class TraceLedger(TimeProvider clock, IDataProtectionProvider? p
                     throw new TraceFailure(404, "selection_unavailable");
                 if (state.Rows.Count == 0) return Finish(state with { Stage = Stage.End }, "empty", "complete", []);
                 if (state.Changed)
-                    return Finish(state with { Stage = Stage.End }, "partial", "unavailable", warnings);
+                    return Finish(state with { Stage = Stage.End }, "partial",
+                        chain.Plan.ExceptionMatch.HasValue ? "complete" : "unavailable", warnings);
                 if (chain.Plan.ExceptionMatch.HasValue)
                     return Finish(state with { Stage = Stage.End }, "complete", "complete", warnings);
                 state = state with { Stage = Stage.Exceptions, Pages = 0, SourceCount = 0, Links = [] };

@@ -4,8 +4,31 @@ using static Studio.Web.DesktopSession;
 
 namespace Studio.Web;
 
+// One retry window per verified connection. Concurrent shorter throttles must
+// never replace a longer server delay. Use elapsed time even if UTC changes.
+internal sealed class RetryWindow(TimeProvider clock)
+{
+    private readonly long start = clock.GetTimestamp();
+    private long end;
+    private long Now => clock.GetElapsedTime(start).Ticks;
+    public int Remaining => (int)Math.Ceiling(Math.Max(0L, Interlocked.Read(ref end) - Now) /
+        (double)TimeSpan.TicksPerSecond);
+
+    public int Hold(int seconds)
+    {
+        var candidate = Now + TimeSpan.FromSeconds(seconds).Ticks;
+        long previous;
+        do
+        {
+            previous = Interlocked.Read(ref end);
+            if (previous >= candidate) break;
+        } while (Interlocked.CompareExchange(ref end, candidate, previous) != previous);
+        return Math.Max(seconds, Remaining);
+    }
+}
+
 internal sealed class ActiveConnection(ConnectionTarget target, VerifiedOrganization verified,
-    AccessGrant? grant, Sample? sample, Func<TracePermit> authorize)
+    AccessGrant? grant, Sample? sample, Func<TracePermit> authorize, TimeProvider clock)
 {
     // Cap permissions at activation. A change can revoke this connection, never elevate it.
     private readonly TracePermit permit = Admit(authorize());
@@ -26,14 +49,12 @@ internal sealed class ActiveConnection(ConnectionTarget target, VerifiedOrganiza
     public DateTimeOffset GrantExpiry => grant != null && grant.ExpiresAt < permit.End ? grant.ExpiresAt : permit.End;
     public SavedViews.Owner Owner => new(target.TenantId, verified.OrganizationId, target.Profile.ProfileKey,
         grant?.Account.ObjectId ?? Guid.Empty, verified.UserId);
-    public TraceLedger Ledger { get; } = new(TimeProvider.System);
-    private long deferredUntil;
-    public bool CanProbe => Environment.TickCount64 >= Interlocked.Read(ref deferredUntil);
-    public void Defer(int seconds) => Interlocked.Exchange(ref deferredUntil, Environment.TickCount64 + seconds * 1000L);
+    public TraceLedger Ledger { get; } = new(clock);
+    public RetryWindow Retry { get; } = new(clock);
 
-    public static ActiveConnection Example(ConnectionTarget target) => new(target,
-        new VerifiedOrganization(target.OrganizationId, Guid.Empty, "all", DateTimeOffset.UtcNow),
-        null, new Sample(target.Profile.ProfileKey), () => new(TraceAccess.Masked, DateTimeOffset.MaxValue));
+    public static ActiveConnection Example(ConnectionTarget target, TimeProvider clock) => new(target,
+        new VerifiedOrganization(target.OrganizationId, Guid.Empty, "all", clock.GetUtcNow()),
+        null, new Sample(target.Profile.ProfileKey), () => new(TraceAccess.Masked, DateTimeOffset.MaxValue), clock);
 
     public Task Probe(HttpClient client, CancellationToken token)
     {
@@ -65,7 +86,7 @@ public static partial class StudioHost
     {
         var req = ctx.Request;
         var route = req.Path.Value!;
-        if (!active.CanProbe) return Error(503, "service_unavailable");
+        if (active.Retry.Remaining is var remaining && remaining > 0) return Throttled(ctx, remaining);
         if (route == "/api/v1/views")
         {
             var command = await ReadViewCommand(req);
