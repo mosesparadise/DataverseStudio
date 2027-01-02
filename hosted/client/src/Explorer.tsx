@@ -209,7 +209,7 @@ export function Explorer({ environment, controller, active, canInspect, environm
         key={results.readRef} reset={resetInvestigation} open={open}
         enabled={controller.hasFeature('analytics') && !search.job?.running}
         partial={!!search.job?.cancelled || search.job?.status !== undefined}>
-        {matches => <TraceResults entries={entries} update={update} active={active}
+        {(matches, position) => <TraceResults position={position} entries={entries} update={update} active={active}
           controller={controller} canInspect={canInspect} graph={graph} matches={matches}
           search={results} investigation={investigation.job?.evidence ?? null}
           selected={investigation.job?.hit?.traceLogId ?? null} open={open} close={resetInvestigation} />}

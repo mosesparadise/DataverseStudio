@@ -56,3 +56,18 @@ Require literal sample rendering, find, wrap, scroll, frame traversal, exception
 | Long logs | Jump through a 2,507-line sample by keyboard. Announce position without quoting the line. Keep one active line in source view and preserve exact text during find and wrap. Frame navigation and summaries depend on the supplied text. Never reconstruct frames from masks. |
 
 Run the desktop assembly tests, then run `npm test` and the Playwright diagnostics, trace and recovery suites in `hosted/client`. Use only approved, sanitized live observations for the separate decision. A disclosure or lingering field blocks G9.
+
+## T45 · Reports and handoff
+
+Count the original search population once across 16 half-open intervals. Preserve missing timings and unknown exceptions. Compare with independently calculated nearest-rank percentiles and sample counts. Adding context during drill-down must leave the original report unchanged. Compare distinct groups in click order. Remove personal notes and comparison state on a scope change.
+
+Only the four scoped identifiers may travel in a desktop fragment. An authorized second subject must resolve and expand a fresh search under their own access. Summary-only recipients must not inherit the sender’s fields. Denied identities, wrong scope, deleted traces and changed correlations must return no selection, even when a row with the same trace ID exists. Losing a target between resolution and expansion must not substitute another execution.
+
+| Rehearsal | Evidence and checks |
+| --- | --- |
+| [Midnight invoices](../../../hosted/client/tests/phase9-report.test.ts) | 24 original hits, 22 timed, 1,200 ms total, median 10 ms and P95 20 ms. Five known exceptions, 19 unknown before classification, zero unknown after. Check all 16 intervals, two outside and one fallback timestamp. Omit percentiles on partial inputs and P95 below 20 timed samples. |
+| [Return from Analytics](../../../hosted/client/tests/analytics.spec.ts) | The 24 catalog hits plus one expanded parent retain the original P95 of 82 ms. After navigating to another row via a report, restore the earlier hit and list offset without a new read. Do not restore any protected body. |
+| [Compare and forget](../../../hosted/client/tests/bookmarks.spec.ts) | Check order, cumulative work, distinctness, private notes, revocation during reopen and clearance of both sides on switch. |
+| [Handoff](../../../desktop/Studio.Engine.Tests/Phase9HandoffTests.cs) | A different subject and Dataverse user resolve the same IDs under their own summary permission. An old handle fails. A denied recipient cannot read. The packaged process rejects wrong-scope and missing selections. The Electron walkthrough captures the actual fragment in memory and verifies exact reopening and refusal across environments. |
+
+On provisioned sandboxes repeat the aggregate comparison against a protected independent ledger with the same interval and filters. Have a different permitted account open a controlled fragment, repeat with denied access, then confirm withdrawal and deletion. Retain only sanitized counts and outcomes. Live reconciliation remains pending.

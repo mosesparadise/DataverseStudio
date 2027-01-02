@@ -39,6 +39,7 @@ def required(suite):
         "Studio.Engine.Tests.Phase9SearchTests.Incomplete_exception_projection_preserves_unknowns",
         "Studio.Engine.Tests.Phase9RecoveryTests.Cancelled_page_can_resume_and_lost_acknowledgement_can_replay_once_without_io",
         "Studio.Engine.Tests.Phase9RecoveryTests.Changed_filtered_page_keeps_explicit_absences_and_new_identifiers",
+        session + "Shared_identifiers_recheck_recipient_and_never_transfer_read_handles",
         session + "C06_literal_diagnostics_are_confined_to_offline_samples",
         session + "L01_role_changes_and_reused_trace_ids_do_not_transfer_field_access",
         session + "L01_original_field_requests_are_rejected_before_transport_even_for_masked_readers",
