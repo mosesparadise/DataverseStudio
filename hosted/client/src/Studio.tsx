@@ -120,11 +120,11 @@ function Layers() {
   )
 }
 
-function Landing({ state, target, message, refresh }: StudioProps) {
+function Landing({ state, target, message, refresh, switchDirectory }: StudioProps) {
   const anonymous = state === 'anonymous'
   if (DesktopLogin && anonymous) return (
     <Suspense fallback={<Spinner label="Opening Studio" />}>
-      <DesktopLogin illustration={<Layers />} message={message} refresh={refresh} />
+      <DesktopLogin illustration={<Layers />} message={message} refresh={refresh} switchDirectory={switchDirectory} />
     </Suspense>
   )
   const retry = state === 'revoked' || state === 'error'
@@ -351,7 +351,7 @@ export function Studio(props: StudioProps & { controller: StudioController, init
                 </div>
               )}
               {DesktopPicker ? <Suspense fallback={<Spinner label="Loading environments" />}>
-                <DesktopPicker key={session.generation} session={session} connect={connect} sample={sample} />
+                <DesktopPicker key={session.generation} session={session} connect={connect} sample={sample} controller={props.controller} />
               </Suspense> : <Picker key={session.generation} session={session} connect={connect} />}
             </div>
           ) : <Landing {...props} />}

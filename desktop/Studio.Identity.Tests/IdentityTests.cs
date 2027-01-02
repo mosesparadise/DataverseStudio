@@ -61,6 +61,7 @@ public sealed class IdentityTests
     private sealed class Discovery(string body, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         internal int Calls { get; private set; }
+        internal string Body { get; set; } = body;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Assert.Equal(HttpMethod.Get, request.Method);
@@ -71,7 +72,7 @@ public sealed class IdentityTests
             Calls++;
             return Task.FromResult(new HttpResponseMessage(status)
             {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
+                Content = new StringContent(Body, Encoding.UTF8, "application/json")
             });
         }
     }
@@ -159,6 +160,85 @@ public sealed class IdentityTests
             "select " + Url + "/user_impersonation"], flow.Scopes);
         Assert.Equal([null, directory, directory], flow.Authorities);
         Assert.Equal(1, upstream.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresh_uses_the_existing_account_and_replaces_changed_or_revoked_targets(bool prompt)
+    {
+        var flow = new Tokens();
+        var upstream = new Discovery($$"""{"value":[{{Row()}}]}""");
+        using var client = new HttpClient(upstream);
+        var identity = new DesktopIdentity(null, flow, client);
+        await Assert.ThrowsAsync<IdentityFailure>(() => identity.RefreshAsync(default));
+        Assert.Empty(flow.Scopes);
+        var original = Assert.Single(await identity.DiscoverAsync(default));
+        if (prompt) flow.Cached = () => throw new MsalUiRequiredException("interaction_required", Hidden);
+        const string next = "https://moved.crm4.dynamics.com";
+        upstream.Body = $$"""{"value":[{{Row(origin: next)}}]}""";
+        var moved = Assert.Single(await identity.RefreshAsync(default));
+        Assert.Equal(new Uri(next), moved.Origin);
+        Assert.Equal("silent " + GlobalDiscovery.Scope, flow.Scopes[1]);
+        if (prompt) Assert.Equal("select " + GlobalDiscovery.Scope, flow.Scopes[2]);
+        Assert.All(flow.Authorities.Skip(1), id => Assert.Equal(Tenant, id));
+        await Assert.ThrowsAsync<IdentityFailure>(() => identity.ConnectAsync(original, false, default));
+        await identity.ConnectAsync(moved, false, default);
+        upstream.Body = """{"value":[]}""";
+        Assert.Empty(await identity.RefreshAsync(default));
+        await Assert.ThrowsAsync<IdentityFailure>(() => identity.ConnectAsync(moved, false, default));
+        Assert.Equal(3, upstream.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Refresh_rejects_account_drift_before_using_the_discovery_grant(bool prompt)
+    {
+        foreach (var changed in new[] { Grant(subject: Bob), Grant(home: Bob), Grant(tenant: Guid.NewGuid()),
+            Grant(homeTenant: Guid.NewGuid()) })
+        {
+            var flow = new Tokens();
+            var upstream = new Discovery($$"""{"value":[{{Row()}}]}""");
+            using var client = new HttpClient(upstream);
+            var identity = new DesktopIdentity(null, flow, client);
+            var target = Assert.Single(await identity.DiscoverAsync(default));
+            flow.Cached = () => prompt ? throw new MsalUiRequiredException("interaction_required", Hidden) : changed;
+            flow.Choose = () => changed;
+            var error = await Assert.ThrowsAsync<IdentityFailure>(() => identity.RefreshAsync(default));
+            Assert.Equal("profile_denied", error.Code);
+            Assert.Equal(1, upstream.Calls);
+            Assert.Null(identity.Current);
+            Assert.Null(identity.CurrentTenantId);
+            await Assert.ThrowsAsync<IdentityFailure>(() => identity.ConnectAsync(target, false, default));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Failed_refresh_never_reuses_an_old_selection_or_falls_back_to_direct_URL(bool cancel)
+    {
+        var flow = new Tokens();
+        var upstream = new Discovery($$"""{"value":[{{Row()}}]}""");
+        using var client = new HttpClient(upstream);
+        var identity = new DesktopIdentity(Tenant, flow, client);
+        var target = Assert.Single(await identity.DiscoverAsync(default));
+        if (cancel)
+        {
+            using var stop = new CancellationTokenSource();
+            flow.Cached = () => { stop.Cancel(); return Grant(); };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => identity.RefreshAsync(stop.Token));
+        }
+        else
+        {
+            upstream.Body = """{"error":"discovery_failed"}""";
+            await Assert.ThrowsAsync<IdentityFailure>(() => identity.RefreshAsync(default));
+        }
+        Assert.Null(identity.Current);
+        Assert.Null(identity.CurrentTenantId);
+        await Assert.ThrowsAsync<IdentityFailure>(() => identity.ConnectAsync(target, false, default));
+        Assert.Equal(2, flow.Scopes.Count);
     }
 
     [Fact]

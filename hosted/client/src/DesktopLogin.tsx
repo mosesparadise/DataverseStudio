@@ -15,15 +15,16 @@ function Microsoft() {
   </svg>
 }
 
-export default function DesktopLogin({ illustration, refresh, message }: {
-  illustration: ReactNode, refresh: () => void, message: string | null
+export default function DesktopLogin({ illustration, refresh, message, switchDirectory }: {
+  illustration: ReactNode, refresh: () => void, message: string | null, switchDirectory?: boolean
 }) {
-  const [screen, setScreen] = useState<'home' | 'settings' | 'string' | 'url'>('home')
+  const [choice, setScreen] = useState<'home' | 'settings' | 'string' | 'url' | 'directory'>(switchDirectory ? 'directory' : 'home')
   const [manual, setManual] = useState(false)
   const [error, setError] = useState(message)
   const [waiting, setWaiting] = useState(false)
   const [options, setOptions] = useState<{ accountSignIn: boolean, urlSignIn: boolean } | null>(null)
   const urlSignIn = options?.urlSignIn === true
+  const screen = choice === 'directory' ? (urlSignIn ? 'url' : 'settings') : choice
   const [approved, setApproved] = useState(false)
   const pending = useRef<AbortController | null>(null)
 
@@ -142,6 +143,7 @@ export default function DesktopLogin({ illustration, refresh, message }: {
   }
 
   const notice = error && <div role="alert" className="ds-notice">{error}</div>
+  if (choice === 'directory' && !options) return <div className="ds-landing"><Spinner label="Checking sign-in options" /></div>
   if (screen === 'string') return <ConnectionStringForm
     onBack={() => navigate('home')}
     urlSignIn={urlSignIn}
@@ -156,7 +158,8 @@ export default function DesktopLogin({ illustration, refresh, message }: {
         onClick={() => navigate('home')}>Back</Button>
       <h1 id="desktop-title">Use an environment URL</h1>
       <form className="dp-quick" onSubmit={quickConnect} autoComplete="off">
-        <p>Use a sandbox URL to sign in to a specific directory, including one where you’re a guest.</p>
+        <p>{choice === 'directory' ? 'You’ve signed out of Studio. Enter a sandbox URL in the other directory, including one where you’re a guest.' :
+          'Use a sandbox URL to sign in to a specific directory, including one where you’re a guest.'}</p>
         <label htmlFor="dp-environment">Environment URL</label>
         <input id="dp-environment" name="environment" autoFocus required disabled={waiting} inputMode="url"
           autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="https://contoso.crm4.dynamics.com"
@@ -222,7 +225,8 @@ export default function DesktopLogin({ illustration, refresh, message }: {
       <Button appearance="subtle" disabled={waiting} icon={<ArrowLeft20Regular />}
         onClick={() => navigate('home')}>Back</Button>
       <h1 id="desktop-title">Advanced sign-in</h1>
-      <p>Use your organization's Entra desktop registration. Microsoft opens in your default browser.</p>
+      <p>{choice === 'directory' ? 'You’ve signed out of Studio. Enter the other directory’s tenant ID and an authorized desktop application ID.' :
+        "Use your organization's Entra desktop registration."} Microsoft opens in your default browser.</p>
       <form onSubmit={connect} autoComplete="off">
         <fieldset disabled={waiting} onChange={event => {
           if (event.target.name !== 'approved') {
@@ -230,7 +234,7 @@ export default function DesktopLogin({ illustration, refresh, message }: {
             setError(null)
           }
         }}>
-          <label>Directory (tenant) ID<input name="tenant" required spellCheck={false} placeholder="Tenant GUID" /></label>
+          <label>Directory (tenant) ID<input name="tenant" autoFocus={choice === 'directory'} required spellCheck={false} placeholder="Tenant GUID" /></label>
           <label>Application (client) ID<input name="client" required spellCheck={false} placeholder="Public client GUID" /></label>
           <label>Environment
             <select value={manual ? 'manual' : 'discover'} onChange={e => {

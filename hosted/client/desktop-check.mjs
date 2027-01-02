@@ -47,7 +47,7 @@ try {
     const original = window.fetch
     const clipboard = navigator.clipboard
     const test = window.desktopTest = {
-      starts: [], selections: [], unexpected: [],
+      starts: [], selections: [], destinations: [], unexpected: [],
       restore: () => { window.fetch = original; delete clipboard.writeText }
     }
     const profile = (label, host, profileKey) => ({
@@ -59,10 +59,12 @@ try {
       profile('Sales Integration', 'contoso-sales-int', 'org-d4e963f19e234ef8bda6f2180206d26f'),
       profile('Sales UAT', 'contoso-sales-uat', salesKey)
     ]
-    const operatorLabel = 'alex@contoso.example'
-    const active = { profileKey: salesKey, organizationId, accountLabel: operatorLabel, loggingSetting: 'unknown',
-      settingObservedAt: null, captureCoverage: 'unknown' }
-    let profiles, activeScope, epoch = 0
+    // Deliberately reuse an organisation key across two synthetic accounts and directories.
+    const hints = new Map()
+    let operatorLabel, profiles, activeScope, epoch = 0
+    const active = () => ({ profileKey: salesKey, organizationId, accountLabel: operatorLabel, loggingSetting: 'unknown',
+      settingObservedAt: null, captureCoverage: 'unknown' })
+    const destinations = () => hints.get(operatorLabel)
     const generation = () => 'synthetic_generation_' + epoch
     const csrf = () => 'synthetic_csrf_token_' + epoch
     const success = () => {
@@ -90,7 +92,10 @@ try {
         if (outcome !== 'success') return denied(outcome ?? 'invalid_request')
         const picking = config.mode === 'signIn'
         profiles = picking ? directory : [profile('Synthetic sandbox', 'sales-uat', salesKey)]
-        activeScope = picking ? null : active
+        operatorLabel = picking ? 'alex@contoso.example' : 'sam@fabrikam.example'
+        if (!hints.has(operatorLabel)) hints.set(operatorLabel, { favourites: new Set(), recents: new Set() })
+        activeScope = picking ? null : active()
+        if (activeScope) destinations().recents.add(salesKey)
         return success()
       }
       if (profiles && url === '/api/v1/session') {
@@ -100,20 +105,45 @@ try {
             readRegistration: false, exportDiagnostics: false }
         }, { headers: { 'X-CSRF-Token': csrf(), 'X-Studio-Features': 'views,links,bookmarks,analytics' } })
       }
-      if (profiles && (url === '/api/v1/connections' || url === '/api/v1/disconnect')) {
+      if (profiles && ['/api/v1/connections', '/api/v1/disconnect', '/api/v1/destinations'].includes(url)) {
         const headers = new Headers(options.headers)
         if (options.method !== 'POST' || headers.get('X-CSRF-Token') !== csrf() ||
             headers.get('X-Studio-Generation') !== generation()) return denied('stale_generation')
+        const { favourites, recents } = destinations()
+        if (url === '/api/v1/destinations') {
+          const command = JSON.parse(options.body)
+          test.destinations.push(command)
+          const { action, profileKey } = command
+          const single = ['favourite', 'unfavourite', 'removeRecent'].includes(action)
+          if (!headers.get('Content-Type')?.startsWith('application/json') ||
+              Object.keys(command).sort().join() !== (single ? 'action,profileKey' : 'action') ||
+              (single && !profiles.some(p => p.profileKey === profileKey))) return denied('invalid_request')
+          switch (action) {
+            case 'list': break
+            case 'favourite': favourites.add(profileKey); break
+            case 'unfavourite': favourites.delete(profileKey); break
+            case 'removeRecent': recents.delete(profileKey); break
+            case 'forget':
+              hints.delete(operatorLabel)
+              profiles = activeScope = null
+              return success()
+            default: return denied('invalid_request')
+          }
+          return Response.json({ generation: generation(), favourites: [...favourites], recents: [...recents] })
+        }
         if (url === '/api/v1/connections') {
           const selection = JSON.parse(options.body)
           test.selections.push(selection)
           if (selection.profileKey === deniedKey) {
+            favourites.delete(deniedKey)
+            recents.delete(deniedKey)
             activeScope = null
             epoch++
             return denied('sandbox_trace_denied')
           }
           if (selection.profileKey !== salesKey) return denied('profile_denied')
-          activeScope = active
+          activeScope = active()
+          recents.add(salesKey)
         } else {
           profiles = activeScope = null
         }
@@ -277,12 +307,23 @@ try {
   await expect(page.getByText('No matching environments')).toBeVisible()
   await click('Clear filters')
   await expect(search).toHaveValue('')
+  await click('Add Sales UAT to favourites')
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
+  await click('Add Customer Service QA to favourites')
+  await expect(button('Remove Customer Service QA from favourites')).toBeVisible()
+  await click('Favourites')
+  await expect(button('Favourites')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^Connect to / })).toHaveCount(2)
+  await click('Recent')
+  await expect(page.getByRole('button', { name: /^Connect to / })).toHaveCount(0)
   await click('Sign out')
   await expect(button(signInButton)).toBeVisible()
   await expect(page.locator('body')).not.toContainText('alex@contoso.example')
   await expect(page.locator('body')).not.toContainText('Sales UAT')
   await start(signInButton, signIn)
   await expect(search).toBeVisible()
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
+  await expect(button('Remove Customer Service QA from favourites')).toBeVisible()
   await search.fill('sales')
   await expect(page.getByRole('button', { name: /^Connect to / })).toHaveCount(2)
   await image('environment-search')
@@ -296,11 +337,19 @@ try {
   await expect(button('Trace Explorer')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Active connection' })).toHaveCount(0)
   await image('environment-denied')
+  await expect(button('Add Customer Service QA to favourites')).toBeVisible()
+  await expect(button('Remove Customer Service QA from recent')).toHaveCount(0)
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
   await click('Connect to Sales UAT')
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Sales UAT')
   assert.deepEqual(await page.evaluate(() => window.desktopTest.selections), [
     { profileKey: deniedKey }, { profileKey: salesKey }
   ])
+  await click('Remove Sales UAT from recent')
+  await expect(button('Remove Sales UAT from recent')).toHaveCount(0)
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
+  await click('Remove Sales UAT from favourites')
+  await expect(button('Add Sales UAT to favourites')).toBeVisible()
   await click('Connect to Customer Service QA')
   await expect(alert).toContainText('permission to read plug-in traces')
   await expect(button('Trace Explorer')).toHaveCount(0)
@@ -315,8 +364,21 @@ try {
   await expect(page.locator('body')).not.toContainText('Sales UAT')
   console.log('Passed sign-in without settings, denial, cancellation, empty discovery, search, selection and account isolation.')
 
+  // A directory switch requires a new sign-in and cannot carry over an active investigation.
+  await start(signInButton, signIn)
+  await expect(button('Remove Sales UAT from recent')).toBeVisible()
+  await click('Add Sales UAT to favourites')
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
+  await click('Connect to Sales UAT')
+  await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Sales UAT')
+  await click('Switch directory')
+  await expect(environment).toHaveValue('')
+  await expect(page.locator('body')).not.toContainText('alex@contoso.example')
+  await expect(page.locator('body')).not.toContainText('Sales UAT')
+  await expect(button('Trace Explorer')).toHaveCount(0)
+  assert.deepEqual(await submitted(), expected)
+
   // The URL path never submits tenant or client settings.
-  await click('Use an environment URL')
   await expect(environment).toBeVisible()
   await expect(tenant).toHaveCount(0)
   await expect(client).toHaveCount(0)
@@ -356,6 +418,11 @@ try {
   await image('url-sign-in')
   await start(signInButton, quick)
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Synthetic sandbox')
+  await expect(page.locator('body')).toContainText('sam@fabrikam.example')
+  await expect(page.locator('body')).not.toContainText('alex@contoso.example')
+  await expect(page.locator('body')).not.toContainText('Sales UAT')
+  await expect(button('Add Synthetic sandbox to favourites')).toBeVisible()
+  await expect(button('Remove Synthetic sandbox from recent')).toBeVisible()
   await click('Trace Explorer')
   await expect(button('Search')).toBeVisible()
   await click('Disconnect')
@@ -374,6 +441,29 @@ try {
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Synthetic sandbox')
   await click('Disconnect')
   await expect(button(signInButton)).toBeVisible()
+
+  const forget = page.getByRole('dialog', { name: 'Forget this account?' })
+  await start(signInButton, signIn)
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
+  await expect(button('Remove Sales UAT from recent')).toBeVisible()
+  await click('Forget account')
+  await forget.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(forget).toHaveCount(0)
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
+  await click('Forget account')
+  await forget.getByRole('button', { name: 'Forget and sign out', exact: true }).click()
+  await expect(button(signInButton)).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('Sales UAT')
+  await start(signInButton, signIn)
+  await expect(button('Add Sales UAT to favourites')).toBeVisible()
+  await expect(button('Remove Sales UAT from recent')).toHaveCount(0)
+  await click('Sign out')
+  await expect(button(signInButton)).toBeVisible()
+  assert.deepEqual(await page.evaluate(() => window.desktopTest.destinations.filter(item => item.action !== 'list')), [
+    { action: 'favourite', profileKey: salesKey }, { action: 'favourite', profileKey: deniedKey },
+    { action: 'removeRecent', profileKey: salesKey }, { action: 'unfavourite', profileKey: salesKey },
+    { action: 'favourite', profileKey: salesKey }, { action: 'forget' }
+  ])
   assert.deepEqual(await page.evaluate(() => window.desktopTest.unexpected), [])
   await page.evaluate(() => {
     window.desktopTest.restore()
@@ -383,6 +473,10 @@ try {
   await click('Explore sample data')
   await expect(button('Connect to Sales UAT')).toBeVisible()
   await image('sample-picker')
+  await click('Add Sales UAT to favourites')
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
+  await click('Favourites')
+  await expect(button('Connect to Service QA')).toHaveCount(0)
   await click('Connect to Sales UAT')
   await expect(page.getByRole('region', { name: 'Active connection' })).toContainText('Sales UAT')
   await click('Trace Explorer')
@@ -414,6 +508,33 @@ try {
   await expect(page.locator('body')).not.toContainText('Warehouse.ValidateAllocation')
   await click('Disconnect')
   await expect(button('Explore sample data')).toBeVisible()
+
+  // No stub here. Reopen the same sample account against the published native engine.
+  await click('Explore sample data')
+  await expect(button('Remove Sales UAT from favourites')).toBeVisible()
+  await expect(button('Trace Explorer')).toHaveCount(0)
+  await click('Recent')
+  await expect(button('Remove Sales UAT from recent')).toBeVisible()
+  await expect(button('Remove Service QA from recent')).toBeVisible()
+  await click('Remove Sales UAT from recent')
+  await expect(button('Connect to Sales UAT')).toHaveCount(0)
+  await click('Favourites')
+  await expect(button('Connect to Sales UAT')).toBeVisible()
+  await click('Remove Sales UAT from favourites')
+  await expect(button('Remove Sales UAT from favourites')).toHaveCount(0)
+  await click('All')
+  await click('Add Service QA to favourites')
+  await expect(button('Remove Service QA from favourites')).toBeVisible()
+  await click('Forget account')
+  await forget.getByRole('button', { name: 'Forget and sign out', exact: true }).click()
+  await expect(button('Explore sample data')).toBeVisible()
+  await click('Explore sample data')
+  await expect(button('Add Service QA to favourites')).toBeVisible()
+  await expect(button('Remove Service QA from recent')).toHaveCount(0)
+  await click('Sign out')
+  await expect(button('Explore sample data')).toBeVisible()
+  assert(requests.some(r => r.pathname === '/api/v1/destinations'))
+  console.log('Passed favourite and recent filters, removal, account isolation, switch directory and forget.')
   assert(requests.every(r => r.origin === new URL(page.url()).origin))
   assert.equal(requests.filter(r => r.pathname === '/api/v1/details').length, 2)
   console.log('Passed desktop sign-in UI, samples, 4 → 2 execution isolation, trace and exception reader, disconnect.')

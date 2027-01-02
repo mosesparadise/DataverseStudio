@@ -37,6 +37,13 @@ public sealed class SessionTests : IDisposable
     {
         public Account? Current { get; private set; }
         public Guid? CurrentTenantId { get; set; } = Tenant;
+        public int Refreshes;
+        public Task<IReadOnlyList<Sandbox>> RefreshAsync(CancellationToken token)
+        {
+            Refreshes++;
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(Options);
+        }
         public bool CancelDiscovery;
         public bool SwapDuringConsent;
         public IReadOnlyList<Sandbox> Options = [Target];
@@ -933,5 +940,193 @@ public sealed class SessionTests : IDisposable
         await Send("details", new { investigationRef, traceLogId = Id, field = "exceptionDetails" }, 403);
         Assert.Equal(before + 1, wire.Reads.Count);
         await Send("session", expected: 401);
+    }
+
+    private static string Key(Sandbox target) => "org-" + target.OrganizationId.ToString("N");
+    private static string[] Keys(JsonElement result, string property) =>
+        result.GetProperty(property).EnumerateArray().Select(x => x.GetString()!).ToArray();
+
+    private async Task<JsonElement> Hints(string action = "list", Sandbox? target = null) =>
+        await Send("destinations", target is null ? new { action } : new { action, profileKey = Key(target) });
+
+    private async Task Pick(Sandbox target)
+    {
+        wire.Expected = target.OrganizationId;
+        wire.ExpectedOrigin = target.Origin.GetLeftPart(UriPartial.Authority);
+        await Send("connections", new { profileKey = Key(target) }, 204);
+        await Send("session");
+    }
+
+    [Fact]
+    public async Task Recent_order_favourites_removal_and_duplicate_prevention_use_only_current_profile_keys()
+    {
+        login.Options = [Target, Other];
+        await Send("start", SignIn, 204);
+        await Send("session");
+        var empty = await Hints();
+        Assert.Equal(generation, empty.GetProperty("generation").GetString());
+        Assert.Empty(Keys(empty, "recents"));
+        await Hints("favourite", Target);
+        var favourite = await Hints("favourite", Target);
+        Assert.Equal([Key(Target)], Keys(favourite, "favourites"));
+        Assert.DoesNotContain(Origin, favourite.GetRawText());
+        await Pick(Target);
+        await Pick(Other);
+        await Pick(Target);
+        Assert.Equal(3, login.Refreshes);
+        Assert.Equal([Key(Target), Key(Other)], Keys(await Hints(), "recents"));
+        Assert.Equal([Key(Other)], Keys(await Hints("removeRecent", Target), "recents"));
+        Assert.Empty(Keys(await Hints("unfavourite", Target), "favourites"));
+        await Send("destinations", new { action = "favourite", profileKey = "unknown" }, 403);
+        await Send("destinations", new { action = "favourite", profileKey = Key(Target), origin = Origin }, 400);
+        await Send("destinations", new { action = "forget", profileKey = Key(Target) }, 400);
+        await Send("destinations", new { action = "invalid" }, 400);
+        var before = generation;
+        generation = "old-generation";
+        await Send("destinations", new { action = "forget" }, 409);
+        generation = before;
+        await Send("session");
+    }
+
+    [Fact]
+    public async Task Signout_keeps_hints_isolated_by_subject_and_directory_and_forget_clears_only_the_active_owner()
+    {
+        var account = login.Subject;
+        var second = Guid.NewGuid();
+        async Task<JsonElement> Open(Guid subject, Guid tenant)
+        {
+            login.Subject = subject;
+            login.CurrentTenantId = tenant;
+            await Send("start", SignIn, 204);
+            await Send("session");
+            return await Hints();
+        }
+        await Open(account, Tenant);
+        await Hints("favourite", Target);
+        await Pick(Target);
+        await Send("disconnect", expected: 204);
+        var someone = await Open(second, Tenant);
+        Assert.Empty(Keys(someone, "favourites"));
+        Assert.Empty(Keys(someone, "recents"));
+        await Hints("favourite", Target);
+        await Send("disconnect", expected: 204);
+        var other = await Open(account, Guid.NewGuid());
+        Assert.Empty(Keys(other, "favourites"));
+        Assert.Empty(Keys(other, "recents"));
+        await Send("disconnect", expected: 204);
+        var back = await Open(account, Tenant);
+        Assert.Equal([Key(Target)], Keys(back, "favourites"));
+        Assert.Equal([Key(Target)], Keys(back, "recents"));
+        await Send("destinations", new { action = "forget" }, 204);
+        await Send("session", expected: 401);
+        var after = await Open(account, Tenant);
+        Assert.Empty(Keys(after, "favourites"));
+        Assert.Empty(Keys(after, "recents"));
+        await Send("disconnect", expected: 204);
+        Assert.Equal([Key(Target)], Keys(await Open(second, Tenant), "favourites"));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("origin")]
+    [InlineData("renamed")]
+    [InlineData("denied")]
+    public async Task Reopening_requires_fresh_discovery_and_current_permissions(string problem)
+    {
+        await Send("start", SignIn, 204);
+        await Send("session");
+        await Hints("favourite", Target);
+        await Pick(Target);
+        await Send("disconnect", expected: 204);
+        await Send("start", SignIn, 204);
+        await Send("session");
+        login.Options = problem switch
+        {
+            "missing" => [Other],
+            "origin" => [Target with { Origin = Other.Origin }],
+            "renamed" => [Target with { Name = "Renamed" }],
+            _ => [Target]
+        };
+        var count = wire.Reads.Count;
+        if (problem == "denied") role = _ => TraceAccess.Denied;
+        await Send("connections", new { profileKey = Key(Target) }, 403);
+        if (problem == "denied")
+        {
+            await Send("session");
+            await Send("searches", Search, 403);
+            Assert.Empty(Keys(await Hints(), "favourites"));
+            Assert.Empty(Keys(await Hints(), "recents"));
+        }
+        else
+        {
+            Assert.Equal(count, wire.Reads.Count);
+            await Send("session", expected: 401);
+        }
+    }
+
+    [Fact]
+    public async Task Forget_cancels_delayed_read_and_signs_out()
+    {
+        await Send("start", Manual, 204);
+        await Send("session");
+        wire.Delay = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var read = Send("searches", Search, 409);
+        await wire.Delay.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await Send("destinations", new { action = "forget" }, 204);
+        await read.WaitAsync(TimeSpan.FromSeconds(3));
+        await Send("session", expected: 401);
+    }
+
+    [Fact]
+    public async Task Revoked_access_removes_only_that_target_on_next_sign_in()
+    {
+        login.Options = [Target, Other];
+        await Send("start", SignIn, 204);
+        await Send("session");
+        await Hints("favourite", Target);
+        await Hints("favourite", Other);
+        await Pick(Target);
+        role = _ => TraceAccess.Denied;
+        await Send("searches", Search, 403);
+        await Send("start", SignIn, 204);
+        await Send("session");
+        var hints = await Hints();
+        Assert.Equal([Key(Other)], Keys(hints, "favourites"));
+        Assert.Empty(Keys(hints, "recents"));
+    }
+
+    [Fact]
+    public async Task Cancelled_consent_preserves_a_favourite_without_adding_a_recent()
+    {
+        await Send("start", SignIn, 204);
+        await Send("session");
+        await Hints("favourite", Target);
+        login.Cancel = true;
+        await Send("connections", new { profileKey = Key(Target) }, 403);
+        await Send("start", SignIn, 204);
+        await Send("session");
+        var hints = await Hints();
+        Assert.Equal([Key(Target)], Keys(hints, "favourites"));
+        Assert.Empty(Keys(hints, "recents"));
+    }
+
+    [Fact]
+    public async Task Recent_filter_limits_to_five_verified_connections_and_drops_a_changed_origin()
+    {
+        var targets = Enumerable.Range(1, 6).Select(i => Sandbox.Manual($"Example {i}",
+            $"https://test{i}.crm.dynamics.com", Guid.NewGuid())).ToArray();
+        login.Options = targets;
+        await Send("start", SignIn, 204);
+        await Send("session");
+        foreach (var target in targets) await Pick(target);
+        Assert.Equal(targets.Reverse().Take(5).Select(Key), Keys(await Hints(), "recents"));
+        await Hints("favourite", targets[5]);
+        await Send("disconnect", expected: 204);
+        login.Options = [targets[5] with { Origin = Other.Origin }, targets[4]];
+        await Send("start", SignIn, 204);
+        await Send("session");
+        var changed = await Hints();
+        Assert.Equal([Key(targets[4])], Keys(changed, "recents"));
+        Assert.Empty(Keys(changed, "favourites"));
     }
 }

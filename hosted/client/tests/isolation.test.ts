@@ -110,3 +110,57 @@ test('expired grants, ambiguous aliases, unknown scope or privilege escalation f
   assert.equal(validContinuation({ continuePath: '/auth/continue', expiresAt: '2000-01-01T00:00:00Z' }), false)
   assert.doesNotMatch(safeMessage('private detail'), /private detail/)
 })
+
+test('T40 a directory switch aborts preferences and rejects a late response for the same profile key', async t => {
+  const old = fixture()
+  const pending = Promise.withResolvers<Response>()
+  let request: RequestInit | undefined, switched = false
+  const app = new StudioController({
+    desktop: true,
+    request: async (url, init) => {
+      if (url === '/api/v1/session') return reply(old)
+      if (url === '/api/v1/disconnect') return new Response(null, { status: 204 })
+      assert.equal(url, '/api/v1/destinations')
+      request = init
+      return pending.promise
+    },
+    render: snapshot => { switched = snapshot.state === 'anonymous' && Boolean(snapshot.switchDirectory) },
+    invalidate() {}, navigate() { assert.fail('Unexpected navigation') }
+  })
+  t.after(() => app.suspend())
+  await app.refresh()
+  const update = app.manageDestinations({ action: 'favourite', profileKey: 'dev' }, old.generation)
+  assert.equal(new Headers(request?.headers).get('X-CSRF-Token'), csrf)
+  assert.equal(new Headers(request?.headers).get('X-Studio-Generation'), old.generation)
+  await app.change(null, 'switchDirectory')
+  assert.ok(request?.signal?.aborted && switched)
+  pending.resolve(Response.json({ generation: old.generation, favourites: ['dev'], recents: [] }))
+  await assert.rejects(update)
+})
+
+test('T40 ignore unknown keys, duplicates and cross-generation preference responses', async t => {
+  const old = fixture()
+  let message = { generation: old.generation, favourites: ['other'], recents: [] as string[] }
+  let calls = 0
+  const app = new StudioController({
+    desktop: true,
+    request: async url => {
+      if (url === '/api/v1/session') return reply(old)
+      ++calls
+      return Response.json(message)
+    },
+    render() {}, invalidate() {}, navigate() { assert.fail('Unexpected navigation') }
+  })
+  t.after(() => app.suspend())
+  await app.refresh()
+  const list = () => app.manageDestinations({ action: 'list' }, old.generation)
+  await assert.rejects(app.manageDestinations({ action: 'favourite', profileKey: 'other' }, old.generation))
+  assert.equal(calls, 0)
+  await assert.rejects(list())
+  message = { ...message, favourites: [], recents: ['dev', 'dev'] }
+  await assert.rejects(list())
+  message = { ...message, generation: 'another_generation', recents: ['dev'] }
+  await assert.rejects(list())
+  await assert.rejects(list())
+  assert.equal(calls, 3)
+})
