@@ -1,6 +1,6 @@
 # Phase 6 · Staged release and support
 
-**G6 HOLD · Synthetic rehearsal only.** The [decision](decision.json) keeps the refreshed [synthetic candidate](candidate.json) at `fcedae5` on hold. Historical slot and rollback results apply to the earlier rehearsal. No directories, environments, cohorts or features are approved to go live. All four owner decisions remain pending. G1, G2, G3, G4 and G5 remain open. Backlog acceptance and Linear completion cover only the engineering rehearsals.
+**G6 HOLD · Synthetic rehearsal only.** The [decision](decision.json) keeps the refreshed [synthetic candidate](candidate.json) at `d22293b` on hold. Historical slot and rollback results apply to the earlier rehearsal. No directories, environments, cohorts or features are approved to go live. All four owner decisions remain pending. G1, G2, G3, G4 and G5 remain open. Backlog acceptance and Linear completion cover only the engineering rehearsals.
 
 Read the [internal release notes](release-notes.md) and [operator runbook](runbook.md). If an unapproved service is encountered, isolate ingress and keep the service stopped. The historical image is only a test fixture.
 

@@ -35,6 +35,13 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
     internal static IResult Error(int status, string code) =>
         Results.Json(new { code, diagnosticRef = Program.RandomId() }, statusCode: status);
 
+    internal static IResult Throttled(HttpContext ctx, int seconds)
+    {
+        ctx.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Results.Json(new { code = "throttled", retryAfterSeconds = seconds,
+            diagnosticRef = Program.RandomId() }, statusCode: 429);
+    }
+
     public void Disconnect()
     {
         lock (lifecycle)
@@ -235,7 +242,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
         }
         var target = new ConnectionTarget(directory.Display(key), sandbox.Origin, directory.Tenant,
             directory.Client, sandbox.OrganizationId, "desktop");
-        if (directory.Offline) return new(directory, ActiveConnection.Example(target), limit);
+        if (directory.Offline) return new(directory, ActiveConnection.Example(target, clock), limit);
         var principal = directory.Identity!;
         void VerifyAccount()
         {
@@ -259,7 +266,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
             try { return policy(principalKey); }
             catch (Exception) { return default; }
         }
-        return new(directory, new ActiveConnection(target, verified, grant, null, Resolve), limit);
+        return new(directory, new ActiveConnection(target, verified, grant, null, Resolve, clock), limit);
     }
 
     private IResult SignOut(HttpRequest request)
@@ -372,7 +379,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
                 if (req.Headers.ContainsKey("X-Studio-Generation") &&
                     req.Headers["X-Studio-Generation"].ToString() != scope.Generation)
                     return Error(401, "session_expired");
-                if (scope.Connection != null && scope.Connection.CanProbe)
+                if (scope.Connection != null && scope.Connection.Retry.Remaining == 0)
                 {
                     using var probe = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, scope.Lifetime.Token);
                     probe.CancelAfter(TimeSpan.FromSeconds(45));
@@ -421,10 +428,7 @@ internal sealed class DesktopSession(HttpClient client, Func<Guid?, Guid, IDeskt
             if (e.Status == 429)
             {
                 var seconds = Math.Max(1, e.RetryAfterSeconds ?? 1);
-                scope?.Connection?.Defer(seconds);
-                ctx.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                return Results.Json(new { code = "throttled", retryAfterSeconds = seconds,
-                    diagnosticRef = Program.RandomId() }, statusCode: 429);
+                return Throttled(ctx, scope?.Connection?.Retry.Hold(seconds) ?? seconds);
             }
             return Error(e.Status, e.Code);
         }
