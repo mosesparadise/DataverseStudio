@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publisher only. Run once in Azure Cloud Shell (Bash) in the publisher's directory.
-# Package the resulting public client ID with both desktop editions.
+# Package the resulting public client ID with all three desktop editions.
 set -euo pipefail
 set -o noclobber
 
@@ -31,7 +31,7 @@ preflight
 scope=$(az ad sp show --id "$resource" --output json |
     jq -er --arg resource "$resource" '
         select(.appId == $resource) | [.oauth2PermissionScopes[]
-        | select(.isEnabled and .value == "user_impersonation") | .id]
+        | select(.isEnabled == true and .value == "user_impersonation") | .id]
         | select(length == 1) | .[0]') && guid "$scope" ||
     fail 'Could not verify the Dynamics CRM delegated permission. Check Dataverse availability and directory read access.'
 

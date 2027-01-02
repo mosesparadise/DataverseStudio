@@ -53,3 +53,9 @@ Alternatively, when building from source, pass the file as the last argument to 
 5. For a guest sandbox in another directory, select **Use an environment URL** and enter its HTTPS root. Studio needs a matching resource and specific Microsoft directory in the Dataverse challenge. If a proxy strips that information, testers can use **Advanced sign-in** with an approved registration.
 
 The helper and sign-in flow were tested with synthetic responses. These unsigned evaluation builds still require native Windows, real Entra and Dataverse verification.
+
+## Phase 8 verification record
+
+Use one reviewed registration across WPF, Avalonia and Electron. On each package, check the unconfigured landing screen, the configured screen, a permitted return, a cancelled prompt and a denied consent result. A denied user should see how to request organizational approval and must receive no environment data. Verify the public ID and publisher privately with the tenant administrator. Retain only the approved evidence reference, client version, role alias, date and outcome in the release record. Replace all three packages together if the publisher registration changes.
+
+The build tests exercise the presence and absence of a fictional public identifier in disposable copies. Only a real, approved sign-in verifies tenant configuration.

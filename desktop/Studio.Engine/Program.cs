@@ -105,8 +105,9 @@ internal static class Program
             using var file = File.OpenRead(Path.Combine(directory, "Studio.Desktop.clientid"));
             if (file.Length is < 36 or > 64) return Guid.Empty;
             using var reader = new StreamReader(file);
-            var id = reader.ReadToEnd().Trim();
-            return Guid.TryParseExact(id, "D", out var parsed) ? parsed : Guid.Empty;
+            var id = reader.ReadLine();
+            return id is { Length: 36 } && reader.ReadLine() is null && Guid.TryParseExact(id, "D", out var parsed)
+                ? parsed : Guid.Empty;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

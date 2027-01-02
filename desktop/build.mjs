@@ -11,7 +11,7 @@ if (!destination || process.argv.length > 6 || !(host === 'wpf' && rid === 'win-
 }
 if (host === 'avalonia' && rid === 'linux-x64' && (process.platform !== 'linux' || process.arch !== 'x64'))
   throw new Error('Build the Linux Avalonia web extension on x64 Linux.')
-const publisherId = registration === undefined ? null : readFileSync(registration, 'utf8').trim()
+const publisherId = registration === undefined ? null : readFileSync(registration, 'utf8').replace(/^\uFEFF/, '').replace(/\r?\n$|\r$/, '')
 if (publisherId !== null && (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(publisherId) ||
     publisherId === '00000000-0000-0000-0000-000000000000')) {
   throw new Error('The publisher file must contain only a nonzero public application ID.')
