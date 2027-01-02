@@ -25,6 +25,9 @@ internal sealed record DetailProjection(IDetailField Value, string? ConstructorS
 // investigation. No raw field, upstream response or error text leaves this adapter.
 internal sealed class DetailTransport(HttpClient client) : IDetailTransport
 {
+    // A native permission may change during a retry delay.
+    internal Action? BeforeSend { get; init; }
+
     private const int MaximumBytes = 4 * 1024 * 1024;
     private const string Started = "performanceconstructorstarttime";
     private const string Elapsed = "performanceconstructorduration";
@@ -65,6 +68,7 @@ internal sealed class DetailTransport(HttpClient client) : IDetailTransport
                 request.Headers.Add("OData-MaxVersion", "4.0");
                 request.Headers.TryAddWithoutValidation("If-None-Match", "null");
                 TimeSpan delay;
+                BeforeSend?.Invoke();
                 using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, budget.Token))
                 {
                     budget.Token.ThrowIfCancellationRequested();

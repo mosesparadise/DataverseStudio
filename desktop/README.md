@@ -71,10 +71,10 @@ The desktop client parses the string locally. On approval with custom IDs it pos
 
 ## Scope and verification
 
-- No separate Studio database, hosted certificate, app secret or Dataverse solution install is required. Studio uses the publisher registration for account and URL sign-in. Tenant consent and Dataverse privileges are still required for live access.
+- No separate Studio database, hosted certificate, app secret or Dataverse solution install is required. Studio uses the publisher registration for account and URL sign-in. Live access requires tenant consent, Dataverse privileges and an [administrator-managed Windows trace policy](../specs/002-desktop/phase-8/access-policy.md). Without verified policy the desktop engine denies live investigations. Offline sample mode works without it.
 - A session lasts at most one hour and ends earlier if the access token expires. Sign in again when prompted. Disconnect drops the active Studio session. The system browser may retain its own Microsoft sign-in.
 - The current connection paths require supported commercial `https://<organization>.crm[region].dynamics.com` origins, a matching discovery record and explicit confirmation. Unsupported or ambiguous results fail closed. Discovery can reject paginated or unusually large responses. Sovereign clouds and unattended authentication are outside this evaluation.
-- Live fields use the existing masking policy. Only the fictional examples show full synthetic diagnostics. Unmasked live text, registration writes, changes to logging and diagnostic export are disabled.
+- Summary-only readers cannot request diagnostic bodies. Authorized live fields use the existing masking policy. Only the fictional examples show full synthetic diagnostics. Unmasked live text, registration writes, changes to logging and diagnostic export are disabled.
 - The packages are unsigned evaluation builds. Windows UI, macOS packaging, real Microsoft sign-in and real Dataverse responses need native and live validation. Use approved test machines. Keep hosted trace-read settings and live verification gates unchanged.
 
 ### Evidence from this build

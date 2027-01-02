@@ -64,7 +64,7 @@ internal sealed class Scope(DirectoryState directory, ActiveConnection? connecti
             },
             capabilities = new
             {
-                investigate = connection != null, inspectMaskedText = connection != null,
+                investigate = connection != null, inspectMaskedText = connection?.Masked == true,
                 revealOriginal = false, readRegistration = false, exportDiagnostics = false
             }
         });

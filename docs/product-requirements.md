@@ -174,7 +174,7 @@ Trace text may contain customer data, secrets or record identifiers. Begin with 
 | Reveal original | Deliberately reveal protected text under an approved policy. | Hide the action and reject direct requests. Leave this capability disabled by default. |
 | Read registration | Optional enrichment when enabled. Label current step data with its read time. | Retain trace evidence and mark registration details unavailable. |
 
-**Desktop boundary.** The current desktop prototype makes masked detail available to connected trace readers. A hosted summary-only role does not automatically follow a user onto a workstation. Before admitting a directory that requires that restriction, verify an enforceable control with direct denial tests or exclude the directory. The organization must approve the privileges of the delegated user.
+**Desktop boundary.** Require both delegated Dataverse read access and a current [desktop permission](../specs/002-desktop/phase-8/access-policy.md) before investigation. Summary-only readers can correlate traces without retrieving message or exception bodies. Masked readers can inspect authorized fields. Deny absent or unverifiable grants. Invalidate the investigation on permission loss. An administrator must approve and verify each role for each environment before live admission.
 
 Masking reduces accidental exposure and can miss sensitive information. Warn users before revealing original content. Record the user, environment, time and authorization outcome for privileged reveals without recording the text itself. Exclude diagnostic bodies from analytics, shared URLs and persistent browser storage.
 

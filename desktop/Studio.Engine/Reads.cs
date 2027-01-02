@@ -5,12 +5,25 @@ using static Studio.Web.DesktopSession;
 namespace Studio.Web;
 
 internal sealed class ActiveConnection(ConnectionTarget target, VerifiedOrganization verified,
-    AccessGrant? grant, Sample? sample)
+    AccessGrant? grant, Sample? sample, Func<TracePermit> authorize)
 {
+    // Cap permissions at activation. A change can revoke this connection, never elevate it.
+    private readonly TracePermit permit = Admit(authorize());
+    private static TracePermit Admit(TracePermit value) => value.Access is TraceAccess.Masked or TraceAccess.Summary
+        ? value : throw new VerificationException("trace_access_denied");
+
+    public bool Masked => permit.Access == TraceAccess.Masked;
+    public void RequireAccess()
+    {
+        var latest = Admit(authorize());
+        if (latest.End < permit.End || (Masked && latest.Access != TraceAccess.Masked))
+            throw new VerificationException("trace_access_denied");
+    }
+
     public ConnectionTarget Target => target;
     public VerifiedOrganization Verified => verified;
     public string Label => grant?.Account.Label ?? "Sample user";
-    public DateTimeOffset GrantExpiry => grant?.ExpiresAt ?? DateTimeOffset.MaxValue;
+    public DateTimeOffset GrantExpiry => grant != null && grant.ExpiresAt < permit.End ? grant.ExpiresAt : permit.End;
     public SavedViews.Owner Owner => new(target.TenantId, verified.OrganizationId, target.Profile.ProfileKey,
         grant?.Account.ObjectId ?? Guid.Empty, verified.UserId);
     public TraceLedger Ledger { get; } = new(TimeProvider.System);
@@ -20,19 +33,29 @@ internal sealed class ActiveConnection(ConnectionTarget target, VerifiedOrganiza
 
     public static ActiveConnection Example(ConnectionTarget target) => new(target,
         new VerifiedOrganization(target.OrganizationId, Guid.Empty, "all", DateTimeOffset.UtcNow),
-        null, new Sample(target.Profile.ProfileKey));
+        null, new Sample(target.Profile.ProfileKey), () => new(TraceAccess.Masked, DateTimeOffset.MaxValue));
 
-    public Task Probe(HttpClient client, CancellationToken token) => sample != null ? Task.CompletedTask :
-        new DataverseVerifier(client).ProbeAsync(target, grant!.AccessToken, token);
+    public Task Probe(HttpClient client, CancellationToken token)
+    {
+        RequireAccess();
+        return sample != null ? Task.CompletedTask : new DataverseVerifier(client).ProbeAsync(target, grant!.AccessToken, token);
+    }
 
-    public Task<SourceBatch> Fetch(HttpClient client, TracePlan plan, Uri? next, bool ids, CancellationToken token) =>
-        sample != null ? sample.Fetch(plan, next, ids, token) :
-        new TraceTransport(client).FetchAsync(target.Origin, next ?? plan.Address(target.Origin, ids),
-            ids, grant!.AccessToken, token);
+    public Task<SourceBatch> Fetch(HttpClient client, TracePlan plan, Uri? next, bool ids, CancellationToken token)
+    {
+        RequireAccess();
+        return sample != null ? sample.Fetch(plan, next, ids, token) :
+            new TraceTransport(client) { BeforeSend = RequireAccess }.FetchAsync(target.Origin, next ?? plan.Address(target.Origin, ids),
+                ids, grant!.AccessToken, token);
+    }
 
-    public Task<DetailProjection> Inspect(HttpClient client, TraceRow row, string field, CancellationToken token) =>
-        sample != null ? Task.FromResult(sample.Inspect(row, field)) :
-        new DetailTransport(client).FetchAsync(target.Origin, row, field, grant!.AccessToken, token);
+    public Task<DetailProjection> Inspect(HttpClient client, TraceRow row, string field, CancellationToken token)
+    {
+        RequireAccess();
+        if (!Masked) throw new TraceFailure(403, "capability_denied");
+        return sample != null ? Task.FromResult(sample.Inspect(row, field)) :
+            new DetailTransport(client) { BeforeSend = RequireAccess }.FetchAsync(target.Origin, row, field, grant!.AccessToken, token);
+    }
 }
 
 public static partial class StudioHost
